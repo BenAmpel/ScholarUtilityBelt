@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const { THEME_CHOICES, THEME_LABELS, normalizeThemeChoice, resolveTheme, applyPageTheme, watchPageTheme } =
   await import("../src/common/theme.js");
-const { DEFAULT_SETTINGS } = await import("../src/common/storage.js");
+const { DEFAULT_SETTINGS, getSettings, setSettings } = await import("../src/common/storage.js");
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const EARLY_SRC = read("../src/content/content-early.js");
@@ -196,5 +196,78 @@ describe("Options, popup and library pages", () => {
     assert.match(js, /if \(el\.id === "theme"\) continue;/, "a theme pick is never left as an unsaved change");
     assert.match(read("../src/popup/popup.js"), /watchPageTheme\(document/);
     assert.match(read("../src/library/library.js"), /watchPageTheme\(document/);
+  });
+});
+
+// A fake chrome.storage.local shared by the Options page code (setSettings/getSettings) and content-early.js.
+function makeSharedStorage(initial = {}) {
+  const data = { ...initial };
+  const local = {
+    get: (defaults, cb) => {
+      const out = { ...(defaults && typeof defaults === "object" ? defaults : {}) };
+      for (const k of Object.keys(out)) if (k in data) out[k] = data[k];
+      if (cb) { cb(out); return undefined; }
+      return Promise.resolve(out);
+    },
+    set: async (obj) => { Object.assign(data, JSON.parse(JSON.stringify(obj))); },
+  };
+  return { data, local };
+}
+
+function firstPaintWith(storage, osDark) {
+  const attrs = {};
+  const inserted = [];
+  const document = {
+    head: null,
+    documentElement: { setAttribute: (k, v) => { attrs[k] = v; }, insertBefore: (n) => inserted.push(n) },
+    createElement: () => ({ id: "", textContent: "" }),
+    getElementById: () => null,
+  };
+  const window = { matchMedia: makeSystem(osDark).matchMedia, localStorage: makeLocalStorage(), addEventListener: () => {} };
+  vm.runInNewContext(EARLY_SRC, { window, document, chrome: { storage: { local: storage.local } }, setTimeout: () => {} });
+  return attrs["data-su-theme"];
+}
+
+describe("theme persistence and resolution matrix", () => {
+  it("resolves every saved choice against both OS schemes", () => {
+    const expected = { light: { false: "light", true: "light" }, dark: { false: "dark", true: "dark" }, auto: { false: "light", true: "dark" } };
+    for (const [choice, byOs] of Object.entries(expected)) {
+      for (const [osDark, want] of Object.entries(byOs)) {
+        assert.equal(resolveTheme(choice, osDark === "true"), want, `${choice} / os dark=${osDark}`);
+        const storage = makeSharedStorage({ settings: { theme: choice } });
+        assert.equal(firstPaintWith(storage, osDark === "true"), want, `content-early ${choice} / os dark=${osDark}`);
+      }
+    }
+  });
+  it("the value Options writes is the value the content script reads", async () => {
+    const storage = makeSharedStorage();
+    globalThis.chrome = { storage: { local: storage.local } };
+    try {
+      for (const choice of ["light", "dark", "auto", "light"]) {
+        await setSettings({ theme: choice });
+        assert.equal(storage.data.settings.theme, choice);
+        assert.equal((await getSettings()).theme, choice);
+        for (const osDark of [false, true]) {
+          assert.equal(firstPaintWith(storage, osDark), resolveTheme(choice, osDark), `${choice} / os dark=${osDark}`);
+        }
+      }
+    } finally {
+      delete globalThis.chrome;
+    }
+  });
+  it("an install that never saved a choice follows the system; a saved choice is kept", async () => {
+    const fresh = makeSharedStorage();
+    assert.equal(firstPaintWith(fresh, true), "dark");
+    assert.equal(firstPaintWith(fresh, false), "light");
+    const upgraded = makeSharedStorage({ settings: { theme: "light", showFundingTag: false } });
+    globalThis.chrome = { storage: { local: upgraded.local } };
+    try {
+      assert.equal((await getSettings()).theme, "light", "defaults must not override a saved choice");
+      await setSettings({ badgePalette: "bold" });
+      assert.equal(upgraded.data.settings.theme, "light", "saving another setting keeps the theme");
+    } finally {
+      delete globalThis.chrome;
+    }
+    assert.equal(firstPaintWith(upgraded, true), "light");
   });
 });
