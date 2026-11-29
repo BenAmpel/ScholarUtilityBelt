@@ -110,6 +110,9 @@ On a profile's "View article" page (`/citations?view_op=view_citation`), all fre
 - **Pro:** library similarity — a "Similar" action on each saved paper and a "Possible duplicates" view (for example a preprint and its published version), using word overlap in titles and abstracts or snippets, computed on your device with no model download. Merging a pair keeps both links.
 - **Pro:** watch lists — save up to 20 searches or author names and see recent works from OpenAlex that you have not looked at yet, with the same quality badges as the library. Lookups run at most once per item per 24 hours, only while the library page or a Scholar page is open (there is no background timer and no notification). Failures back off.
 - Popup and options pages for configuring badge sources, external enrichments, UI density, and quality datasets.
+- Theme: Options has a Theme choice. "Follow system" is the default and uses your system's light or dark setting; picking Light or Dark overrides the system and is saved.
+- A badge's "Wrong match?" link opens a GitHub issue with the venue text, list, edition, rank and extension version filled in. You review it and choose whether to submit.
+- A result whose venue matched no list shows an "Add to list" chip that adds the venue to your own list with the tier you pick.
 
 ## Design principles
 
@@ -140,7 +143,7 @@ Local-only or packaged-data features include:
 
 ### Requests to Google Scholar itself
 
-Since 1.1.0 the extension asks Google Scholar for nothing you did not ask for. Opening a results page or an author profile sends Scholar no extra requests: profile stats cover the papers on screen, with a "Load all for full stats" button, and the Emerging score uses OpenAlex figures when a page has too few similar papers. Scholar is only contacted again when you press a button: Load all, Load more pages, Copy BibTeX, the abstract and venue lookups, or Compare authors (at most five requests of 100 papers each, 1.2 seconds apart). If Scholar answers with a "not a robot" check or a rate limit, those features stop and wait 15 minutes before asking again, in every tab. Two Options switches bring back the old automatic behavior for people who want it. These page loads count toward Scholar's own limits, which is why they are opt-in.
+Since 1.1.0 the extension asks Google Scholar for nothing you did not ask for. Opening a results page or an author profile sends Scholar no extra requests: profile stats cover the papers on screen, with a "Load all for full stats" button, and the Emerging score uses OpenAlex figures when a page has too few similar papers. Scholar is only contacted again when you press a button: Load all, Load more pages, Copy BibTeX, the abstract and venue lookups, or Compare authors (at most five requests of 100 papers each, 1.2 seconds apart). If Scholar answers with a "not a robot" check or a rate limit, those features stop and wait 15 minutes before asking again, in every tab. A banner on the page names the paused features, shows the time left and links to the check so you can solve it, and its Retry button re-runs the stopped action. Two Options switches bring back the old automatic behavior for people who want it. These page loads count toward Scholar's own limits, which is why they are opt-in.
 
 ### Every host the extension contacts
 
