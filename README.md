@@ -210,6 +210,33 @@ The new packaged `fnege2025.csv` is derived from the latest Harzing Journal Qual
 
 Quality-list refresh helpers live in [`scripts/update_quality_lists.py`](scripts/update_quality_lists.py) and related builder scripts.
 
+## Use your institution's JCR export as a custom list
+
+If your library gives you access to Clarivate's Journal Citation Reports (JCR), you can turn an export into your own tier list. Matching venues then get a purple badge with the label you chose, next to the built-in badges. The file is read in your browser and stored only in this browser. This is separate from the JCR quartile import in Settings, which reads the JCR export columns directly.
+
+1. Sign in to JCR through your institution and open the Journals list. Filter it as you like, for example by category.
+2. Use the export option and choose CSV. The exact wording depends on your JCR version; JCR limits how many rows one export holds.
+3. Open the CSV in a spreadsheet and make a file with the venue name and the label you want shown. A JCR export has more columns than the importer reads, and its header names are not ones the importer recognises, so rename or reorder them first (see below). Save the result as CSV.
+4. Open the extension's Options, go to **Your own journal list**, optionally set a list name, and choose the file.
+
+What the importer accepts:
+
+- **Columns.** Two are used: a venue and a tier label. The first row counts as a header only if it has one venue name and one tier name from these lists (case does not matter; the whole cell must match):
+  - venue: `venue`, `journal`, `conference`, `name`, `title`, `source`, `publication`
+  - tier: `rank`, `tier`, `label`, `level`, `grade`, `rating`, `category`, `list`
+  
+  A header such as `Journal name` or `JIF Quartile` does not match. If either column name is not recognised, the importer treats the file as having no header and reads the first column as the venue and the second as the tier, and it will read the header row as a data row. So the simplest file has `venue` and `tier` as the first row, or no header and venue first, tier second.
+- **Tiers.** The tier is free text, kept as written and cut at 16 characters. `Q1`, `A*` and `Top 10%` all work. The venue name is cut at 200 characters.
+- **Separator.** A comma, semicolon or tab, chosen from the first line. Quoted cells are handled. Plain `.csv`, `.tsv` and `.txt` files are accepted, up to 2 MB.
+- **Row cap.** 5,000 venues per list. Extra rows are ignored (replace) or reported as not added (merge).
+- **Skipped rows.** A row with no venue or no tier is skipped, and so is a repeat of a venue already seen in the same file (the first one is kept). Venues are compared by name with case and punctuation ignored. The status line under the controls reports how many rows were skipped.
+
+Re-importing:
+
+- **Replace my list with a CSV file** discards the whole current list, including venues you added with the *Add to list* chip on a result, and uses only the new file.
+- **Add to my list from a CSV file** keeps the list and its name and merges the file in. A venue already on the list takes the spelling and tier from the file and keeps its place; venues not in the file stay as they are; new venues are added at the end until the list reaches 5,000. The status line reports, for example, "Added 12 venues, updated 3", plus how many already matched and how many were not added because the list was full.
+- **Remove my list** deletes it.
+
 ## Installation
 
 ### End users
