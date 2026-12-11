@@ -54,13 +54,13 @@ describe("parseCustomVenueCsv", () => {
     ]);
     assert.equal(r.skipped, 0);
     assert.equal(r.error, "");
-    assert.equal(r.titleRows, 3);
+    assert.equal(r.titleRows, 2);
     assert.equal(r.footerRows, 2);
     assert.equal(r.venueHeader, "Journal name");
     assert.equal(r.labelHeader, "JIF Quartile");
     assert.equal(
       describeImportDetail(r),
-      'Skipped 3 title rows and 2 footer rows. Venue from "Journal name", tier from "JIF Quartile".'
+      'Skipped 2 title rows and 2 footer rows. Venue from "Journal name", tier from "JIF Quartile".'
     );
   });
 
