@@ -55,10 +55,10 @@ function splitCsv(text, delimiter) {
  */
 export function parseCustomVenueCsv(text) {
   const clean = String(text ?? "").replace(/^\uFEFF/, "");
-  if (!clean.trim()) return { entries: [], skipped: 0, truncated: false, error: "The file is empty." };
+  if (!clean.trim()) return { entries: [], skipped: 0, truncated: false, titleRows: 0, footerRows: 0, venueHeader: "", labelHeader: "", error: "The file is empty." };
   const firstLineDelimiter = detectDelimiter(clean.split(/\r\n|\n|\r/, 1)[0]);
   let rows = splitCsv(clean, firstLineDelimiter);
-  if (!rows.length) return { entries: [], skipped: 0, truncated: false, error: "The file is empty." };
+  if (!rows.length) return { entries: [], skipped: 0, truncated: false, titleRows: 0, footerRows: 0, venueHeader: "", labelHeader: "", error: "The file is empty." };
 
   let venueCol = -1;
   let labelCol = -1;
@@ -86,9 +86,13 @@ export function parseCustomVenueCsv(text) {
   const entries = [];
   const seen = new Set();
   let skipped = 0;
+  let footerRows = 0;
   let truncated = false;
   for (const r of dataRows) {
-    if (dropLoneCells && r.filter((c) => c.trim() !== "").length <= 1) continue;
+    if (dropLoneCells) {
+      const filled = r.filter((c) => c.trim() !== "").length;
+      if (filled <= 1) { if (filled === 1) footerRows++; continue; }
+    }
     const venue = String(r[venueCol] ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_VENUE_LENGTH);
     const label = String(r[labelCol] ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL_LENGTH);
     if (!venue || !label || !normalizeVenueName(venue)) { skipped++; continue; }
@@ -98,17 +102,47 @@ export function parseCustomVenueCsv(text) {
     seen.add(norm);
     entries.push([venue, label]);
   }
+  const detail = {
+    titleRows: hasHeader ? headerAt : 0,
+    footerRows,
+    venueHeader: hasHeader ? String(rows[headerAt][venueCol] ?? "").replace(/\s+/g, " ").trim() : "",
+    labelHeader: hasHeader ? String(rows[headerAt][labelCol] ?? "").replace(/\s+/g, " ").trim() : "",
+  };
   if (!entries.length) {
     return {
       entries,
       skipped,
       truncated,
+      ...detail,
       error: hasHeader
         ? "No usable rows. Each row needs a venue and a tier label."
         : "No usable rows. Use two columns: venue name, then tier label (a header row with venue and tier is also accepted).",
     };
   }
-  return { entries, skipped, truncated, error: "" };
+  return { entries, skipped, truncated, ...detail, error: "" };
+}
+
+/**
+ * Plain-words note on how a parsed file was read: title rows above the header, footer rows
+ * dropped, and the header names used for the venue and tier columns. Parts that are zero or
+ * absent are left out; returns "" when there is nothing to say.
+ */
+export function describeImportDetail(parsed) {
+  if (!parsed) return "";
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const out = [];
+  const t = Number(parsed.titleRows) || 0;
+  const f = Number(parsed.footerRows) || 0;
+  const skipped = [];
+  if (t > 0) skipped.push(plural(t, "title row"));
+  if (f > 0) skipped.push(plural(f, "footer row"));
+  if (skipped.length) out.push(`Skipped ${skipped.join(" and ")}.`);
+  const v = parsed.venueHeader ? `Venue from "${parsed.venueHeader}"` : "";
+  const l = parsed.labelHeader ? `tier from "${parsed.labelHeader}"` : "";
+  if (v && l) out.push(`${v}, ${l}.`);
+  else if (v) out.push(`${v}.`);
+  else if (l) out.push(`${l[0].toUpperCase()}${l.slice(1)}.`);
+  return out.join(" ");
 }
 
 /** Normalised venue to label. Longer keys win a prefix match, as in the built-in lists. */
