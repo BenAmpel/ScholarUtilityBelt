@@ -21,7 +21,7 @@ import {
   setSettings
 } from "../common/storage.js";
 import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, normalizeVenueName } from "../common/quality.js";
-import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv } from "../common/custom-venues.js";
+import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
 import { getEntitlementStatus, TRIAL_DAYS } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
@@ -1328,6 +1328,8 @@ async function initCustomList() {
       if (parsed.skipped) notes.push(`${parsed.skipped} row${parsed.skipped === 1 ? "" : "s"} skipped (missing venue or tier, or a repeated venue)`);
       if (parsed.truncated) notes.push("only the first 5,000 rows were used");
       if (notes.length) statusEl.textContent += ` ${notes.join("; ")}.`;
+      const detail = describeImportDetail(parsed);
+      if (detail) statusEl.textContent += ` ${detail}`;
     } catch (e) {
       statusEl.textContent = "Couldn't read that file.";
     } finally {
@@ -1356,6 +1358,8 @@ async function initCustomList() {
       show(result.list);
       statusEl.textContent = `${describeMerge(result)} ${statusEl.textContent}`;
       if (parsed.skipped) statusEl.textContent += ` ${parsed.skipped} row${parsed.skipped === 1 ? "" : "s"} in the file skipped (missing venue or tier, or a repeated venue).`;
+      const detail = describeImportDetail(parsed);
+      if (detail) statusEl.textContent += ` ${detail}`;
     } catch (e) {
       statusEl.textContent = "Couldn't read that file.";
     } finally {

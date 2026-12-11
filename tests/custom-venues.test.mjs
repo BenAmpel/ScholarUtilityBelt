@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { mergeCustomVenueList, describeMerge, parseCustomVenueCsv, compileCustomVenueIndex, cleanListName, MAX_ROWS, MAX_LABEL_LENGTH } =
+const { mergeCustomVenueList, describeMerge, parseCustomVenueCsv, describeImportDetail, compileCustomVenueIndex, cleanListName, MAX_ROWS, MAX_LABEL_LENGTH } =
   await import("../src/common/custom-venues.js");
 const { customBadgeForVenue } = await import("../src/common/quality.js");
 
@@ -54,6 +54,36 @@ describe("parseCustomVenueCsv", () => {
     ]);
     assert.equal(r.skipped, 0);
     assert.equal(r.error, "");
+    assert.equal(r.titleRows, 3);
+    assert.equal(r.footerRows, 2);
+    assert.equal(r.venueHeader, "Journal name");
+    assert.equal(r.labelHeader, "JIF Quartile");
+    assert.equal(
+      describeImportDetail(r),
+      'Skipped 3 title rows and 2 footer rows. Venue from "Journal name", tier from "JIF Quartile".'
+    );
+  });
+
+  it("reports no skipped rows for a plain headered file, and names the columns", () => {
+    const r = parseCustomVenueCsv("Tier,Journal\nA,Example Journal\n");
+    assert.equal(r.titleRows, 0);
+    assert.equal(r.footerRows, 0);
+    assert.equal(r.venueHeader, "Journal");
+    assert.equal(r.labelHeader, "Tier");
+    assert.equal(describeImportDetail(r), 'Venue from "Journal", tier from "Tier".');
+  });
+
+  it("reports no column names for a headerless file", () => {
+    const r = parseCustomVenueCsv("Example Journal,A\n");
+    assert.equal(r.venueHeader, "");
+    assert.equal(describeImportDetail(r), "");
+  });
+
+  it("describeImportDetail uses singular wording and omits zero parts", () => {
+    assert.equal(describeImportDetail({ titleRows: 1, footerRows: 0, venueHeader: "", labelHeader: "" }), "Skipped 1 title row.");
+    assert.equal(describeImportDetail({ titleRows: 0, footerRows: 1, venueHeader: "J", labelHeader: "" }), 'Skipped 1 footer row. Venue from "J".');
+    assert.equal(describeImportDetail(null), "");
+    assert.equal(describeImportDetail({}), "");
   });
 
   it("accepts Journal Name and Category Quartile aliases in any case, and ignores JCR Abbreviation", () => {
