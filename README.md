@@ -215,20 +215,20 @@ Quality-list refresh helpers live in [`scripts/update_quality_lists.py`](scripts
 
 ## Use your institution's JCR export as a custom list
 
-If your library gives you access to Clarivate's Journal Citation Reports (JCR), you can turn an export into your own tier list. Matching venues then get a purple badge with the label you chose, next to the built-in badges. The file is read in your browser and stored only in this browser. This is separate from the JCR quartile import in Settings, which reads the JCR export columns directly.
+If your library gives you access to Clarivate's Journal Citation Reports (JCR), you can turn an export into your own tier list. Matching venues then get a purple badge with the label you chose, next to the built-in badges. The file is read in your browser and stored only in this browser. This is separate from the JCR quartile import in Settings.
 
 1. Sign in to JCR through your institution and open the Journals list. Filter it as you like, for example by category.
 2. Use the export option and choose CSV. The exact wording depends on your JCR version; JCR limits how many rows one export holds.
-3. Open the CSV in a spreadsheet and make a file with the venue name and the label you want shown. A JCR export has more columns than the importer reads, and its header names are not ones the importer recognises, so rename or reorder them first (see below). Save the result as CSV.
+3. Load the CSV as it is. A raw JCR export loads directly: the importer skips the title lines above the header, reads the `Journal name` column as the venue and the `JIF Quartile` (or `Category Quartile`) column as the tier, ignores `JCR Abbreviation` and the other columns, and drops the copyright and terms lines under the data. You only need to edit the file if you want different labels.
 4. Open the extension's Options, go to **Your own journal list**, optionally set a list name, and choose the file.
 
 What the importer accepts:
 
 - **Columns.** Two are used: a venue and a tier label. The first row counts as a header only if it has one venue name and one tier name from these lists (case does not matter; the whole cell must match):
-  - venue: `venue`, `journal`, `conference`, `name`, `title`, `source`, `publication`
-  - tier: `rank`, `tier`, `label`, `level`, `grade`, `rating`, `category`, `list`
-  
-  A header such as `Journal name` or `JIF Quartile` does not match. If either column name is not recognised, the importer treats the file as having no header and reads the first column as the venue and the second as the tier, and it will read the header row as a data row. So the simplest file has `venue` and `tier` as the first row, or no header and venue first, tier second.
+  - venue: `venue`, `journal`, `journal name`, `conference`, `name`, `title`, `source`, `publication`
+  - tier: `rank`, `tier`, `label`, `level`, `grade`, `rating`, `category`, `list`, `jif quartile`, `category quartile`
+
+  If the first row is not a header, the importer looks through the first 15 rows for one that is, and ignores everything above it (the title lines of a JCR export). When it finds one after such lines, rows under the data with a single filled cell (copyright and terms lines) are dropped without being counted as skipped. If no header is found, the importer reads the first column as the venue and the second as the tier, and treats every row as data. So the simplest file has `venue` and `tier` as the first row, or no header and venue first, tier second.
 - **Tiers.** The tier is free text, kept as written and cut at 16 characters. `Q1`, `A*` and `Top 10%` all work. The venue name is cut at 200 characters.
 - **Separator.** A comma, semicolon or tab, chosen from the first line. Quoted cells are handled. Plain `.csv`, `.tsv` and `.txt` files are accepted, up to 2 MB.
 - **Row cap.** 5,000 venues per list. Extra rows are ignored (replace) or reported as not added (merge).

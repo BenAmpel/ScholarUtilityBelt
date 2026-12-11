@@ -33,6 +33,46 @@ describe("parseCustomVenueCsv", () => {
     assert.equal(r.skipped, 3);
   });
 
+  it("loads a raw JCR export: title lines, extra columns, copyright footer", () => {
+    const jcr = [
+      "Journal Citation Reports,,,,",
+      '"Selected category: COMPUTER SCIENCE, INFORMATION SYSTEMS (invented sample)",,,,',
+      "",
+      "Journal name,JCR Abbreviation,ISSN,JIF Quartile,2024 JIF",
+      "Example Journal of Testing,EX J TEST,1111-2222,Q1,12.5",
+      '"Annals of Made-Up Data, Part B",ANN MADE UP,3333-4444,Q3,2.1',
+      "Sample Letters,SAMPLE LETT,5555-6666,N/A,0.4",
+      "",
+      "Copyright (c) 2025 Example Publisher. All rights reserved.,,,,",
+      '"By exporting the selected data, you agree to the invented terms of use.",,,,',
+    ].join("\r\n");
+    const r = parseCustomVenueCsv(jcr);
+    assert.deepEqual(r.entries, [
+      ["Example Journal of Testing", "Q1"],
+      ["Annals of Made-Up Data, Part B", "Q3"],
+      ["Sample Letters", "N/A"],
+    ]);
+    assert.equal(r.skipped, 0);
+    assert.equal(r.error, "");
+  });
+
+  it("accepts Journal Name and Category Quartile aliases in any case, and ignores JCR Abbreviation", () => {
+    const r = parseCustomVenueCsv("Title line\n  JCR ABBREVIATION , category quartile , JOURNAL NAME \nEX J,Q2,Example Journal\n");
+    assert.deepEqual(r.entries, [["Example Journal", "Q2"]]);
+  });
+
+  it("reads a semicolon JCR export with a title line that has no delimiter", () => {
+    const r = parseCustomVenueCsv("Journal Citation Reports\nJournal name;JIF Quartile\nExample Journal;Q1\nCopyright (c) 2025 Example\n");
+    assert.deepEqual(r.entries, [["Example Journal", "Q1"]]);
+    assert.equal(r.skipped, 0);
+  });
+
+  it("still counts a venue without a tier as skipped when the header is on the first row", () => {
+    const r = parseCustomVenueCsv("Journal name,JIF Quartile\nExample Journal,Q1\nLonely Journal,\n");
+    assert.deepEqual(r.entries, [["Example Journal", "Q1"]]);
+    assert.equal(r.skipped, 1);
+  });
+
   it("truncates long labels", () => {
     const r = parseCustomVenueCsv(`venue,tier\nNature,${"x".repeat(40)}`);
     assert.equal(r.entries[0][1].length, MAX_LABEL_LENGTH);
