@@ -402,6 +402,9 @@ export function createReviewWorkspace(deps) {
     const papers = project.papers || {};
     for (const id of Object.keys(papers)) {
       const decision = normalizeDecisionEntry(project.decisions?.[id]);
+      // A conflict someone already resolved (overrideStatus) is settled: the statistics count it as resolved,
+      // so the Team tab must not list it as an open conflict.
+      if (decision.overrideStatus) continue;
       const votes = Array.isArray(decision.votes) ? decision.votes : [];
       if (votes.length < 2) continue;
       const consensus = getConsensusStatus(votes);
