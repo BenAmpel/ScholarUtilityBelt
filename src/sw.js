@@ -205,6 +205,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg?.action === "fetchSnippet" && typeof msg.url === "string") {
+    if (!isFetchableUrl(msg.url)) {
+      sendResponse({ ok: false, error: "unsupported_url" });
+      return true;
+    }
     const credentials = isScholarUrl(msg.url) ? "include" : "omit";
     fetchWithTimeout(msg.url, { credentials }, 8000)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
