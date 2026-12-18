@@ -7,6 +7,7 @@
   let modulesLoaded = false;
   let addHiddenAuthor;
   let runWithSlotClaim;
+  let addPdfMetadata;
   let addHiddenPaper;
   let addHiddenVenue;
   let addToReadingQueue;
@@ -169,6 +170,7 @@
     ({
       addHiddenAuthor,
       runWithSlotClaim,
+      addPdfMetadata,
       addHiddenPaper,
       addHiddenVenue,
       addToReadingQueue,
@@ -15592,7 +15594,8 @@
           try {
             if (!sameFlatObject(state.pdfUrlToMetadataCache, pdfUrlToMetadata)) {
               state.pdfUrlToMetadataCache = pdfUrlToMetadata;
-              chrome.storage.session.set({ pdfUrlToMetadata });
+              // Merge into the shared map so a download from another open search still finds its name.
+              await addPdfMetadata(pdfUrlToMetadata);
             }
           } catch (e) {
             if (!String(e?.message || "").includes("Extension context invalidated")) throw e;
