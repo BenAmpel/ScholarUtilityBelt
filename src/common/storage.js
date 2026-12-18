@@ -1116,3 +1116,34 @@ export async function runWithSlotClaim({ claim, restore, run }) {
   if (!res || res.ok !== true) await restore();
   return res;
 }
+
+// ── PDF smart-rename metadata ────────────────────────────────────────────────
+// url -> { author, year, title, t } in chrome.storage.session, read by the worker's onDeterminingFilename.
+// Every Scholar tab adds its own results here; replacing the map would drop the other tabs' PDFs.
+export const PDF_METADATA_MAX = 500;
+export function mergePdfMetadata(existing, incoming, now = Date.now(), max = PDF_METADATA_MAX) {
+  const merged = {};
+  const base = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+  for (const [url, meta] of Object.entries(base)) {
+    if (meta && typeof meta === "object") merged[url] = meta;
+  }
+  for (const [url, meta] of Object.entries(incoming && typeof incoming === "object" ? incoming : {})) {
+    if (meta && typeof meta === "object") merged[url] = { ...meta, t: now };
+  }
+  const keep = Object.entries(merged)
+    .sort((a, b) => (Number(b[1].t) || 0) - (Number(a[1].t) || 0))
+    .slice(0, max);
+  return Object.fromEntries(keep);
+}
+export async function addPdfMetadata(incoming) {
+  const session = typeof chrome !== "undefined" ? chrome.storage?.session : null;
+  if (!session?.get || !session?.set) return;
+  try {
+    await withStorageLock("pdfUrlToMetadata", async () => {
+      const st = await session.get("pdfUrlToMetadata");
+      await session.set({ pdfUrlToMetadata: mergePdfMetadata(st?.pdfUrlToMetadata, incoming) });
+    });
+  } catch {
+    // Context invalidated or quota: the next page load tries again.
+  }
+}
