@@ -47,21 +47,33 @@ Decisions to make before building:
 - Items 4 and 6 should wait for one shared request queue for Crossref, OpenAlex and Semantic Scholar, with backoff stored
   across worker restarts. Today each feature throttles on its own.
 
+## Other review findings, checked
+
+| Finding | Status |
+| --- | --- |
+| Resolved conflicts still listed in the Team tab | Fixed (getConflictPapers skips resolved entries). |
+| OpenAlex year inserted into the related-works HTML without conversion | Fixed (converted to a number). |
+| Review overlay has no dialog role, focus move or focus return | Confirmed. Deferred: needs the overlay moved to a native `dialog` and tested with the focus script. |
+| Screening search rebuilds the panel on each keystroke | Confirmed in code. Deferred, see the table above. |
+| Saving a paper triggers two full state refreshes; citation snapshots written one by one per page | Plausible from the code. Not measured yet; measure before changing. |
+| Two broad MutationObservers; repeated `innerText` reads | Plausible. Not measured; the idle-CPU check in CI passes today. |
+| Citation extraction depends on the first `.gs_fl` | Not confirmed as a failure on current Scholar markup; keep the fixtures current. |
+| Sender checks on state-changing worker messages (trial, App Pass opt-in, graph check) | Low risk: only this extension's pages and its content script can send runtime messages without `externally_connectable`. Worth a shared check later. |
+
 ## Where to find more users
 
 The strongest pitch is "make a Google Scholar search easier to check, document and repeat", aimed at people who teach
 literature searching. One librarian who adds the extension to a research guide reaches every new cohort. Leading with
 more badges or AI features undersells it.
 
-| Channel | What to offer | Next step |
-| --- | --- | --- |
-| University library research guides (LibGuides) on Google Scholar, citation chasing or systematic reviews | A 100-word description, two screenshots, and the privacy facts (what is sent where) | Search LibGuides for guides that already list Scholar extensions, and draft a short note to each guide owner |
-| Systematic Review Toolbox | A listing under searching and screening | Check that submissions are open, then fill in the form |
-| ACRL and medical library evidence synthesis groups | A worked example of a documented Scholar search for a review | Read each group's posting rules, then draft one post |
-| Library and research-tool writers (for example Aaron Tay's blog, ResearchBuzz) | A short, checkable workflow comparison, plus a free Pro code | Draft one pitch each |
-| PhD and academic-workflow newsletters and channels (for example The PhD Place, The Effortless Academic) | A tutorial: "the first 100 papers of a PhD, from Scholar to Zotero" | Draft one pitch each |
-| AlternativeTo and similar directories | A listing next to Scholar add-ons and discovery tools | Submit the listing |
-| JOSS | The `paper.md` already in this repo | Decide whether to submit, and check that the affiliation and AI-use statement are current |
-| Zotero forums and Obsidian community | Answers where the export features solve a question someone asked | Only where a thread asks for it; no cold posts |
+Channel types, in order of reach per hour spent:
 
-Everything in this table is a draft until the maintainer approves it.
+1. University library research guides on Google Scholar, citation chasing and systematic reviews.
+2. Directories of evidence-synthesis and systematic-review tools.
+3. Librarian and evidence-synthesis interest groups.
+4. Writers who review research tools for librarians.
+5. PhD and academic-workflow newsletters.
+6. General software directories.
+7. A software paper (the `paper.md` in this repo).
+
+Named targets and drafts are kept outside this repository. Nothing is sent without the maintainer's approval.
