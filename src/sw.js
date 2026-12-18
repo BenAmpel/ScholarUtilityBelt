@@ -38,6 +38,34 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   }
 }
 
+// Like fetchWithTimeout, but the deadline also covers reading the body. fetchWithTimeout stops its timer as
+// soon as the headers arrive, so a server that sends headers and then stalls left r.text() waiting forever.
+// kind is "text" or "json". A non-ok status throws "HTTP <status>" (callers look for "429" in the message).
+async function fetchBodyWithTimeout(url, options = {}, timeoutMs = 10000, kind = "text") {
+  const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10000;
+  const ctrl = new AbortController();
+  let timer;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      ctrl.abort();
+      reject(new Error("The operation was aborted"));
+    }, timeout);
+  });
+  expired.catch(() => {}); // only the race below reads it
+  try {
+    return await Promise.race([
+      (async () => {
+        const r = await fetch(url, { ...options, signal: ctrl.signal });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return kind === "json" ? r.json() : r.text();
+      })(),
+      expired
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ExtensionPay background initialization. Must run exactly once per
 // service worker lifecycle and must NOT be called again inside message
 // listeners below — re-declare `extpay` locally in each listener instead,
@@ -198,8 +226,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
     // Same 10 s limit as the other fetch handlers; this one had none and could hold the worker open.
-    fetchWithTimeout(msg.url, { credentials: "omit" }, 10000)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    fetchBodyWithTimeout(msg.url, { credentials: "omit" }, 10000, "text")
       .then((body) => sendResponse({ ok: true, body }))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
@@ -210,8 +237,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
     const credentials = isScholarUrl(msg.url) ? "include" : "omit";
-    fetchWithTimeout(msg.url, { credentials }, 8000)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    fetchBodyWithTimeout(msg.url, { credentials }, 8000, "text")
       .then((html) => sendResponse({ ok: true, html }))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
@@ -225,11 +251,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const timeout = Number(msg.timeoutMs) > 0 ? Number(msg.timeoutMs) : 10000;
     const headers = normalizeFetchHeaders(msg.headers);
     const responseType = msg.responseType === "text" ? "text" : "json";
-    fetchWithTimeout(msg.url, { credentials: "omit", headers }, timeout)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return responseType === "text" ? r.text() : r.json();
-      })
+    fetchBodyWithTimeout(msg.url, { credentials: "omit", headers }, timeout, responseType)
       .then((body) => sendResponse({ ok: true, body }))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
