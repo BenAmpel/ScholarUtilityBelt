@@ -2089,7 +2089,7 @@
     // = + - @ tab or CR would run as a formula in Excel or Sheets, so text cells get a leading apostrophe. Numbers stay.
     let s = String(value ?? "");
     if (typeof value !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   }
   /** Venue tier for version ordering: 3 = journal, 2 = conference, 1 = preprint, 0 = other. */
