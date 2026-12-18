@@ -129,3 +129,26 @@ describe("external signal cache from two tabs", () => {
     assert.deepEqual(merged, {});
   });
 });
+
+describe("setSettings", () => {
+  it("keeps both values when two toggles are saved without awaiting", async () => {
+    const a = s.setSettings({ showQualityBadges: false });
+    const b = s.setSettings({ showEmergingScore: false });
+    await Promise.all([a, b]);
+    const got = await s.getSettings();
+    assert.equal(got.showQualityBadges, false);
+    assert.equal(got.showEmergingScore, false);
+  });
+
+  it("keeps every value across many concurrent saves", async () => {
+    const keys = ["showQualityBadges", "showEmergingScore", "showRetractionWatch", "showHoverSummary", "showReadingGuide"];
+    await Promise.all(keys.map((k) => s.setSettings({ [k]: "set-" + k })));
+    const got = await s.getSettings();
+    for (const k of keys) assert.equal(got[k], "set-" + k);
+  });
+
+  it("still ignores a context-invalidated error", async () => {
+    chrome.storage.local.set = async () => { throw new Error("Extension context invalidated."); };
+    await assert.doesNotReject(s.setSettings({ showQualityBadges: false }));
+  });
+});
