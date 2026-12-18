@@ -31,6 +31,7 @@ describe("citationSpikeDecision", () => {
   it("rebases after a full window without a spike, and badges with the percentage when over the threshold", () => {
     const snap = { citations: 100, date: at(2026, 0).toISOString() };
     assert.equal(citationSpikeDecision(snap, 120, at(2026, 6), settings).action, "rebase");
-    assert.deepEqual(citationSpikeDecision(snap, 200, at(2026, 6), settings), { action: "badge", monthsAgo: 6, pct: 100 });
+    const { action, monthsAgo, pct } = citationSpikeDecision(snap, 200, at(2026, 6), settings);
+    assert.deepEqual({ action, monthsAgo, pct }, { action: "badge", monthsAgo: 6, pct: 100 });
   });
 });

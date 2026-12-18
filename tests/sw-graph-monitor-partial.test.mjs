@@ -78,6 +78,17 @@ describe("graph monitor: partial failures do not move lastCheck", () => {
     assert.deepEqual(entry.alerts.map((a) => a.id), ["W100"]);
   });
 
+  it("a seed that no longer exists (404) does not hold lastCheck back", async () => {
+    const f = async (url) => {
+      url = String(url);
+      if (url.includes("/works/W1")) return json({ related_works: ["https://openalex.org/W10"] });
+      if (url.includes("/works/W2")) return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
+      return json({ results: [newWork(10)] });
+    };
+    const entry = await runCheck(state(), f);
+    assert.notEqual(entry.lastCheck, OLD);
+    assert.deepEqual(entry.alerts.map((a) => a.id), ["W10"]);
+  });
   it("advances lastCheck when everything succeeds", async () => {
     const f = async (url) => (String(url).includes("/works/W") && !String(url).includes("filter")
       ? json({ related_works: ["https://openalex.org/W10"] })

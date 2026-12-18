@@ -774,7 +774,25 @@ export async function getCitationSnapshots() {
   }
 }
 
-export async function setCitationSnapshot(clusterId, citations, date) {
+/** Store only the citation-spike baseline (entry.spike), leaving the shared snapshot and its date alone. */
+export async function setCitationSpikeBaseline(clusterId, base) {
+  if (!clusterId || !base || typeof base.citations !== "number" || !base.date) return;
+  try {
+    return await withStorageLock(CITATION_SNAPSHOTS_KEY, async () => {
+      const snap = await getCitationSnapshots();
+      const entry = snap[clusterId];
+      if (!entry || typeof entry !== "object" || entry.spike) return;
+      snap[clusterId] = { ...entry, spike: { citations: base.citations, date: base.date } };
+      await chrome.storage.local.set({ [CITATION_SNAPSHOTS_KEY]: snap });
+    });
+  } catch (e) {
+    if (isContextInvalidated(e)) return;
+    throw e;
+  }
+}
+
+// opts.spike: also make this the citation-spike baseline (entry.spike). Other callers carry it forward unchanged.
+export async function setCitationSnapshot(clusterId, citations, date, opts = {}) {
   try {
     return await withStorageLock(CITATION_SNAPSHOTS_KEY, async () => {
       const snap = await getCitationSnapshots();
@@ -790,6 +808,8 @@ export async function setCitationSnapshot(clusterId, citations, date) {
       }
       const trimmed = history.slice(-3);
       const nextEntry = { citations: next.citations, date: next.date, history: trimmed };
+      const spike = opts && opts.spike ? next : entry.spike;
+      if (spike) nextEntry.spike = spike;
       if (sameJsonValue(entry, nextEntry)) return;
       snap[clusterId] = nextEntry;
       const recent = capRecordCount(snap, CITATION_SNAPSHOTS_MAX, (e) => Date.parse(e && e.date) || 0);

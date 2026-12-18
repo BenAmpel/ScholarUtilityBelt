@@ -38,6 +38,7 @@
   let setLocalCohortCache;
   let setSettings;
   let setCitationSnapshot;
+  let setCitationSpikeBaseline;
   let setTrajectoryVenueExpectedCache;
   let setPageVisitCacheEntry;
   let getStorageMapEntry;
@@ -202,6 +203,7 @@
       setLocalCohortCache,
       setSettings,
       setCitationSnapshot,
+      setCitationSpikeBaseline,
       setCustomVenueList,
       setTrajectoryVenueExpectedCache,
       setPageVisitCacheEntry,
@@ -2517,7 +2519,7 @@
     if (Math.abs(acceleration) < 0.05) return null;
     return { acceleration, rate1, rate2, months1: m1, months2: m2 };
   }
-  function updateCitationSnapshotInMemory(state, clusterId, citations, date) {
+  function updateCitationSnapshotInMemory(state, clusterId, citations, date, opts = {}) {
     if (!state?.citationSnapshots || !clusterId) return;
     const entry = state.citationSnapshots[clusterId] && typeof state.citationSnapshots[clusterId] === "object"
       ? state.citationSnapshots[clusterId]
@@ -2532,7 +2534,8 @@
       history.push(next);
     }
     history = history.slice(-3);
-    state.citationSnapshots[clusterId] = { citations: next.citations, date: next.date, history };
+    const spike = opts.spike ? next : entry.spike;
+    state.citationSnapshots[clusterId] = { citations: next.citations, date: next.date, history, ...(spike ? { spike } : {}) };
   }
   function computeHalfLifeYearFromYears(years) {
     if (!Array.isArray(years) || years.length === 0) return null;
@@ -4652,26 +4655,34 @@
     const snap = state.citationSnapshots?.[paper.clusterId];
     const decision = citationSpikeDecision(snap, citations, new Date(), state.settings);
     // "keep": the baseline is younger than the window, so leave it alone until it is old enough to compare.
-    if (decision.action === "keep") return;
-    if (decision.action === "seed" || decision.action === "rebase") {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
+    // An entry saved before the spike badge had its own baseline gets one now, so the Emerging badge's
+    // 30-day re-stamp cannot keep moving it.
+    if (decision.action === "keep") {
+      if (snap && !snap.spike && decision.base) {
+        setCitationSpikeBaseline(paper.clusterId, decision.base).catch(() => {});
+        snap.spike = { citations: decision.base.citations, date: decision.base.date };
+      }
       return;
     }
-    const { pct, monthsAgo } = decision;
+    if (decision.action === "seed" || decision.action === "rebase") {
+      setCitationSnapshot(paper.clusterId, citations, undefined, { spike: true }).catch(() => {});
+      updateCitationSnapshotInMemory(state, paper.clusterId, citations, undefined, { spike: true });
+      return;
+    }
+    const { pct, monthsAgo, base } = decision;
     const existing = container.querySelector(".su-citation-spike-badge");
     if (existing) existing.remove();
     const badge = document.createElement("span");
     badge.className = "su-citation-spike-badge su-btn";
     badge.textContent = `↑${pct}% in ${monthsAgo}mo`;
-    badge.title = `Citations increased by ${pct}% since ${monthsAgo} months ago (${snap.citations} → ${citations}). Inputs: Scholar citations on this page plus the stored baseline snapshot from ${snap.date || "the prior visit"}. Formula: percent change = (current - baseline) / baseline.`;
+    badge.title = `Citations increased by ${pct}% since ${monthsAgo} months ago (${base.citations} → ${citations}). Inputs: Scholar citations on this page plus the stored baseline snapshot from ${base.date || "the prior visit"}. Formula: percent change = (current - baseline) / baseline.`;
     const anchor = isAuthorProfile ? container.querySelector(".gsc_a_c") : container.querySelector(".gs_fl");
     if (anchor) {
       anchor.appendChild(document.createTextNode(" "));
       anchor.appendChild(badge);
     }
-    setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-    updateCitationSnapshotInMemory(state, paper.clusterId, citations);
+    setCitationSnapshot(paper.clusterId, citations, undefined, { spike: true }).catch(() => {});
+    updateCitationSnapshotInMemory(state, paper.clusterId, citations, undefined, { spike: true });
   }
   function getOrCreateQualityContainer(container, isAuthorProfile) {
     let root = container.querySelector(".su-quality");
@@ -13683,7 +13694,7 @@
         const items = results.map((w) => {
           const href = w.doi ? `https://doi.org/${encodeURIComponent(String(w.doi).replace(/^https?:\/\/doi\.org\//, ""))}` : (w.id || "#");
           const venue = w?.primary_location?.source?.display_name || "";
-          return `<div class="su-related-item"><a href="${escapeHtml(safeHref(href) || "#")}" target="_blank" rel="noopener">${escapeHtml(w.display_name || "Untitled")}</a><span class="su-related-meta">${w.publication_year || ""}${venue ? ` \u00b7 ${escapeHtml(venue)}` : ""} \u00b7 ${Number(w.cited_by_count) || 0} cites</span></div>`;
+          return `<div class="su-related-item"><a href="${escapeHtml(safeHref(href) || "#")}" target="_blank" rel="noopener">${escapeHtml(w.display_name || "Untitled")}</a><span class="su-related-meta">${Number.isFinite(Number(w.publication_year)) && w.publication_year ? Number(w.publication_year) : ""}${venue ? ` \u00b7 ${escapeHtml(venue)}` : ""} \u00b7 ${Number(w.cited_by_count) || 0} cites</span></div>`;
         }).join("");
         panel.innerHTML = `<div class="su-related-title">Related works (OpenAlex relevance)</div>${items}`;
         relatedWorksCache = { query, html: panel.innerHTML };
