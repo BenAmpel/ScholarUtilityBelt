@@ -1038,13 +1038,28 @@ export function makeBadgePopoverAccessible(badge, popover, { open, close }) {
  * @param {{citationSpikeThresholdPct?:number, citationSpikeMonths?:number}} settings
  * @returns {{action:"seed"|"keep"|"rebase"|"badge", pct?:number, monthsAgo?:number}}
  */
+/**
+ * The baseline the spike badge compares against. The Emerging badge re-stamps the shared snapshot every
+ * 30 days, so the spike badge keeps its own baseline in snap.spike. Entries saved before that existed fall
+ * back to the oldest history point, then to the snapshot itself.
+ */
+export function spikeBaselineOf(snap) {
+  if (!snap || typeof snap !== "object") return null;
+  const ok = (e) => e && typeof e.citations === "number" && e.citations >= 1 && e.date && Number.isFinite(Date.parse(e.date));
+  if (ok(snap.spike)) return snap.spike;
+  const hist = Array.isArray(snap.history) ? snap.history.filter(ok) : [];
+  if (hist.length) return hist.reduce((a, b) => (Date.parse(b.date) < Date.parse(a.date) ? b : a));
+  return ok(snap) ? { citations: snap.citations, date: snap.date } : null;
+}
+
 export function citationSpikeDecision(snap, citations, now, settings = {}) {
   const thresholdPct = Math.max(0, Number(settings.citationSpikeThresholdPct) || 50);
   const months = Math.max(1, Math.min(24, Number(settings.citationSpikeMonths) || 6));
-  if (!snap || typeof snap.citations !== "number" || snap.citations < 1) return { action: "seed" };
-  const prevDate = new Date(snap.date);
+  const base = spikeBaselineOf(snap);
+  if (!base) return { action: "seed" };
+  const prevDate = new Date(base.date);
   const monthsAgo = (now.getFullYear() - prevDate.getFullYear()) * 12 + (now.getMonth() - prevDate.getMonth());
-  if (monthsAgo < Math.max(1, months - 1)) return { action: "keep", monthsAgo };
-  if (citations <= snap.citations * (1 + thresholdPct / 100)) return { action: "rebase", monthsAgo };
-  return { action: "badge", monthsAgo, pct: Math.round(((citations - snap.citations) / snap.citations) * 100) };
+  if (monthsAgo < Math.max(1, months - 1)) return { action: "keep", monthsAgo, base };
+  if (citations <= base.citations * (1 + thresholdPct / 100)) return { action: "rebase", monthsAgo, base };
+  return { action: "badge", monthsAgo, base, pct: Math.round(((citations - base.citations) / base.citations) * 100) };
 }
