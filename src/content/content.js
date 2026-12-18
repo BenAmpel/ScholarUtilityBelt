@@ -13683,7 +13683,7 @@
         const items = results.map((w) => {
           const href = w.doi ? `https://doi.org/${encodeURIComponent(String(w.doi).replace(/^https?:\/\/doi\.org\//, ""))}` : (w.id || "#");
           const venue = w?.primary_location?.source?.display_name || "";
-          return `<div class="su-related-item"><a href="${escapeHtml(safeHref(href) || "#")}" target="_blank" rel="noopener">${escapeHtml(w.display_name || "Untitled")}</a><span class="su-related-meta">${w.publication_year || ""}${venue ? ` \u00b7 ${escapeHtml(venue)}` : ""} \u00b7 ${Number(w.cited_by_count) || 0} cites</span></div>`;
+          return `<div class="su-related-item"><a href="${escapeHtml(safeHref(href) || "#")}" target="_blank" rel="noopener">${escapeHtml(w.display_name || "Untitled")}</a><span class="su-related-meta">${Number.isFinite(Number(w.publication_year)) && w.publication_year ? Number(w.publication_year) : ""}${venue ? ` \u00b7 ${escapeHtml(venue)}` : ""} \u00b7 ${Number(w.cited_by_count) || 0} cites</span></div>`;
         }).join("");
         panel.innerHTML = `<div class="su-related-title">Related works (OpenAlex relevance)</div>${items}`;
         relatedWorksCache = { query, html: panel.innerHTML };
