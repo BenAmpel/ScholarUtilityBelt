@@ -72,6 +72,7 @@
   let summarizeFwci;
   let getCachedElement;
   let getCachedElements;
+  let splitTextByRegexes;
   let createDeferredSweep;
   let isOnlyOwnTooltipMutation;
   let loadEraAndNorwegian;
@@ -230,7 +231,7 @@
       listWithEdition,
       citationSpikeDecision
     } = quality);
-    ({ getCachedElement, getCachedElements, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
+    ({ getCachedElement, getCachedElements, splitTextByRegexes, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
     ({
       loadEraAndNorwegian,
       loadH5Index,
@@ -3709,6 +3710,28 @@
     }
     return false;
   }
+  // Wrap keyword matches in span.su-hl by splitting text nodes, so markup (hrefs, attributes) is never touched.
+  function highlightTextNodes(root, regexes) {
+    const walker = document.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const segs = splitTextByRegexes(node.nodeValue, regexes);
+      if (!segs.some((s) => s.hit)) continue;
+      const frag = document.createDocumentFragment();
+      for (const seg of segs) {
+        if (seg.hit) {
+          const span = document.createElement("span");
+          span.className = "su-hl";
+          span.textContent = seg.text;
+          frag.appendChild(span);
+        } else {
+          frag.appendChild(document.createTextNode(seg.text));
+        }
+      }
+      node.replaceWith(frag);
+    }
+  }
   function highlightKeywords(container, state, isAuthorProfile = false) {
     const settings = state?.settings || {};
     const kws = state?.keywordHighlights || [];
@@ -3739,13 +3762,8 @@
       const baseHtml = isSnippet && applyCue
         ? applySnippetCueEmphasis(el.textContent || "")
         : el.__suOrigHTMLRaw;
-      let next = baseHtml;
-      if (regexes.length) {
-        for (const re of regexes) {
-          next = next.replace(re, '<span class="su-hl">$1</span>');
-        }
-      }
-      el.innerHTML = next;
+      el.innerHTML = baseHtml;
+      if (regexes.length) highlightTextNodes(el, regexes);
       el.dataset.suHlKey = hlKey;
     }
   }
