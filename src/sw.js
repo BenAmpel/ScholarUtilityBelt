@@ -205,6 +205,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg?.action === "fetchSnippet" && typeof msg.url === "string") {
+    if (!isFetchableUrl(msg.url)) {
+      sendResponse({ ok: false, error: "unsupported_url" });
+      return true;
+    }
     const credentials = isScholarUrl(msg.url) ? "include" : "omit";
     fetchWithTimeout(msg.url, { credentials }, 8000)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -400,11 +404,11 @@ async function fetchOpenAlexWorks(ids) {
   const url = formatOpenAlexUrl(`https://api.openalex.org/works?filter=ids:${encodeURIComponent(filter)}&per_page=${chunk.length}`);
   try {
     const res = await fetchWithTimeout(url, {}, 10000);
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data?.results) ? data.results : [];
+    return Array.isArray(data?.results) ? data.results : null;
   } catch {
-    return [];
+    return null; // a failed batch is not the same as a batch with no results
   }
 }
 
@@ -430,6 +434,9 @@ async function checkGraphMonitors(targetAuthorId) {
     // Every lookup failed (offline, rate limit, server error): leave lastCheck alone. Moving it on
     // would mean works published during an outage are never alerted.
     if (!seedWorks.some(Boolean)) continue;
+    // Some seeds or related-work batches failed: keep what was found, but do not move lastCheck, so
+    // the next run looks back over the same window. Alerts already stored are skipped by id below.
+    let complete = seedWorks.every(Boolean);
     for (const work of seedWorks) {
       const related = Array.isArray(work?.related_works) ? work.related_works.slice(0, 8) : [];
       related.forEach((r) => {
@@ -444,8 +451,10 @@ async function checkGraphMonitors(targetAuthorId) {
       workBatches.push(fetchOpenAlexWorks(candidates.slice(i, i + 25)));
     }
     const workResults = await Promise.all(workBatches);
+    if (workResults.some((w) => !Array.isArray(w))) complete = false;
     if (candidates.length > 0 && workResults.every((w) => !Array.isArray(w) || w.length === 0)) continue;
     for (const works of workResults) {
+      if (!Array.isArray(works)) continue;
       for (const w of works) {
         const pubDate = w?.publication_date ? new Date(w.publication_date) : null;
         if (pubDate && pubDate > lastDate) {
@@ -461,14 +470,18 @@ async function checkGraphMonitors(targetAuthorId) {
         }
       }
     }
-    updates[authorId] = { newAlerts, lastCheck: nowIso };
+    updates[authorId] = { newAlerts, lastCheck: complete ? nowIso : entry.lastCheck || nowIso };
   }
   const fresh = (await chrome.storage.local.get({ [GRAPH_ALERTS_KEY]: {} }))[GRAPH_ALERTS_KEY] || {};
   for (const [authorId, update] of Object.entries(updates)) {
     if (!fresh[authorId]) continue; // removed while the check ran
     const current = Array.isArray(fresh[authorId].alerts) ? fresh[authorId].alerts : [];
     const known = new Set(current.map((a) => a.id));
-    const added = update.newAlerts.filter((a) => !known.has(a.id));
+    const added = update.newAlerts.filter((a) => {
+      if (known.has(a.id)) return false;
+      known.add(a.id);
+      return true;
+    });
     fresh[authorId] = {
       ...fresh[authorId],
       alerts: [...added, ...current].slice(0, 50),
