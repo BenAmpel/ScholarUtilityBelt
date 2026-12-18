@@ -6,6 +6,7 @@
   const CLS_METRIC = "su-stat-item su-stat-item-with-tooltip su-metrics-row";
   let modulesLoaded = false;
   let addHiddenAuthor;
+  let runWithSlotClaim;
   let addHiddenPaper;
   let addHiddenVenue;
   let addToReadingQueue;
@@ -167,6 +168,7 @@
     cooldownNoticeUi = reloadBanner;
     ({
       addHiddenAuthor,
+      runWithSlotClaim,
       addHiddenPaper,
       addHiddenVenue,
       addToReadingQueue,
@@ -453,8 +455,12 @@
     if (!Object.values(monitors || {}).some((m) => m && m.enabled)) return;
     const last = await getStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, 0);
     if (!isDue(last)) return;
-    await setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, Date.now()); // claim it first so other open tabs skip
-    await chrome.runtime.sendMessage({ action: "graphMonitorCheck", authorId: "" });
+    // Claim the slot first so other open tabs skip; give it back if the check could not run, so the next page load retries.
+    await runWithSlotClaim({
+      claim: () => setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, Date.now()),
+      restore: () => setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, last),
+      run: () => chrome.runtime.sendMessage({ action: "graphMonitorCheck", authorId: "" })
+    });
   }
   const POP_PEER_CACHE_KEY = "popPeerCache";
   const POP_PEER_TTL_MS = 7 * 24 * 60 * 60 * 1000;

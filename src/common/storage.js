@@ -1097,3 +1097,19 @@ export function uniqTags(tags) {
   }
   return out;
 }
+
+// ── Claim a time slot, undo it when the work fails ───────────────────────────
+// claim() marks the slot used (so other tabs skip it), run() does the work. If run() throws or answers
+// { ok: false }, restore() puts the previous value back so the next try is not locked out for the whole period.
+export async function runWithSlotClaim({ claim, restore, run }) {
+  await claim();
+  let res;
+  try {
+    res = await run();
+  } catch (err) {
+    await restore();
+    throw err;
+  }
+  if (!res || res.ok !== true) await restore();
+  return res;
+}
