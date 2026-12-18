@@ -6,6 +6,8 @@
   const CLS_METRIC = "su-stat-item su-stat-item-with-tooltip su-metrics-row";
   let modulesLoaded = false;
   let addHiddenAuthor;
+  let runWithSlotClaim;
+  let addPdfMetadata;
   let addHiddenPaper;
   let addHiddenVenue;
   let addToReadingQueue;
@@ -14,6 +16,7 @@
   let csvToTags;
   let getAuthorHIndexSnapshots;
   let getCitationSnapshots;
+  let citationSpikeDecision;
   let getCustomVenueList;
   let setCustomVenueList;
   let getExternalSignalCache;
@@ -69,6 +72,7 @@
   let summarizeFwci;
   let getCachedElement;
   let getCachedElements;
+  let splitTextByRegexes;
   let createDeferredSweep;
   let isOnlyOwnTooltipMutation;
   let loadEraAndNorwegian;
@@ -168,6 +172,8 @@
     cooldownNoticeUi = reloadBanner;
     ({
       addHiddenAuthor,
+      runWithSlotClaim,
+      addPdfMetadata,
       addHiddenPaper,
       addHiddenVenue,
       addToReadingQueue,
@@ -223,9 +229,10 @@
       customBadgeForVenue,
       renderBadgeExplanation,
       renderWrongMatchLink,
-      listWithEdition
+      listWithEdition,
+      citationSpikeDecision
     } = quality);
-    ({ getCachedElement, getCachedElements, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
+    ({ getCachedElement, getCachedElements, splitTextByRegexes, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
     ({
       loadEraAndNorwegian,
       loadH5Index,
@@ -454,8 +461,12 @@
     if (!Object.values(monitors || {}).some((m) => m && m.enabled)) return;
     const last = await getStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, 0);
     if (!isDue(last)) return;
-    await setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, Date.now()); // claim it first so other open tabs skip
-    await chrome.runtime.sendMessage({ action: "graphMonitorCheck", authorId: "" });
+    // Claim the slot first so other open tabs skip; give it back if the check could not run, so the next page load retries.
+    await runWithSlotClaim({
+      claim: () => setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, Date.now()),
+      restore: () => setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, last),
+      run: () => chrome.runtime.sendMessage({ action: "graphMonitorCheck", authorId: "" })
+    });
   }
   const POP_PEER_CACHE_KEY = "popPeerCache";
   const POP_PEER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -2050,7 +2061,7 @@
     // = + - @ tab or CR would run as a formula in Excel or Sheets, so text cells get a leading apostrophe. Numbers stay.
     let s = String(value ?? "");
     if (typeof value !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   }
   /** Venue tier for version ordering: 3 = journal, 2 = conference, 1 = preprint, 0 = other. */
@@ -3660,6 +3671,28 @@
     }
     return false;
   }
+  // Wrap keyword matches in span.su-hl by splitting text nodes, so markup (hrefs, attributes) is never touched.
+  function highlightTextNodes(root, regexes) {
+    const walker = document.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const segs = splitTextByRegexes(node.nodeValue, regexes);
+      if (!segs.some((s) => s.hit)) continue;
+      const frag = document.createDocumentFragment();
+      for (const seg of segs) {
+        if (seg.hit) {
+          const span = document.createElement("span");
+          span.className = "su-hl";
+          span.textContent = seg.text;
+          frag.appendChild(span);
+        } else {
+          frag.appendChild(document.createTextNode(seg.text));
+        }
+      }
+      node.replaceWith(frag);
+    }
+  }
   function highlightKeywords(container, state, isAuthorProfile = false) {
     const settings = state?.settings || {};
     const kws = state?.keywordHighlights || [];
@@ -3690,13 +3723,8 @@
       const baseHtml = isSnippet && applyCue
         ? applySnippetCueEmphasis(el.textContent || "")
         : el.__suOrigHTMLRaw;
-      let next = baseHtml;
-      if (regexes.length) {
-        for (const re of regexes) {
-          next = next.replace(re, '<span class="su-hl">$1</span>');
-        }
-      }
-      el.innerHTML = next;
+      el.innerHTML = baseHtml;
+      if (regexes.length) highlightTextNodes(el, regexes);
       el.dataset.suHlKey = hlKey;
     }
   }
@@ -4621,29 +4649,16 @@
   }
   function renderCitationSpikeBadge(container, paper, state, citations, isAuthorProfile) {
     if (!state.settings.showCitationSpike || !paper?.clusterId || citations == null || citations < 0) return;
-    const thresholdPct = Math.max(0, Number(state.settings.citationSpikeThresholdPct) || 50);
-    const months = Math.max(1, Math.min(24, Number(state.settings.citationSpikeMonths) || 6));
     const snap = state.citationSnapshots?.[paper.clusterId];
-    if (!snap || typeof snap.citations !== "number" || snap.citations < 1) {
+    const decision = citationSpikeDecision(snap, citations, new Date(), state.settings);
+    // "keep": the baseline is younger than the window, so leave it alone until it is old enough to compare.
+    if (decision.action === "keep") return;
+    if (decision.action === "seed" || decision.action === "rebase") {
       setCitationSnapshot(paper.clusterId, citations).catch(() => {});
       updateCitationSnapshotInMemory(state, paper.clusterId, citations);
       return;
     }
-    const prevDate = new Date(snap.date);
-    const now = new Date();
-    const monthsAgo = (now.getFullYear() - prevDate.getFullYear()) * 12 + (now.getMonth() - prevDate.getMonth());
-    if (monthsAgo < Math.max(1, months - 1)) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
-      return;
-    }
-    const minCurrent = snap.citations * (1 + thresholdPct / 100);
-    if (citations <= minCurrent) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
-      return;
-    }
-    const pct = Math.round(((citations - snap.citations) / snap.citations) * 100);
+    const { pct, monthsAgo } = decision;
     const existing = container.querySelector(".su-citation-spike-badge");
     if (existing) existing.remove();
     const badge = document.createElement("span");
@@ -15547,7 +15562,8 @@
           try {
             if (!sameFlatObject(state.pdfUrlToMetadataCache, pdfUrlToMetadata)) {
               state.pdfUrlToMetadataCache = pdfUrlToMetadata;
-              chrome.storage.session.set({ pdfUrlToMetadata });
+              // Merge into the shared map so a download from another open search still finds its name.
+              await addPdfMetadata(pdfUrlToMetadata);
             }
           } catch (e) {
             if (!String(e?.message || "").includes("Extension context invalidated")) throw e;
