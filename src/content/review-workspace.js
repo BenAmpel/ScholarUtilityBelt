@@ -44,6 +44,31 @@ import {
   appendLog, logToCsv, approxBytes
 } from "../common/review-snapshots.js";
 
+export const BLIND_CONFLICTS_NOTE = "Blind screening is on, so individual votes are hidden. Turn blind mode off to list and resolve disagreements.";
+
+// Reviewer summary line. While blind, only the screen total is shown: the include/exclude split would
+// reveal how each reviewer voted.
+export function reviewerStatLine(r, blind) {
+  return blind
+    ? `${r.total} screens`
+    : `${r.total} screens · ${r.include} include · ${r.exclude} exclude`;
+}
+
+// Screening-list filters that look at the unblinded consensus. They are ignored while blind so the list
+// cannot be used to find disagreements.
+export function applyConflictFilters(rows, { blind, decisionFilter, conflictOnly }) {
+  let out = rows;
+  if (decisionFilter !== "all") {
+    if (decisionFilter === "conflict") {
+      if (!blind) out = out.filter((r) => r.consensus === "conflict");
+    } else {
+      out = out.filter((r) => r.status === decisionFilter);
+    }
+  }
+  if (conflictOnly && !blind) out = out.filter((r) => r.consensus === "conflict");
+  return out;
+}
+
 export function createReviewWorkspace(deps) {
   const {
     escapeHtml,
@@ -882,7 +907,7 @@ export function createReviewWorkspace(deps) {
         <tbody>${cats.map((r) => `<tr><th>${r}</th>${cats.map((c) => `<td>${result.matrix[r][c]}</td>`).join("")}</tr>`).join("")}</tbody>
       </table></div>` : "";
     const conflictsHtml = blind
-      ? '<div class="su-review-muted">Blind screening is on, so individual votes are hidden. Turn blind mode off to list and resolve disagreements.</div>'
+      ? `<div class="su-review-muted">${BLIND_CONFLICTS_NOTE}</div>`
       : (result.conflicts.length ? result.conflicts.map((c) => {
         const paper = project.papers[c.paperId] || {};
         const last = latestResolution(log, c.paperId);
@@ -1324,11 +1349,7 @@ export function createReviewWorkspace(deps) {
         const tags = Array.isArray(project.tags?.[id]) ? project.tags[id] : [];
         return { id, p, decision, status, consensus, score, vote, tags };
       });
-      if (decisionFilter !== "all") {
-        if (decisionFilter === "conflict") rows = rows.filter((r) => r.consensus === "conflict");
-        else rows = rows.filter((r) => r.status === decisionFilter);
-      }
-      if (conflictOnly) rows = rows.filter((r) => r.consensus === "conflict");
+      rows = applyConflictFilters(rows, { blind: !!project.blindMode, decisionFilter, conflictOnly });
       if (searchFilter) rows = rows.filter((r) => (r.p.title || "").toLowerCase().includes(searchFilter));
       if (tagFilters.length) rows = rows.filter((r) => {
         const tagSet = new Set((r.tags || []).map((t) => String(t || "").toLowerCase()));
@@ -1357,7 +1378,7 @@ export function createReviewWorkspace(deps) {
             <option value="include">Include</option>
             <option value="exclude">Exclude</option>
             <option value="maybe">Maybe</option>
-            <option value="conflict">Conflict</option>
+            ${project.blindMode ? "" : '<option value="conflict">Conflict</option>'}
           </select>
           <select id="su-review-filter-sort">
             <option value="score">Sort: active learning</option>
@@ -1367,7 +1388,7 @@ export function createReviewWorkspace(deps) {
           </select>
           <input id="su-review-filter-search" class="su-review-input" placeholder="Search title" />
           <input id="su-review-filter-tag" class="su-review-input" placeholder="Tags (comma-separated)" />
-          <label class="su-review-filter-check"><input type="checkbox" id="su-review-filter-conflict" ${conflictOnly ? "checked" : ""} /> Conflicts</label>
+          ${project.blindMode ? "" : `<label class="su-review-filter-check"><input type="checkbox" id="su-review-filter-conflict" ${conflictOnly ? "checked" : ""} /> Conflicts</label>`}
           <input id="su-review-filter-p" class="su-review-input" placeholder="P: population" />
           <input id="su-review-filter-i" class="su-review-input" placeholder="I: intervention" />
           <input id="su-review-filter-c" class="su-review-input" placeholder="C: comparator" />
@@ -1458,7 +1479,7 @@ export function createReviewWorkspace(deps) {
         </div>
       `;
       const statusSel = content.querySelector("#su-review-filter-status");
-      if (statusSel) statusSel.value = decisionFilter;
+      if (statusSel) statusSel.value = project.blindMode && decisionFilter === "conflict" ? "all" : decisionFilter;
       const sortSel = content.querySelector("#su-review-filter-sort");
       if (sortSel) sortSel.value = sortMode;
       const searchInput = content.querySelector("#su-review-filter-search");
@@ -1654,7 +1675,8 @@ export function createReviewWorkspace(deps) {
     }
     if (tab === "team") {
       const reviewerStats = computeReviewerStats(project);
-      const conflicts = getConflictPapers(project);
+      const blindTeam = !!project.blindMode;
+      const conflicts = blindTeam ? [] : getConflictPapers(project);
       content.innerHTML = `
         <div class="su-review-team-controls">
           <input id="su-review-reviewer-name" class="su-review-input" placeholder="Add reviewer name" />
@@ -1666,13 +1688,13 @@ export function createReviewWorkspace(deps) {
           ${reviewerStats.length ? reviewerStats.map((r) => `
             <div class="su-review-team-item">
               <strong>${escapeHtml(r.name || r.id)}</strong>
-              <span>${r.total} screens · ${r.include} include · ${r.exclude} exclude</span>
+              <span>${reviewerStatLine(r, !!project.blindMode)}</span>
             </div>
           `).join("") : '<div class="su-review-muted">No reviewers yet.</div>'}
         </div>
         <div class="su-review-conflicts">
           <div class="su-review-card-title">Conflicts</div>
-          ${conflicts.length ? conflicts.map((c) => `
+          ${blindTeam ? `<div class="su-review-muted">${BLIND_CONFLICTS_NOTE}</div>` : conflicts.length ? conflicts.map((c) => `
             <div class="su-review-conflict-item" data-review-id="${escapeHtml(c.id)}">
               <div class="su-review-conflict-title">${escapeHtml(c.paper?.title || "Untitled")}</div>
               <div class="su-review-conflict-votes">

@@ -139,3 +139,43 @@ export function createDeferredSweep(sweep, delayMs, env = {}) {
     },
   };
 }
+
+/**
+ * Split plain text into segments, marking the parts any of the regexes match. Overlapping or touching matches
+ * merge into one segment. Works on text only, so a keyword can never match inside markup such as an href.
+ * @param {string} text - plain text (a text node's value)
+ * @param {RegExp[]} regexes - global regexes; the whole match is the highlighted part
+ * @returns {Array<{text: string, hit: boolean}>}
+ */
+export function splitTextByRegexes(text, regexes) {
+  const str = String(text ?? "");
+  if (!str) return [];
+  const ranges = [];
+  for (const re of regexes || []) {
+    const g = re.global ? re : new RegExp(re.source, `${re.flags}g`);
+    g.lastIndex = 0;
+    let m;
+    while ((m = g.exec(str)) !== null) {
+      if (!m[0]) { g.lastIndex++; continue; }
+      ranges.push([m.index, m.index + m[0].length]);
+    }
+    g.lastIndex = 0;
+  }
+  if (!ranges.length) return [{ text: str, hit: false }];
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [];
+  for (const r of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else merged.push([r[0], r[1]]);
+  }
+  const out = [];
+  let pos = 0;
+  for (const [a, b] of merged) {
+    if (a > pos) out.push({ text: str.slice(pos, a), hit: false });
+    out.push({ text: str.slice(a, b), hit: true });
+    pos = b;
+  }
+  if (pos < str.length) out.push({ text: str.slice(pos), hit: false });
+  return out;
+}
