@@ -88,7 +88,7 @@ button:hover, .fileLabel:hover {
   border-color: var(--hover-border);
 }
 
-button:focus-visible, .fileLabel:focus-visible {
+button:focus-visible, .fileLabel:focus-visible, .fileLabel:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -100,8 +100,22 @@ hr {
   background: var(--line);
 }
 
+.fileLabel {
+  position: relative;
+}
+
 .fileLabel input {
-  display: none;
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
 }
 
 /* Quick Settings toggles */
@@ -122,6 +136,7 @@ hr {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: relative;
   padding: 5px 0;
   cursor: pointer;
   user-select: none;
@@ -133,7 +148,17 @@ hr {
 }
 
 .toggle-input {
-  display: none;
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
 }
 
 .toggle-switch {

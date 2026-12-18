@@ -232,6 +232,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg?.action === "fetchSnippet" && typeof msg.url === "string") {
+    if (!isFetchableUrl(msg.url)) {
+      sendResponse({ ok: false, error: "unsupported_url" });
+      return true;
+    }
     const credentials = isScholarUrl(msg.url) ? "include" : "omit";
     fetchBodyWithTimeout(msg.url, { credentials }, 8000, "text")
       .then((html) => sendResponse({ ok: true, html }))
@@ -382,8 +386,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 const GRAPH_ALERTS_KEY = "authorGraphAlerts";
-const GRAPH_MONITOR_ALARM = "graphMonitorCheck";
-const GRAPH_MONITOR_MINUTES = 24 * 60;
 
 function normalizeOpenAlexId(id) {
   if (!id) return "";
@@ -424,11 +426,11 @@ async function fetchOpenAlexWorks(ids) {
   const url = formatOpenAlexUrl(`https://api.openalex.org/works?filter=ids:${encodeURIComponent(filter)}&per_page=${chunk.length}`);
   try {
     const res = await fetchWithTimeout(url, {}, 10000);
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data?.results) ? data.results : [];
+    return Array.isArray(data?.results) ? data.results : null;
   } catch {
-    return [];
+    return null; // a failed batch is not the same as a batch with no results
   }
 }
 
@@ -454,6 +456,9 @@ async function checkGraphMonitors(targetAuthorId) {
     // Every lookup failed (offline, rate limit, server error): leave lastCheck alone. Moving it on
     // would mean works published during an outage are never alerted.
     if (!seedWorks.some(Boolean)) continue;
+    // Some seeds or related-work batches failed: keep what was found, but do not move lastCheck, so
+    // the next run looks back over the same window. Alerts already stored are skipped by id below.
+    let complete = seedWorks.every(Boolean);
     for (const work of seedWorks) {
       const related = Array.isArray(work?.related_works) ? work.related_works.slice(0, 8) : [];
       related.forEach((r) => {
@@ -468,8 +473,10 @@ async function checkGraphMonitors(targetAuthorId) {
       workBatches.push(fetchOpenAlexWorks(candidates.slice(i, i + 25)));
     }
     const workResults = await Promise.all(workBatches);
+    if (workResults.some((w) => !Array.isArray(w))) complete = false;
     if (candidates.length > 0 && workResults.every((w) => !Array.isArray(w) || w.length === 0)) continue;
     for (const works of workResults) {
+      if (!Array.isArray(works)) continue;
       for (const w of works) {
         const pubDate = w?.publication_date ? new Date(w.publication_date) : null;
         if (pubDate && pubDate > lastDate) {
@@ -485,14 +492,18 @@ async function checkGraphMonitors(targetAuthorId) {
         }
       }
     }
-    updates[authorId] = { newAlerts, lastCheck: nowIso };
+    updates[authorId] = { newAlerts, lastCheck: complete ? nowIso : entry.lastCheck || nowIso };
   }
   const fresh = (await chrome.storage.local.get({ [GRAPH_ALERTS_KEY]: {} }))[GRAPH_ALERTS_KEY] || {};
   for (const [authorId, update] of Object.entries(updates)) {
     if (!fresh[authorId]) continue; // removed while the check ran
     const current = Array.isArray(fresh[authorId].alerts) ? fresh[authorId].alerts : [];
     const known = new Set(current.map((a) => a.id));
-    const added = update.newAlerts.filter((a) => !known.has(a.id));
+    const added = update.newAlerts.filter((a) => {
+      if (known.has(a.id)) return false;
+      known.add(a.id);
+      return true;
+    });
     fresh[authorId] = {
       ...fresh[authorId],
       alerts: [...added, ...current].slice(0, 50),
@@ -504,24 +515,8 @@ async function checkGraphMonitors(targetAuthorId) {
   return true;
 }
 
-function ensureGraphMonitorAlarm() {
-  try {
-    chrome.alarms?.create?.(GRAPH_MONITOR_ALARM, { periodInMinutes: GRAPH_MONITOR_MINUTES });
-  } catch {}
-}
-
-chrome.runtime.onInstalled.addListener(() => {
-  ensureGraphMonitorAlarm();
-});
-
-chrome.runtime.onStartup?.addListener?.(() => {
-  ensureGraphMonitorAlarm();
-});
-
-chrome.alarms?.onAlarm?.addListener?.((alarm) => {
-  if (alarm?.name !== GRAPH_MONITOR_ALARM) return;
-  checkGraphMonitors().catch(() => {});
-});
+// No alarm drives the check: the manifest has no "alarms" permission on purpose. A Scholar page load asks for it
+// instead (maybeRunGraphMonitorCheck in content.js, which sends graphMonitorCheck).
 
 // Bundled reference datasets for venue-quality badges (FT50, UTD24, ABDC, VHB,
 // CORE, CCF). Each ships inside the extension and gets corrected/extended over

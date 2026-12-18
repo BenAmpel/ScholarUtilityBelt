@@ -1025,3 +1025,26 @@ export function makeBadgePopoverAccessible(badge, popover, { open, close }) {
   });
   return setOpen;
 }
+
+/**
+ * What the citation-spike badge should do with this paper's stored snapshot.
+ *  seed   no usable snapshot: store today's count as the baseline
+ *  keep   baseline is younger than the window: leave it, so it can age to a full window
+ *  rebase window elapsed, growth under the threshold: store today's count as the new baseline
+ *  badge  window elapsed and growth over the threshold: show the badge, then rebase
+ * @param {{citations:number,date:string}|undefined} snap
+ * @param {number} citations - current count
+ * @param {Date} now
+ * @param {{citationSpikeThresholdPct?:number, citationSpikeMonths?:number}} settings
+ * @returns {{action:"seed"|"keep"|"rebase"|"badge", pct?:number, monthsAgo?:number}}
+ */
+export function citationSpikeDecision(snap, citations, now, settings = {}) {
+  const thresholdPct = Math.max(0, Number(settings.citationSpikeThresholdPct) || 50);
+  const months = Math.max(1, Math.min(24, Number(settings.citationSpikeMonths) || 6));
+  if (!snap || typeof snap.citations !== "number" || snap.citations < 1) return { action: "seed" };
+  const prevDate = new Date(snap.date);
+  const monthsAgo = (now.getFullYear() - prevDate.getFullYear()) * 12 + (now.getMonth() - prevDate.getMonth());
+  if (monthsAgo < Math.max(1, months - 1)) return { action: "keep", monthsAgo };
+  if (citations <= snap.citations * (1 + thresholdPct / 100)) return { action: "rebase", monthsAgo };
+  return { action: "badge", monthsAgo, pct: Math.round(((citations - snap.citations) / snap.citations) * 100) };
+}
