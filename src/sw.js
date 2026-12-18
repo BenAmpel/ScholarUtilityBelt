@@ -364,8 +364,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 const GRAPH_ALERTS_KEY = "authorGraphAlerts";
-const GRAPH_MONITOR_ALARM = "graphMonitorCheck";
-const GRAPH_MONITOR_MINUTES = 24 * 60;
 
 function normalizeOpenAlexId(id) {
   if (!id) return "";
@@ -495,24 +493,8 @@ async function checkGraphMonitors(targetAuthorId) {
   return true;
 }
 
-function ensureGraphMonitorAlarm() {
-  try {
-    chrome.alarms?.create?.(GRAPH_MONITOR_ALARM, { periodInMinutes: GRAPH_MONITOR_MINUTES });
-  } catch {}
-}
-
-chrome.runtime.onInstalled.addListener(() => {
-  ensureGraphMonitorAlarm();
-});
-
-chrome.runtime.onStartup?.addListener?.(() => {
-  ensureGraphMonitorAlarm();
-});
-
-chrome.alarms?.onAlarm?.addListener?.((alarm) => {
-  if (alarm?.name !== GRAPH_MONITOR_ALARM) return;
-  checkGraphMonitors().catch(() => {});
-});
+// No alarm drives the check: the manifest has no "alarms" permission on purpose. A Scholar page load asks for it
+// instead (maybeRunGraphMonitorCheck in content.js, which sends graphMonitorCheck).
 
 // Bundled reference datasets for venue-quality badges (FT50, UTD24, ABDC, VHB,
 // CORE, CCF). Each ships inside the extension and gets corrected/extended over
