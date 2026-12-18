@@ -263,10 +263,13 @@ export async function getSettings() {
 
 export async function setSettings(next) {
   try {
-    const current = await getSettings();
-    const merged = { ...current, ...next };
-    if (sameJsonValue(current, merged)) return;
-    await chrome.storage.local.set({ settings: merged });
+    // Read-merge-write under a lock: quick successive toggles must not overwrite each other.
+    await withStorageLock("settings", async () => {
+      const current = await getSettings();
+      const merged = { ...current, ...next };
+      if (sameJsonValue(current, merged)) return;
+      await chrome.storage.local.set({ settings: merged });
+    });
   } catch (e) {
     if (isContextInvalidated(e)) return;
     throw e;
