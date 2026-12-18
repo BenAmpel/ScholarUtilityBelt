@@ -411,6 +411,9 @@ async function fetchOpenAlexWork(id) {
   const url = formatOpenAlexUrl(`https://api.openalex.org/works/${encodeURIComponent(norm)}`);
   try {
     const res = await fetchWithTimeout(url, {}, 10000);
+    // A deleted or merged OpenAlex id answers 404 for good. Count it as a finished lookup with nothing related,
+    // otherwise one dead seed would hold the monitor's lastCheck back forever.
+    if (res.status === 404) return { related_works: [] };
     if (!res.ok) return null;
     return await res.json();
   } catch {
