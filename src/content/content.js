@@ -16,6 +16,7 @@
   let csvToTags;
   let getAuthorHIndexSnapshots;
   let getCitationSnapshots;
+  let citationSpikeDecision;
   let getCustomVenueList;
   let setCustomVenueList;
   let getExternalSignalCache;
@@ -226,7 +227,8 @@
       customBadgeForVenue,
       renderBadgeExplanation,
       renderWrongMatchLink,
-      listWithEdition
+      listWithEdition,
+      citationSpikeDecision
     } = quality);
     ({ getCachedElement, getCachedElements, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
     ({
@@ -4668,29 +4670,16 @@
   }
   function renderCitationSpikeBadge(container, paper, state, citations, isAuthorProfile) {
     if (!state.settings.showCitationSpike || !paper?.clusterId || citations == null || citations < 0) return;
-    const thresholdPct = Math.max(0, Number(state.settings.citationSpikeThresholdPct) || 50);
-    const months = Math.max(1, Math.min(24, Number(state.settings.citationSpikeMonths) || 6));
     const snap = state.citationSnapshots?.[paper.clusterId];
-    if (!snap || typeof snap.citations !== "number" || snap.citations < 1) {
+    const decision = citationSpikeDecision(snap, citations, new Date(), state.settings);
+    // "keep": the baseline is younger than the window, so leave it alone until it is old enough to compare.
+    if (decision.action === "keep") return;
+    if (decision.action === "seed" || decision.action === "rebase") {
       setCitationSnapshot(paper.clusterId, citations).catch(() => {});
       updateCitationSnapshotInMemory(state, paper.clusterId, citations);
       return;
     }
-    const prevDate = new Date(snap.date);
-    const now = new Date();
-    const monthsAgo = (now.getFullYear() - prevDate.getFullYear()) * 12 + (now.getMonth() - prevDate.getMonth());
-    if (monthsAgo < Math.max(1, months - 1)) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
-      return;
-    }
-    const minCurrent = snap.citations * (1 + thresholdPct / 100);
-    if (citations <= minCurrent) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
-      return;
-    }
-    const pct = Math.round(((citations - snap.citations) / snap.citations) * 100);
+    const { pct, monthsAgo } = decision;
     const existing = container.querySelector(".su-citation-spike-badge");
     if (existing) existing.remove();
     const badge = document.createElement("span");
