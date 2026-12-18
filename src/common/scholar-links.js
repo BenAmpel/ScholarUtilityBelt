@@ -216,7 +216,8 @@ export async function fetchExternalBody(url, opts = {}, deps = {}) {
   if (!url) return null;
   const { responseType = "json", timeoutMs = 10000, headers = null, preferBackground = true } = opts;
   const { fetchImpl, sendMessage, noteFailure = () => {}, onOpenAlexRateLimited = () => {} } = deps;
-  const isOpenAlex = String(url).includes("api.openalex.org");
+  let isOpenAlex = false;
+  try { isOpenAlex = new URL(String(url)).hostname === "api.openalex.org"; } catch { /* not a URL: not OpenAlex */ }
   if (!preferBackground) {
     try {
       const ctrl = new AbortController();
