@@ -24,10 +24,17 @@ describe("fetchExternalBody", () => {
     assert.equal(log.limited, 1);
     assert.deepEqual(log.failures, ["HTTP 429"]);
   });
-  it("does not ask the worker again after any other HTTP error, for text as well", async () => {
-    const { log, deps } = rig({ fetchImpl: async () => ({ ok: false, status: 500 }) });
+  it("does not ask the worker again after a direct 404, for text as well", async () => {
+    const { log, deps } = rig({ fetchImpl: async () => ({ ok: false, status: 404 }) });
     assert.equal(await fetchExternalBody("https://example.org/a", { preferBackground: false, responseType: "text" }, deps), null);
     assert.equal(log.worker, 0);
+  });
+  it("tries the worker once after a 403 or 5xx, which may be about the page's origin", async () => {
+    for (const status of [403, 500, 503]) {
+      const { log, deps } = rig({ fetchImpl: async () => ({ ok: false, status }) });
+      assert.deepEqual(await fetchExternalBody("https://www.ebi.ac.uk/x", { preferBackground: false }, deps), { from: "worker" });
+      assert.equal(log.worker, 1);
+    }
   });
   it("falls back to the worker when the direct fetch throws", async () => {
     const { log, deps } = rig({ fetchImpl: async () => { throw new TypeError("Failed to fetch"); } });

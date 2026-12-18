@@ -205,8 +205,8 @@ export function unpaywallBadge(entry) {
 /**
  * Fetch one external URL: directly from the page when preferBackground is false, otherwise (or when the direct
  * request cannot be made at all) through the service worker. A direct request that gets an HTTP answer, such as
- * a 429 from OpenAlex, is final: asking again through the worker would send a second request for the same URL.
- * Only a thrown error (network, CORS, abort) falls back to the worker.
+ * a 429 from OpenAlex or a 404, is final: asking again through the worker would get the same answer.
+ * A thrown error (network, CORS, abort) or any other status falls back to the worker once.
  * @param {string} url
  * @param {object} opts - responseType "json" | "text", timeoutMs, headers, preferBackground
  * @param {object} deps - fetchImpl, sendMessage, noteFailure(msg), onOpenAlexRateLimited()
@@ -231,7 +231,9 @@ export async function fetchExternalBody(url, opts = {}, deps = {}) {
       if (res.ok) return responseType === "text" ? await res.text() : await res.json();
       if (res.status === 429 && isOpenAlex) onOpenAlexRateLimited();
       noteFailure(`HTTP ${res.status}`);
-      return null;
+      // 429 (rate limited) and 404 (not there) would get the same answer through the worker, so stop here.
+      // Any other status (403, 5xx) may be about the page's origin or a passing fault: try the worker once.
+      if (res.status === 429 || res.status === 404) return null;
     } catch (_) { noteFailure("network"); }
   }
   try {
