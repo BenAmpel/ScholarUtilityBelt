@@ -98,6 +98,7 @@
   // Cooldown notice helpers (scholar-links.js, reload-banner.js); null until the modules load, then the notice shows.
   let scholarCooldownNotice = null;
   let clearScholarCooldown = null;
+  let fetchExternalBody = null;
   let cooldownNoticeUi = null;
   let findResultDoi = () => null;
   // Until scholar-links.js loads, row links are read the old English-only way.
@@ -163,7 +164,7 @@
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
     ({ pickOpenAlexWork, summarizeFwci } = openalexMatch);
     ({ buildNameSearch, findNameIndices } = genealogySearch);
-    ({ isQuickReadLink, firstFileColumnLink, classifyScholarResponse, scholarCooldownLeft, findResultDoi, safeHref, scholarRowLinkKind, citedByCount, scholarCooldownNotice, clearScholarCooldown, unpaywallBadge } = scholarLinks);
+    ({ isQuickReadLink, firstFileColumnLink, classifyScholarResponse, scholarCooldownLeft, findResultDoi, safeHref, scholarRowLinkKind, citedByCount, scholarCooldownNotice, clearScholarCooldown, unpaywallBadge, fetchExternalBody } = scholarLinks);
     cooldownNoticeUi = reloadBanner;
     ({
       addHiddenAuthor,
@@ -1013,61 +1014,21 @@
     const clean = v.toLowerCase();
     return prefix ? `${prefix}:${clean}` : clean;
   }
-  async function fetchExternalJson(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
-    if (!url) return null;
-    try {
-      if (!preferBackground) {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), timeoutMs);
-        const res = await fetch(url, { credentials: "omit", headers: headers || {}, signal: ctrl.signal });
-        clearTimeout(t);
-        if (res.ok) return await res.json();
-        if (res.status === 429 && String(url).includes("api.openalex.org")) {
-          markOpenAlexRateLimited();
-        }
-        noteExternalFetchFailure(`HTTP ${res.status}`);
-      }
-    } catch (_) { noteExternalFetchFailure("network"); }
-    try {
-      const res = await chrome.runtime.sendMessage({
-        action: "fetchExternal",
-        url,
-        responseType: "json",
-        timeoutMs,
-        headers: headers || {}
-      });
-      if (res?.ok) return res.body;
-      if (res?.error && String(url).includes("api.openalex.org") && String(res.error).includes("429")) {
-        markOpenAlexRateLimited();
-      }
-      noteExternalFetchFailure(res?.error || "no response");
-    } catch (_) { noteExternalFetchFailure("message failed"); }
-    return null;
+  function externalFetchDeps() {
+    return {
+      fetchImpl: (u, o) => fetch(u, o),
+      sendMessage: (m) => chrome.runtime.sendMessage(m),
+      noteFailure: noteExternalFetchFailure,
+      onOpenAlexRateLimited: markOpenAlexRateLimited
+    };
   }
-  async function fetchExternalText(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
-    if (!url) return null;
-    try {
-      if (!preferBackground) {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), timeoutMs);
-        const res = await fetch(url, { credentials: "omit", headers: headers || {}, signal: ctrl.signal });
-        clearTimeout(t);
-        if (res.ok) return await res.text();
-        noteExternalFetchFailure(`HTTP ${res.status}`);
-      }
-    } catch (_) { noteExternalFetchFailure("network"); }
-    try {
-      const res = await chrome.runtime.sendMessage({
-        action: "fetchExternal",
-        url,
-        responseType: "text",
-        timeoutMs,
-        headers: headers || {}
-      });
-      if (res?.ok) return res.body;
-      noteExternalFetchFailure(res?.error || "no response");
-    } catch (_) { noteExternalFetchFailure("message failed"); }
-    return null;
+  function fetchExternalJson(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
+    if (!fetchExternalBody) return Promise.resolve(null);
+    return fetchExternalBody(url, { responseType: "json", timeoutMs, headers, preferBackground }, externalFetchDeps());
+  }
+  function fetchExternalText(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
+    if (!fetchExternalBody) return Promise.resolve(null);
+    return fetchExternalBody(url, { responseType: "text", timeoutMs, headers, preferBackground }, externalFetchDeps());
   }
   async function ensureExternalSignalCacheLoaded() {
     if (externalSignalCache) return externalSignalCache;
