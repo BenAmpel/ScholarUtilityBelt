@@ -1,4 +1,4 @@
-import { buildBibTeXEntry } from "../common/bibtex.js";
+import { buildBibTeXEntry, csvCell } from "../common/bibtex.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
 import { safeHref } from "../common/scholar-links.js";
 import {
@@ -168,13 +168,7 @@ function formatRIS(p) {
 }
 
 function escapeCsvField(val) {
-  let s = String(val ?? "");
-  // Stop spreadsheet programs from running text that starts like a formula (numbers keep their sign).
-  if (typeof val !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-    return '"' + s.replace(/"/g, '""') + '"';
-  }
-  return s;
+  return csvCell(val);
 }
 
 function buildCsvExport(papers) {

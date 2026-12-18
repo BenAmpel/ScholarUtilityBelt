@@ -311,7 +311,7 @@ export function spreadsheetSafe(v) {
 export function searchLogToCsv(log, csvEscape) {
   const esc = csvEscape || ((v) => {
     const s = spreadsheetSafe(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   });
   return [SEARCH_LOG_COLUMNS, ...searchLogRows(log)].map((r) => r.map(esc).join(",")).join("\n");
 }
