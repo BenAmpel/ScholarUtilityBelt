@@ -129,6 +129,15 @@ try {
   const seenStored = await sw.evaluate(async () => Object.values((await chrome.storage.local.get("seenPapers")).seenPapers || {}));
   check("clicking a result's title shows an Opened marker and stores the visit locally", seenBefore === 0 && openedChip?.text === "Opened" && /^Opened \d{4}-\d{2}-\d{2}/.test(openedChip.title) && seenStored.length === 1 && seenStored[0].opens === 1, JSON.stringify({ openedChip, stored: seenStored.length }));
   check("recording an opened result sends no request to Scholar", scholarHits.length === seenHitsBefore, `${scholarHits.length - seenHitsBefore} extra`);
+  // The extension hides Scholar's [PDF] link and shows its own PDF button: a click on that button counts as opened too.
+  // The button opens the file in a new tab, which the route blocks; close it so the page under test stays in front.
+  const pdfPopup = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+  await p.locator(".gs_r").nth(2).locator('button[data-act="openpdf"]').click();
+  (await pdfPopup)?.close().catch(() => {});
+  await p.waitForTimeout(1200);
+  const pdfChip = await p.locator(".gs_r").nth(2).locator(".su-seen-opened").count();
+  const seenAfterPdf = await sw.evaluate(async () => Object.keys((await chrome.storage.local.get("seenPapers")).seenPapers || {}).length);
+  check("clicking the extension's PDF button marks the result Opened too", pdfChip === 1 && seenAfterPdf === 2, `${pdfChip} marker, ${seenAfterPdf} stored`);
   await sw.evaluate(() => chrome.storage.local.remove("seenPapers"));
   await p.close();
 
