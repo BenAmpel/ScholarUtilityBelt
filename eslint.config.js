@@ -125,6 +125,7 @@ module.exports = [
       "src/common/integrity-check.js",
       "src/common/docx-writer.js",
       "src/common/tenure-packet.js",
+      "src/common/tenure-sample.js",
       "src/common/entitlement.js",
       "src/common/apppass.js",
       "src/common/install-pages.js",

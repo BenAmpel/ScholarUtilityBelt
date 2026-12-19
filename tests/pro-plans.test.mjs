@@ -21,7 +21,8 @@ describe("pro plans", () => {
     assert.equal(P.priceSummary(), "$3 a month, $20 a year or $40 once");
     assert.equal(P.checkoutLabel("lifetime"), "Continue to Stripe checkout: $40 once");
     assert.equal(P.checkoutLabel("monthly"), "Continue to Stripe checkout: $3 a month");
-    assert.equal(P.checkoutLabel("bogus"), "Continue to Stripe checkout: $40 once");
+    assert.equal(P.checkoutLabel("bogus"), "Continue to Stripe checkout: $20 a year");
+    assert.equal(P.DEFAULT_PLAN, "yearly");
   });
   it("has no hype words or emoji", () => {
     const text = JSON.stringify([P.PRO_PLANS, P.PRO_GROUPS]);

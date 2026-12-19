@@ -99,3 +99,19 @@ label.btn { cursor: pointer; display: inline-block; }
 /* Integrity check: link back to the Library when there is nothing to check. */
 #plan a { color: var(--accent); }
 #plan a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Sample tenure packet (?sample=1): the card says it is made up, and so does a label on the document itself. */
+.sample-card { border-color: var(--accent); background: var(--active-bg); }
+.doc-wrap.is-sample .doc { position: relative; }
+.doc-wrap.is-sample .doc::before {
+  content: "Sample: fictional researcher, made-up data";
+  display: block;
+  margin: -12px 0 18px;
+  padding: 6px 10px;
+  border: 1px dashed #9a6b00;
+  border-radius: 6px;
+  background: #fff7e0;
+  color: #5c4000;
+  font: 600 12.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+@media print { .doc-wrap.is-sample .doc::before { border-color: #000; background: none; color: #000; } }

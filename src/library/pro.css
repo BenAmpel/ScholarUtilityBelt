@@ -65,6 +65,8 @@
   .pro-groups dd { margin-bottom: 10px; }
 }
 
+.pro-sample { margin: 14px 0 0; font-size: 13.5px; color: var(--muted); }
+.pro-sample a { color: var(--accent); }
 .pro-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .pro-foot a { color: var(--accent); }
 .linklike { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; border-radius: 4px; }
