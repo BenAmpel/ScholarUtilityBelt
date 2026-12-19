@@ -16,7 +16,9 @@ export const PRO_PLANS = [
 
 export const PLAN_IDS = PRO_PLANS.map((p) => p.id);
 
-export const DEFAULT_PLAN = "lifetime";
+// Preselected on the plans page. Yearly is the middle option: a lower first charge than lifetime with a real saving
+// over monthly, so the default does not push the largest payment (round-2 reviewer feedback, 2026-12-19).
+export const DEFAULT_PLAN = "yearly";
 
 /** True for a plan nickname the checkout may be opened with. Anything else is refused. */
 export function isPlanId(id) {
