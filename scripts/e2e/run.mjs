@@ -15,6 +15,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const EXT = path.resolve(ROOT, process.env.EXT_DIR || ".");
 const EDGE = process.env.EDGE_PATH || "/Volumes/Extreme SSD/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
 const FX = (n) => fs.readFileSync(path.join(ROOT, "tests/e2e/fixtures", n), "utf8");
+// Page 2 of the same search, numbered as Scholar numbers it: data-rp counts from the top of the whole search (10-19),
+// as in saved real page-2 HTML. Row 4 is a paper only page 2 has.
+const PAGE2 = FX("scholar-results.html").replace(/fx(\d)/g, "fy$1").replace(/data-rp="(\d)"/g, 'data-rp="1$1"')
+  .replace(/(<h3 class="gs_rt"[^>]*><a [^>]*>)([^<]+)/g, (m, a, t) => `${a}Page two: ${t}`)
+  .replace(/(<a id="fy3"[^>]*>)[^<]+/, "$1Working memory results that only page two has");
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
 
@@ -35,6 +40,9 @@ await ctx.route("**/*", (route) => {
         ? FX("scholar-results.html").replace(/>Cited by (\d+)</g, ">Zitiert von: $1<").replace(/>Related articles</g, ">Ähnliche Artikel<").replace(/>All (\d+) versions</g, ">Alle $1 Versionen<")
         : FX("scholar-results.html");
       return route.fulfill({ status: 200, contentType: "text/html", body });
+    }
+    if (u.pathname === "/scholar" && u.searchParams.get("start") === "10" && u.searchParams.get("q") === "sleep deprivation working memory") {
+      return route.fulfill({ status: 200, contentType: "text/html", body: PAGE2 });
     }
     if (u.pathname === "/citations" && u.searchParams.get("view_op") === "view_citation") {
       // A real "View article" page. retracted=1 points its title at the DOI of a paper The Lancet retracted.
@@ -150,7 +158,7 @@ try {
   await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
   await cv.waitForSelector("button.su-coverage-open", { timeout: 20000 }).catch(() => {});
   await cv.locator("button.su-coverage-open").click().catch(() => {});
-  await cv.locator("#su-coverage-list").fill("10.1038/nature14539\nDecision support systems in practice\nA paper that is not in these results at all\n").catch(() => {});
+  await cv.locator("#su-coverage-list").fill("10.1038/nature14539\nDecision support systems in practice\nWorking memory results that only page two has\n").catch(() => {});
   await cv.locator("#su-coverage button", { hasText: /^Start check/ }).click().catch(() => {});
   await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
   await cv.waitForTimeout(500);
@@ -173,6 +181,14 @@ try {
   const covTitlesClean = await cv.evaluate(() => ![...document.querySelectorAll(".gs_rt")].some((h) => /Known|Possible match/.test(h.textContent)));
   check("coverage check keeps its ranks and badges when the page is sorted, and leaves titles alone", covOrderBefore !== covOrderAfter && JSON.stringify(covAfterSort) === "[5,8]" && covBadgesAfterSort === 2 && covTitlesClean, `${JSON.stringify(covAfterSort)}, ${covBadgesAfterSort} badges, titles clean ${covTitlesClean}, rows moved ${covOrderBefore !== covOrderAfter}`);
   check("coverage check sends no extra Scholar requests", scholarHits.slice(covHitsBefore).filter((h) => !h.startsWith("/scholar?hl=en&q=")).length === 0, scholarHits.slice(covHitsBefore).join(", "));
+  // Page 2: Scholar's data-rp already counts from the top of the search, so the page-2 paper is rank 14 on page 2.
+  await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory&start=10");
+  await cv.waitForSelector(".su-known-badge", { timeout: 15000 }).catch(() => {});
+  await cv.locator("button.su-coverage-open").click().catch(() => {});
+  await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
+  const covHead2 = ((await cv.locator(".su-coverage-headline").first().textContent().catch(() => "")) || "").trim();
+  const covHit2 = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return (coverageChecks?.checks?.[0]?.hits || []).filter((h) => h.page === 2).map((h) => [h.page, h.rank]); });
+  check("coverage check on page 2 ranks the page-2 paper 14 and says page 2", covHead2 === "Found 3 of 3 on the pages you opened (pages 1-2)." && JSON.stringify(covHit2) === "[[2,14]]", `${covHead2} ${JSON.stringify(covHit2)}`);
   await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
   await cv.close();
 
