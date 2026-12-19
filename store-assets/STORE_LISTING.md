@@ -162,6 +162,18 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 
 ---
 
+## Release notes for 1.4.0 (paste into the dashboard's "What's new")
+
+New, all free:
+- Search coverage check: paste papers you already know are relevant and see which ones your Scholar search finds, and at what rank.
+- Library integrity check: checks every saved paper against Crossref retraction and correction notices, with a dated report. Retracted papers are labelled in the library.
+- Search string translator: write your concept blocks once and copy Scholar, PubMed, Scopus and Web of Science versions, with warnings.
+- Seen markers: results you opened, saved or screened are marked, with an optional dim for opened ones.
+
+Calmer pages: each result shows PDF, Copy Bib, Abstract and citations per year, with the rest in a More menu. Library cards work the same way. Filter and Coverage check close each other, and tips sit inline instead of floating over results. Options shows settings first.
+
+Fixes: coverage ranks on page 2 and later, the PDF button counts as opening a result, and many smaller fixes. No permission changed.
+
 ## Release notes for 1.3.1 (paste into the dashboard's "What's new")
 
 Fixed: on the first page loaded after the browser started, some results could keep a partial badge (for example only a
