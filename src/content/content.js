@@ -5739,12 +5739,16 @@
     const onOpen = (ev) => {
       if (state.settings?.showSeenMarkers === false) return;
       if (ev.type === "auxclick" && ev.button !== 1) return;
-      const link = ev.target?.closest?.("a[href]");
-      if (!link) return;
-      const row = link.closest(".gs_r");
+      // The extension hides Scholar's own [PDF] link (content.css) and shows its PDF button instead, so a click on
+      // that button is the usual way a paper's file gets opened. A middle click on a button opens nothing.
+      const pdfBtn = ev.target?.closest?.('button[data-act="openpdf"]');
+      if (pdfBtn && ev.type === "auxclick") return;
+      const link = pdfBtn ? null : ev.target?.closest?.("a[href]");
+      if (!pdfBtn && !link) return;
+      const row = (pdfBtn || link).closest(".gs_r");
       if (!row) return;
-      // The title link, or a [PDF] / [HTML] link in the file column. Not Cited by, Related, Cite or our own buttons.
-      if (!link.closest(".gs_rt") && !link.closest(".gs_ggs, .gs_or_ggsm")) return;
+      // The title link, or a [PDF] / [HTML] link in the file column. Not Cited by, Related, Cite or our other buttons.
+      if (link && !link.closest(".gs_rt") && !link.closest(".gs_ggs, .gs_or_ggsm")) return;
       const paper = getCachedPaperFast(row);
       const key = paper ? seenMod.seenKey(seenRowInfo(paper)) : "";
       if (!key) return;
