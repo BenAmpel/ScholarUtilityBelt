@@ -39,6 +39,7 @@ The extension layers paper triage, venue quality signals, lightweight bibliometr
 - [x] Venue-quality badges from FT50, UTD24, ABDC, VHB, ABS/AJG, CORE/ICORE, CCF, SCImago, ERA, Norwegian register, and related sources
 - [x] Local-first `Emerging` and citation-velocity signals, retraction-watch and tortured-phrase (paper-mill) screening badges, to reduce scan time on dense result pages
 - [x] Query Trend Tracker: year-distribution chart, OpenAlex rising-concept chips, and method-keyword pills for the current search
+- [x] Search coverage check (free): paste papers you already know are relevant (DOIs, titles, BibTeX or RIS) and the Scholar result pages you open are compared with them, with a "Known" badge on matching results, a Found / Possible match / Not found yet table by query, page and rank, a view comparing two queries, and CSV and Markdown export. It only knows about the pages you open and makes no request of any kind
 - [x] Author-profile filters, summary metrics, and compare-author overlays
 - [x] Extended bibliometrics: p-index, Field-Weighted Citation Impact, Relative Citation Ratio (NIH iCite), Influential Citations (Semantic Scholar), and an auto-generated narrative CV
 - [x] Citation-lineage/idea-lineage views and an interactive citation-graph overlay for exploring a paper's or author's citation network
@@ -83,6 +84,7 @@ Scholar Utility Belt addresses those gaps in-place. Instead of replacing Scholar
 - Retraction-watch and tortured-phrase (paper-mill/plagiarism-evasion) screening badges.
 - Query Trend Tracker: a collapsible panel showing the year distribution, OpenAlex "rising concepts," and detected method keywords for the current search.
 - An OpenAlex "Related works" panel alongside the result filters.
+- Coverage check (free): a panel beside the result filters that tests a search string against papers you already know are relevant. Matches by DOI, then by a strict title comparison (an identical title is a match; a title that differs by a word or two is shown separately as a possible match). Results accumulate across the pages and queries you open, with counts such as "Found 14 of 20 on the pages you opened (pages 1-3)". Switch it off in Options.
 - Optional result filtering, grouping, hiding, and sort overlays that run client-side.
 - Opened, saved and screened markers: a small label on each result you have opened (hover for the date), saved, or screened in a review project (include, exclude or maybe). A toolbar button and an Options setting can dim opened results. Free. Turn the markers off in Options and nothing is recorded. "Clear opened history" in Options deletes the history.
 
@@ -146,6 +148,7 @@ Local-only or packaged-data features include:
 - cached page-visit and reading-load metadata
 - the opened-results history behind the markers: when you click a result's title or its [PDF] or [HTML] link, the result's Scholar cluster id (or a normalized title when it has none), the first and last time, and a count are kept in `chrome.storage.local` under `seenPapers`, at most 20,000 results (the least recently opened are dropped first). It is never sent anywhere, never leaves the device, and "Clear opened history" in Options deletes it
 - many DOM-derived result annotations
+- the coverage check on result pages: the pasted list of known papers and what was found are kept in `chrome.storage.local` under `coverageChecks` (at most 20 checks, 50 papers each, 10 queries and 100 pages per query); it reads only the result page in front of you, makes no network request and fetches no further pages; delete a check in its panel to remove its data
 - the career citation rank panel on author profiles: the matching runs on a dataset bundled with the extension, and a choice you make ("Use this person" or "None of these") is kept in `chrome.storage.local` under `suTop2pctPicks`, at most 500 profiles; turning the panel off in Options deletes them
 
 ### Requests to Google Scholar itself

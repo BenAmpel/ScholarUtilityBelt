@@ -143,6 +143,39 @@ try {
   await sw.evaluate(() => chrome.storage.local.remove("customVenueList"));
   await q.close();
 
+  // 1b2. Coverage check (free): an active check marks known papers, records where they were found, and asks Scholar for nothing.
+  await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
+  const covHitsBefore = scholarHits.length;
+  const cv = await ctx.newPage();
+  await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
+  await cv.waitForSelector("button.su-coverage-open", { timeout: 20000 }).catch(() => {});
+  await cv.locator("button.su-coverage-open").click().catch(() => {});
+  await cv.locator("#su-coverage-list").fill("10.1038/nature14539\nDecision support systems in practice\nA paper that is not in these results at all\n").catch(() => {});
+  await cv.locator("#su-coverage button", { hasText: /^Start check/ }).click().catch(() => {});
+  await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
+  await cv.waitForTimeout(500);
+  const covHead = ((await cv.locator(".su-coverage-headline").first().textContent().catch(() => "")) || "").trim();
+  const covBadges = await cv.locator(".su-known-badge").count();
+  const covRows = await cv.evaluate(() => [...document.querySelectorAll(".su-coverage-table tbody tr")].map((tr) => [...tr.cells].map((c) => c.textContent.trim().slice(0, 60))));
+  check("coverage check finds 2 of 3 known papers on page 1 and says what it covers", covHead === "Found 2 of 3 on the pages you opened (page 1).", covHead);
+  check("coverage check marks the found papers with a Known badge", covBadges === 2, `${covBadges} badges`);
+  check("coverage check table shows status, query, page and rank", covRows.length === 3 && covRows[0][1] === "Found" && /page 1, rank 5/.test(covRows[0][2]) && covRows[2][1] === "Not found yet", JSON.stringify(covRows));
+  const covStored = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return coverageChecks; });
+  check("coverage check keeps the list and the hits in local storage", covStored?.checks?.length === 1 && covStored.checks[0].hits.length === 2 && covStored.activeId === covStored.checks[0].id, JSON.stringify(covStored).slice(0, 160));
+  // Sorting the page by citations moves the rows; the ranks already recorded must not change.
+  const covOrderBefore = await cv.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or .gs_rt")].map((h) => h.textContent.trim().slice(0, 12)).join("|"));
+  await cv.locator("button", { hasText: /^Filter/ }).first().click().catch(() => {});
+  await cv.locator("select.su-filter-sort-citations").selectOption("low").catch(() => {});
+  await cv.waitForTimeout(1500);
+  const covAfterSort = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return coverageChecks?.checks?.[0]?.hits?.map((h) => h.rank).sort((a, b) => a - b); });
+  const covOrderAfter = await cv.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or .gs_rt")].map((h) => h.textContent.trim().slice(0, 12)).join("|"));
+  const covBadgesAfterSort = await cv.locator(".su-known-badge").count();
+  const covTitlesClean = await cv.evaluate(() => ![...document.querySelectorAll(".gs_rt")].some((h) => /Known|Possible match/.test(h.textContent)));
+  check("coverage check keeps its ranks and badges when the page is sorted, and leaves titles alone", covOrderBefore !== covOrderAfter && JSON.stringify(covAfterSort) === "[5,8]" && covBadgesAfterSort === 2 && covTitlesClean, `${JSON.stringify(covAfterSort)}, ${covBadgesAfterSort} badges, titles clean ${covTitlesClean}, rows moved ${covOrderBefore !== covOrderAfter}`);
+  check("coverage check sends no extra Scholar requests", scholarHits.slice(covHitsBefore).filter((h) => !h.startsWith("/scholar?hl=en&q=")).length === 0, scholarHits.slice(covHitsBefore).join(", "));
+  await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
+  await cv.close();
+
   // 1c. Pro review workspace: import a PubMed and a Scopus file and check the search log and duplicate matching.
   // Pro comes from ExtensionPay's own offline cache (an active trial), which the worker trusts when it cannot reach
   // ExtensionPay; every non-Scholar request is blocked here, so it always takes that path.

@@ -5955,3 +5955,179 @@ body[data-su-theme="dark"] .su-seen-conflict { color: #fdd663; background: #3d30
 .su-dim-toggle[hidden] { display: none; }
 .su-dim-toggle[aria-pressed="true"] { background: #e8f0fe; color: #1967d2; border-color: #aecbfa; }
 body[data-su-theme="dark"] .su-dim-toggle[aria-pressed="true"] { background: #1c2a44; color: #aecbfa; border-color: #3c5a8a; }
+/* Coverage check: the panel under the filter bar and the Known badge on result titles. */
+.su-coverage {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  max-width: 880px;
+  border: 1px solid var(--su-chip-border);
+  border-radius: var(--su-chip-radius);
+  background: var(--su-surface);
+  color: var(--su-gray-900);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.su-coverage[hidden] {
+  display: none;
+}
+.su-coverage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.su-coverage-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--su-gray-900);
+}
+.su-coverage-subheading {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--su-gray-900);
+}
+.su-coverage-note {
+  margin: 4px 0;
+  color: var(--su-gray-600);
+  font-size: 12px;
+}
+.su-coverage-headline {
+  margin: 8px 0 4px;
+  font-weight: 700;
+}
+.su-coverage-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 8px 0;
+}
+.su-coverage-field label {
+  font-weight: 700;
+}
+.su-coverage-field input,
+.su-coverage-field select,
+.su-coverage-field textarea {
+  max-width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--su-gray-300);
+  border-radius: 4px;
+  background: var(--su-surface);
+  color: var(--su-gray-900);
+  font: inherit;
+}
+.su-coverage-field textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.su-coverage-field input:focus-visible,
+.su-coverage-field select:focus-visible,
+.su-coverage-field textarea:focus-visible,
+.su-coverage button:focus-visible,
+.su-coverage-open:focus-visible,
+.su-coverage-tablewrap:focus-visible {
+  outline: var(--su-focus-ring);
+  outline-offset: 2px;
+}
+.su-coverage-actions,
+.su-coverage-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 8px 0;
+}
+.su-coverage-danger {
+  color: var(--su-danger-color);
+  border-color: var(--su-danger-border);
+}
+.su-coverage-tablewrap {
+  max-height: 360px;
+  overflow: auto;
+  margin: 6px 0;
+  border: 1px solid var(--su-gray-200);
+  border-radius: 4px;
+}
+.su-coverage-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.su-coverage-caption {
+  padding: 4px 6px;
+  text-align: left;
+  color: var(--su-gray-600);
+  font-size: 12px;
+}
+.su-coverage-table th,
+.su-coverage-table td {
+  padding: 5px 8px;
+  border-top: 1px solid var(--su-gray-200);
+  text-align: left;
+  vertical-align: top;
+}
+.su-coverage-table th {
+  position: sticky;
+  top: 0;
+  background: var(--su-gray-100);
+  color: var(--su-gray-900);
+}
+.su-coverage-title {
+  display: block;
+}
+.su-coverage-doi {
+  display: block;
+  color: var(--su-gray-600);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.su-coverage-status {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.su-coverage-found {
+  background: #e6f4ea;
+  color: #0b5d2a;
+}
+.su-coverage-possible {
+  background: #fff4d6;
+  color: #7a4f00;
+}
+.su-coverage-missing {
+  background: var(--su-gray-100);
+  color: var(--su-gray-700);
+  border: 1px solid var(--su-gray-300);
+}
+.su-coverage-group ul {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+}
+.su-known-row {
+  margin: 0 0 2px;
+}
+.su-known-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #e6f4ea;
+  color: #0b5d2a;
+  font: 700 11px/18px Arial, sans-serif;
+  vertical-align: middle;
+}
+.su-known-badge-possible {
+  background: #fff4d6;
+  color: #7a4f00;
+}
+body[data-su-theme="dark"] .su-coverage-found,
+body[data-su-theme="dark"] .su-known-badge {
+  background: #1e3a2a;
+  color: #a8dab5;
+}
+body[data-su-theme="dark"] .su-coverage-possible,
+body[data-su-theme="dark"] .su-known-badge-possible {
+  background: #3a2f12;
+  color: #f2cd6b;
+}

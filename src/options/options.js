@@ -241,6 +241,7 @@ async function load() {
   el("showTrendTracker").checked = s.showTrendTracker !== false;
   el("top2pctPanel").checked = s.top2pctPanel !== false;
   el("showIntegrityCheck").checked = s.showIntegrityCheck !== false;
+  el("coverageCheck").checked = s.coverageCheck !== false;
   el("groupVersions").checked = !!s.groupVersions;
   el("versionOrder").value = s.versionOrder || "journal-first";
   el("showNewSinceLastVisit").checked = s.showNewSinceLastVisit !== false;
@@ -732,6 +733,7 @@ async function handleSave() {
     showTrendTracker: el("showTrendTracker").checked,
     top2pctPanel: el("top2pctPanel").checked,
     showIntegrityCheck: el("showIntegrityCheck").checked,
+    coverageCheck: el("coverageCheck").checked,
     groupVersions: el("groupVersions").checked,
     versionOrder: el("versionOrder").value || "journal-first",
 

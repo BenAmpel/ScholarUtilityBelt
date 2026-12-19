@@ -15165,6 +15165,25 @@
       relatedBtn.addEventListener("click", () => toggleRelatedWorksPanel(relatedBtn));
       triggerRow.appendChild(relatedBtn);
     }
+    if (window.suState?.settings?.coverageCheck !== false) {
+      // Free coverage check (src/content/coverage-check.js): the panel, the comparison with the active check and the Known badges.
+      const coverageBtn = document.createElement("button");
+      coverageBtn.type = "button";
+      coverageBtn.className = "su-filter-clear su-coverage-open";
+      coverageBtn.textContent = "Coverage check";
+      coverageBtn.title = "Test this search against papers you already know are relevant.";
+      const coverageModule = importModuleWithRetry("dist/content/coverage-check.js");
+      coverageBtn.addEventListener("click", () => {
+        coverageModule.then((m) => m.togglePanel()).catch((e) => console.warn("[SU] coverage check failed", e));
+      });
+      coverageModule
+        .then((m) => m.initCoverageCheck({ button: coverageBtn, anchor: bar }))
+        .catch((e) => {
+          coverageBtn.hidden = true;
+          console.warn("[SU] coverage check failed", e);
+        });
+      triggerRow.appendChild(coverageBtn);
+    }
     bar.appendChild(triggerRow);
     bar.appendChild(body);
     const origUpdate = updateStateAndApply;

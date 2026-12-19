@@ -160,6 +160,8 @@ module.exports = [
       "src/content/review-workspace.js",
       "src/content/trend-methods.js",
       "src/content/top2pct.js",
+      "src/common/coverage-check.js",
+      "src/content/coverage-check.js",
       "src/content/top2pct-core.js",
       "src/content/trend-tracker.js",
       "src/library/biblio-check.js",

@@ -158,6 +158,10 @@ const TARGETS = [
     args: ['src/common/entitlement.js', '--bundle=false', '--minify', '--outfile=dist/common/entitlement.js', '--log-level=warning'],
   },
   {
+    label: 'common/coverage-check.js',
+    args: ['src/common/coverage-check.js', '--bundle=false', '--minify', '--outfile=dist/common/coverage-check.js', '--log-level=warning'],
+  },
+  {
     label: 'common/library-merge.js',
     args: ['src/common/library-merge.js', '--bundle=false', '--minify', '--outfile=dist/common/library-merge.js', '--log-level=warning'],
   },
@@ -238,6 +242,10 @@ const TARGETS = [
   {
     label: 'content/data-loader.js',
     args: ['src/content/data-loader.js', '--bundle=true', '--format=esm', '--minify', '--outfile=dist/content/data-loader.js', '--log-level=warning'],
+  },
+  {
+    label: 'content/coverage-check.js',
+    args: ['src/content/coverage-check.js', '--bundle=true', '--format=esm', '--minify', '--outfile=dist/content/coverage-check.js', '--log-level=warning'],
   },
   {
     label: 'content/top2pct.js',

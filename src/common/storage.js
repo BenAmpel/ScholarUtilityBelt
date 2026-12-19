@@ -182,6 +182,7 @@ export const DEFAULT_SETTINGS = {
   showAdvancedFilters: true,
   showTrendTracker: true,
   top2pctPanel: true, // free top-2% panel on profile pages (src/content/top2pct.js)
+  coverageCheck: true, // free search coverage check on result pages (src/content/coverage-check.js)
   groupVersions: true,
   versionOrder: "journal-first", // "journal-first" | "conference-first" | "preprint-first"
 
