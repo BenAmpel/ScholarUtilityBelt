@@ -1442,6 +1442,26 @@ body[data-su-theme="dark"] .su-apikey-banner button:hover {
   gap: 6px;
   pointer-events: none;
 }
+/* Only the settings button shows until the pointer or keyboard focus reaches the toolbar, so the corner does not
+   sit on top of Scholar's right-hand column. The others stay in the page (hidden by opacity) for keyboard users. */
+.su-theme-guide-toolbar > :not(.su-settings-toggle) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease 0.4s, transform 0.15s ease 0.4s;
+}
+.su-theme-guide-toolbar:hover > :not(.su-settings-toggle),
+.su-theme-guide-toolbar:focus-within > :not(.su-settings-toggle) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-theme-guide-toolbar > :not(.su-settings-toggle) {
+    transition: none;
+  }
+}
 .su-theme-guide-toolbar > * {
   pointer-events: auto;
 }

@@ -4828,8 +4828,9 @@
   const AUTHOR_BADGE_GRID_SLOTS = {
     abstract: { column: "1", row: "1" },
     lineage: { column: "2", row: "1" },
-    emerging: { column: "1", row: "2" },
-    velocity: { column: "2", row: "2" }
+    // Velocity under Abstract; Emerging, when it says something, gets a row of its own so its label is not cut.
+    velocity: { column: "1", row: "2" },
+    emerging: { column: "1 / 3", row: "3" }
   };
   function placeInAuthorBadgeGrid(grid, el, slotName) {
     if (!grid || !el) return;
@@ -4981,9 +4982,8 @@
     const badgeText = displayPct != null
       ? `Emerging ${localInsufficient ? "~" : ""}${formatPct(displayPct)}`
       : "Emerging —";
-    // On a results page, a score of about zero or no score says nothing: leave the cell empty. Author pages keep it,
-    // where it sits in a fixed table of stats.
-    if (!isAuthorProfile && (displayPct == null || Math.round(Math.abs(displayPct)) === 0)) return;
+    // A score of about zero, or no score, says nothing: leave it out.
+    if (displayPct == null || Math.round(Math.abs(displayPct)) === 0) return;
     const root = isAuthorProfile
       ? getOrCreateAuthorBadgeGrid(container)
       : getOrCreateSearchActionGrid(container) || getOrCreateQualityContainer(container, isAuthorProfile);
@@ -6414,8 +6414,9 @@
     } else {
       // For search results, get all .gs_r elements
       // This includes both main results and version results (gs_r gs_or gs_scl)
-      // Scholar also gives its "Related searches" block and the alert footer the gs_r class; a result has a title.
-      const allResults = Array.from(document.querySelectorAll(".gs_r")).filter((r) => r.querySelector(".gs_rt"));
+      // Scholar also gives its "Related searches" block, the alert footer and the "User profiles for" block the gs_r class;
+      // a paper result has a title and a result body (gs_ri) or a cluster id.
+      const allResults = Array.from(document.querySelectorAll(".gs_r")).filter((r) => r.querySelector(".gs_rt") && (r.querySelector(".gs_ri") || r.dataset.cid));
       return {
         results: allResults,
         isAuthorProfile: false
@@ -14279,7 +14280,8 @@
     banner.setAttribute("aria-label", "Scholar Utility Belt tip");
     // One quiet line above the results, where it covers nothing. A page without Scholar's result column gets the
     // small floating card instead.
-    const list = document.getElementById("gs_res_ccl_mid");
+    // Results page: above the result list. Author profile: above the paper table.
+    const list = document.getElementById("gs_res_ccl_mid") || document.getElementById("gsc_a_tw") || document.getElementById("gsc_a_t");
     if (list?.parentElement) {
       banner.classList.add("su-apikey-inline");
       list.parentElement.insertBefore(banner, list);
