@@ -152,3 +152,18 @@ label.btn { cursor: pointer; display: inline-block; }
   font: 600 12.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 @media print { .doc-wrap.is-sample .doc::before { margin: 0 0 14px; border-color: #000; background: none; color: #000; } }
+
+/* Research profile report: review period and publication choices (screen only; .tool-main is no-print). */
+.report-period { align-items: center; }
+.report-period label { font-weight: 600; }
+.report-period select { min-height: 32px; }
+.report-papers { margin-top: 12px; }
+.report-papers summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.report-paper-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow: auto; border-top: 1px solid var(--border, #d0d7de); }
+.report-paper-list li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 2px; border-bottom: 1px solid var(--border, #d0d7de); }
+.report-paper-list input { margin-top: 3px; flex: none; }
+.report-paper-list label { display: flex; flex-wrap: wrap; gap: 4px 8px; cursor: pointer; }
+.report-paper-title { font-weight: 500; }
+.report-period select { max-width: 320px; }
+.report-check { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 12px; }
+.report-check label { cursor: pointer; }

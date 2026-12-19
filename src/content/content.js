@@ -6938,6 +6938,12 @@
       }
       // Track co-authors
       const isSolo = coAuthors.length === 0;
+      // Exclusive buckets for the collaboration-shape bar (the counts above overlap: first includes sole-authored).
+      if (!stats.__shape) stats.__shape = { solo: 0, first: 0, last: 0, middle: 0 };
+      if (isSolo) stats.__shape.solo++;
+      else if (isFirstAuthor) stats.__shape.first++;
+      else if (isLastAuthor) stats.__shape.last++;
+      else stats.__shape.middle++;
       if (isSolo) {
         // Solo authored (only the profile author)
         stats.soloAuthored++;
@@ -7012,16 +7018,18 @@
         if (!stats.__roleByYear) stats.__roleByYear = [];
         stats.__roleByYear.push({ year: paper.year, role });
       }
+      // Lists this paper's venue is on, as keys the profile report understands (see QUALITY_ROWS in tenure-packet.js).
+      const paperLists = [];
       // Track venues
       if (paper.venue) {
         const venueDisplay = normalizeProceedingsVenue(paper.venue);
         const venueKey = normalizeVenueKey(venueDisplay);
+        // An unusable venue key only skips venue counting. (It used to `continue` the whole loop, which dropped the
+        // paper from the publication list, the h-index citations and the quality counts.)
+        const existingVenue = venueKey ? stats.venues.get(venueKey) : null;
         if (!venueKey) {
-          // Skip unusable/empty venue keys
-          continue;
-        }
-        const existingVenue = stats.venues.get(venueKey);
-        if (existingVenue) {
+          // nothing to count
+        } else if (existingVenue) {
           existingVenue.count += 1;
           const nextDisplay = pickVenueDisplay(existingVenue.display, venueDisplay);
           if (nextDisplay !== existingVenue.display) existingVenue.display = nextDisplay;
@@ -7030,6 +7038,10 @@
         }
         // Get badges for this venue
         const badges = qualityBadgesForVenue(paper.venue, state.qIndex);
+        for (const badge of badges) {
+          const k = reportListKey(badge);
+          if (k && !paperLists.includes(k)) paperLists.push(k);
+        }
         // Count quality badges
         for (const badge of badges) {
           if (badge.kind === "quartile") {
@@ -7066,6 +7078,9 @@
         authorsCount: Math.max(1, authors.length || 1),
         authorsText: (authors || []).join(", "),
         venue: paper.venue ? normalizeProceedingsVenue(paper.venue) : "",
+        lists: paperLists,
+        // Author position as the profile counts it: first includes sole-authored and "*"-marked papers.
+        role: { first: !!isFirstAuthor, last: !!isLastAuthor, solo: !!isSolo },
         doi: paper.doi || "",
         url: paper.url || "",
         clusterId: paper.clusterId || ""
@@ -7107,10 +7122,9 @@
     } else {
       stats.topTitleTokens = [];
     }
-    // Middle-author count: not solo, not first, not last
-    if (stats.totalPublications > 0) {
-      stats.middleAuthor = Math.max(0, stats.totalPublications - stats.soloAuthored - stats.firstAuthor - stats.lastAuthor);
-    }
+    // Middle-author count: not solo, not first, not last, counted per paper. (Derived as total - solo - first - last
+    // it subtracted sole-authored papers twice, since first author already includes them.)
+    stats.middleAuthor = stats.__shape ? stats.__shape.middle : 0;
     // Authorship drift: compare early vs late role distribution
     if (stats.__roleByYear && stats.__roleByYear.length >= 6) {
       try {
@@ -8036,7 +8050,7 @@
     return `${t.formula}<br>${t.description}<br>${t.good}`;
   }
   /**
-   * Narrative panel: a short research summary drafted from the same snapshot the tenure packet uses
+   * Summary panel (was "Narrative CV"): a short research summary drafted from the same snapshot the tenure packet uses
    * (src/common/research-summary.js, carried by content-author.js). Plain template prose, no network, no model.
    * Returns the panel's inner HTML, or a "Preparing" line while the module loads (it then fills itself in).
    */
@@ -8255,7 +8269,7 @@
           window.suNarrativeOpen = !window.suNarrativeOpen;
           const panel = document.getElementById("su-narrative");
           if (panel) panel.classList.toggle("su-narrative-hidden", !window.suNarrativeOpen);
-          narrativeToggle.textContent = window.suNarrativeOpen ? "Hide narrative" : "Narrative";
+          narrativeToggle.textContent = window.suNarrativeOpen ? "Hide summary" : "Summary";
           return;
         }
         const personBtn = e.target.closest("[data-narrative-person]");
@@ -9099,10 +9113,12 @@
     // Collaboration shape: % solo / % first / % middle / % last
     if (show("collabShape") && (stats.totalPublications || 0) > 0) {
       const total = stats.totalPublications || 1;
-      const soloPct = Math.round(((stats.soloAuthored || 0) / total) * 100);
-      const firstPct = Math.round(((stats.firstAuthor || 0) / total) * 100);
-      let middlePct = Math.round(((stats.middleAuthor || 0) / total) * 100);
-      let lastPct = Math.round(((stats.lastAuthor || 0) / total) * 100);
+      // Exclusive buckets (sole, first but not sole, last but not first, other), so the four parts add up to 100%.
+      const shape = stats.__shape || { solo: 0, first: 0, last: 0, middle: 0 };
+      const soloPct = Math.round((shape.solo / total) * 100);
+      const firstPct = Math.round((shape.first / total) * 100);
+      let middlePct = Math.round((shape.middle / total) * 100);
+      let lastPct = Math.round((shape.last / total) * 100);
       const sumPct = soloPct + firstPct + middlePct + lastPct;
       if (sumPct !== 100) lastPct = Math.max(0, lastPct + (100 - sumPct));
       statsParts.push(`
@@ -9195,7 +9211,7 @@
           <button type="button" class="su-compare-authors-btn" data-profile-export="csv" title="Download the publications shown on this profile as a CSV file">CSV</button>
           <span class="su-profile-export-status" role="status" aria-live="polite"></span>
         </div>`;
-      const tenureBtn = `<button type="button" class="su-compare-authors-btn" data-tenure-packet="1" title="Build a one-document summary of this profile for a tenure or promotion file">Tenure packet</button>`;
+      const tenureBtn = `<button type="button" class="su-compare-authors-btn" data-tenure-packet="1" title="Build a report on this profile for a tenure, promotion, grant or job file">Profile report</button>`;
       const activeCoauthor = String(window.suAuthorCoauthorFilter || "").trim();
       const coauthorInsights = window.suState?.authorFeatureToggles?.coauthors !== false;
       const coauthorQuery = coauthorInsights ? String(window.suCoauthorQuery || "") : "";
@@ -9258,9 +9274,9 @@
         ? (narrativeHtml
             ? `<div id="su-narrative" class="su-narrative${narrativeOpen ? "" : " su-narrative-hidden"}">${narrativeHtml}</div>`
             : "")
-        : renderLockedFeature("narrative-cv", "Narrative CV, p-index, FWCI, RCR, and Influential Citations are part of Scholar Utility Belt Pro.");
+        : renderLockedFeature("narrative-cv", "The research summary, p-index, FWCI, RCR, and Influential Citations are part of Scholar Utility Belt Pro.");
       const narrativeBtn = isPaidUser && narrativeHtml
-        ? `<button type="button" class="su-compare-authors-btn" data-narrative-toggle="1">${narrativeOpen ? "Hide narrative" : "Narrative"}</button>`
+        ? `<button type="button" class="su-compare-authors-btn" data-narrative-toggle="1" title="A short research summary drafted from this profile, to edit and paste">${narrativeOpen ? "Hide summary" : "Summary"}</button>`
         : "";
       statsContainer.innerHTML = `
         ${hasFilterBadges ? '<div class="su-filter-hint">Click a badge to filter papers.</div>' : ''}
@@ -13194,6 +13210,28 @@
    * Read what the profile page already shows plus the stats the extension has
    * already computed. Makes no requests: nothing here loads more publications.
    */
+  /** Report key for a venue badge, matching the counts in computeAuthorStats; null for badges the report does not list. */
+  function reportListKey(badge) {
+    if (!badge) return null;
+    if (badge.kind === "quartile") {
+      const q = String(badge.text || "").toUpperCase();
+      return ["Q1", "Q2", "Q3", "Q4"].includes(q) ? q.toLowerCase() : null;
+    }
+    if (badge.kind === "abdc") {
+      const rank = String(badge.text || "").replace(/^ABDC\s+/i, "").trim().toUpperCase();
+      return rank === "A*" || rank === "A" ? "a" : null;
+    }
+    if (badge.kind === "vhb") return "vhb";
+    if (badge.kind === "utd24") return "utd24";
+    if (badge.kind === "ft50") return "ft50";
+    if (badge.kind === "abs" && badge.text === "ABS 4*") return "abs4star";
+    if (badge.kind === "core" && badge.metadata?.rank) {
+      const r = String(badge.metadata.rank).toUpperCase().replace(/\s/g, "");
+      return ["A*", "A", "B", "C"].includes(r) ? `core:${r}` : null;
+    }
+    if (badge.kind === "era") return "era";
+    return null;
+  }
   function collectTenureSnapshot(statsArg) {
     const stats = statsArg || window.suFullAuthorStats || {};
     const text = (n) => (n && n.textContent ? n.textContent.trim() : "");
@@ -13219,7 +13257,8 @@
       sidebar: { headers: sidebarHeaders, rows: sidebarRows },
       histogram: { years, counts },
       papers: (Array.isArray(stats.papers) ? stats.papers : []).map((p) => ({
-        title: p.title, year: p.year, citations: p.citations, authorsText: p.authorsText, venue: p.venue || ""
+        title: p.title, year: p.year, citations: p.citations, authorsText: p.authorsText, venue: p.venue || "",
+        lists: Array.isArray(p.lists) ? p.lists : undefined, role: p.role || undefined
       })),
       partial,
       qualityBadgesEnabled: window.suState?.settings?.showQualityBadges !== false,

@@ -95,7 +95,7 @@ async function renderEntitlement() {
     el("trial").hidden = true;
     showStatus(`Your free trial is on. It ends ${new Date(ent.trialEndsAt).toLocaleDateString()}. Buy a plan any time to keep Pro after that.`);
   } else if (ent.tier === "grandfathered" && !ent.purchased) {
-    showStatus("You installed before Pro launched, so the original Pro features (author compare, idea lineage, extended bibliometrics, the narrative CV, the review workspace, the citation graph and the Publish-or-Perish report) stay free for you. A plan or the trial unlocks the Pro features added since.");
+    showStatus("You installed before Pro launched, so the original Pro features (author compare, idea lineage, extended bibliometrics, the research summary, the review workspace, the citation graph and the Publish-or-Perish report) stay free for you. A plan or the trial unlocks the Pro features added since.");
   } else {
     showStatus("");
   }
