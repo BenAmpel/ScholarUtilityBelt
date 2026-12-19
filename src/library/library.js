@@ -8,6 +8,7 @@ import {
   getQualityQuartilesIndex,
   getSavedPapers,
   getSettings,
+  getStorageMap,
   removePaper,
   saveCitekeys,
   setLibraryState,
@@ -22,6 +23,9 @@ import { importLibraryPayload, parseLibraryFileText, undoLastImport } from "../c
 import { getLibraryBackup } from "../common/storage.js";
 import { applyPageTheme, normalizeThemeChoice, watchPageTheme } from "../common/theme.js";
 import { initLibraryTools, showSimilar } from "./library-tools.js";
+import { isPaperRetracted } from "./retraction-label.js";
+import { CACHE_KEY as INTEGRITY_CACHE_KEY } from "../common/integrity-check.js";
+import { bloomHasDoi, loadRetractionBloom } from "../content/data-loader.js";
 import { parseAuthors as parseAuthorsShared, toRecord } from "../common/export-model.js";
 import { createExportUi, downloadText } from "./export-ui.js";
 import { initLatexDialog, initRefListDialog } from "./export-dialogs.js";
@@ -765,6 +769,13 @@ async function render() {
     return;
   }
 
+  // Retraction label: bundled list and cached Crossref answers only; no network request.
+  let integrityCache;
+  let bloom = null;
+  try { integrityCache = await getStorageMap(INTEGRITY_CACHE_KEY); } catch (_) { integrityCache = {}; }
+  try { bloom = await loadRetractionBloom(); } catch (_) { bloom = null; }
+  const isRetractedDoi = bloom ? (doi) => bloomHasDoi(doi, bloom) : null;
+
   const tpl = document.getElementById("itemTpl");
   for (const p of filtered) {
     const node = tpl.content.firstElementChild.cloneNode(true);
@@ -772,8 +783,13 @@ async function render() {
     titleA.textContent = p.title || "(untitled)";
     titleA.href = safeHref(p.url) || safeHref(p.sourcePageUrl) || "#";
 
-    const metaParts = [p.authorsVenue, p.year ? `(${p.year})` : "", p.citations ? `${p.citations} cites` : ""].filter(Boolean);
+    const yearText = p.year ? String(p.year) : "";
+    const yearShown = yearText && String(p.authorsVenue || "").includes(yearText);
+    const metaParts = [p.authorsVenue, yearText && !yearShown ? `(${yearText})` : "", p.citations ? `${p.citations} cites` : ""].filter(Boolean);
     node.querySelector(".meta").textContent = metaParts.join(" ");
+
+    const retractedLabel = node.querySelector(".retracted-label");
+    if (retractedLabel && isPaperRetracted(p, integrityCache, isRetractedDoi)) retractedLabel.hidden = false;
 
     node.querySelector(".snippet").textContent = p.snippet || "";
     const askPick = node.querySelector(".ask-pick");
@@ -822,9 +838,31 @@ async function render() {
       await copyText(value);
     });
 
+    const moreBtn = node.querySelector("[data-more-toggle]");
+    const moreMenu = node.querySelector(".more-menu");
+    moreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = moreMenu.hidden;
+      closeMoreMenus();
+      citeMenu.classList.remove("open");
+      if (willOpen) {
+        moreMenu.hidden = false;
+        moreBtn.setAttribute("aria-expanded", "true");
+        moreMenu.querySelector(".more-item")?.focus();
+      }
+    });
+    moreMenu.addEventListener("keydown", (e) => {
+      const items = Array.from(moreMenu.querySelectorAll(".more-item"));
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === "Tab") closeMoreMenus();
+    });
+
     node.querySelectorAll("[data-act]").forEach((b) => {
       b.addEventListener("click", async (e) => {
         const act = b.getAttribute("data-act");
+        if (moreMenu.contains(b)) closeMoreMenus();
         if (act === "openScholar") {
           if (p.sourcePageUrl) window.open(p.sourcePageUrl, "_blank", "noreferrer");
           return;
@@ -916,8 +954,26 @@ async function renderCollectionModal(paper, state) {
   openModal("collectionModal");
 }
 
+function closeMoreMenus({ restoreFocus = false } = {}) {
+  document.querySelectorAll(".more-menu:not([hidden])").forEach((m) => {
+    m.hidden = true;
+    const btn = m.parentElement?.querySelector("[data-more-toggle]");
+    if (btn) {
+      btn.setAttribute("aria-expanded", "false");
+      if (restoreFocus) btn.focus();
+    }
+  });
+}
+
 document.addEventListener("click", () => {
   document.querySelectorAll(".cite-menu.open").forEach((m) => m.classList.remove("open"));
+  closeMoreMenus();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.querySelector(".more-menu:not([hidden])") && !document.querySelector(".modal.open")) {
+    closeMoreMenus({ restoreFocus: true });
+  }
 });
 
 document.querySelectorAll("[data-modal-close]").forEach((btn) => {

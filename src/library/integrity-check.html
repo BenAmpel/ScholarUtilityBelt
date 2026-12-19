@@ -33,7 +33,7 @@
           <p class="tool-note">Only DOIs are sent to api.crossref.org, never titles or notes. Requests go one at a time, at least a second apart, up to 300 DOIs per run; run it again to continue. Each answer is kept on this computer for 30 days. Crossref sees your IP address. Google Scholar is not used.</p>
           <label class="int-check"><input id="useCrossref" type="checkbox" checked /> Ask Crossref about DOIs (uncheck to use bundled data and earlier answers only)</label>
           <div class="tool-row">
-            <button id="runCheck" class="btn" type="button">Run integrity check</button>
+            <button id="runCheck" class="btn" type="button" disabled>Run integrity check</button>
             <button id="cancelCheck" class="btn" type="button" hidden>Cancel</button>
             <span id="progress" class="sub" role="status" aria-live="polite"></span>
           </div>

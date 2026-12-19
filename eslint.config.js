@@ -168,6 +168,7 @@ module.exports = [
       "src/library/integrity-check.js",
       "src/library/librarian-report.js",
       "src/library/library.js",
+      "src/library/retraction-label.js",
       "src/library/ask-panel.js",
       "src/options/ask-settings.js",
       "src/library/tenure-packet.js",
