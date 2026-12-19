@@ -164,6 +164,8 @@ export const DEFAULT_SETTINGS = {
   showReadingGuide: true,
   showRetractionWatch: true,
   showTorturedPhrases: true,
+  // Free "Integrity check" button on the Library page (src/library/integrity-check.js).
+  showIntegrityCheck: true,
   showRelatedWorks: true,
   openalexApiKey: "",
   showHoverSummary: true,

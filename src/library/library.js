@@ -1104,6 +1104,7 @@ getSettings()
     watchPageTheme(document, () => libraryTheme);
     // The search translator link follows its Options switch (the page itself stays free).
     el("searchTranslatorLink").hidden = s.showSearchTranslator === false;
+    el("integrityLink").hidden = s.showIntegrityCheck === false;
   })
   .catch(() => {});
 
@@ -1112,6 +1113,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.settings?.newValue) {
     libraryTheme = normalizeThemeChoice(changes.settings.newValue.theme);
     applyPageTheme(document, libraryTheme);
+    el("integrityLink").hidden = changes.settings.newValue.showIntegrityCheck === false;
   }
   if (changes.savedPapers || changes.settings || changes.libraryState) {
     qualityState = null;

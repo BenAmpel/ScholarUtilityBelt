@@ -40,6 +40,9 @@ Upload a CSV of journals and conferences with your own tier labels, such as a de
 CITATION VELOCITY & ANALYTICS
 Each paper shows citations per year. An arrow marks papers cited faster (↑) or slower (↓) than papers of similar age on the same page.
 
+INTEGRITY CHECK
+The Library page has an Integrity check button. It looks at every saved paper in the retraction list and phrase list bundled with the extension and, for papers with a DOI, asks Crossref whether it lists a correction, retraction, expression of concern or withdrawal. Only DOIs are sent, one at a time, up to 300 per run. You get a dated report, a note of what is new since the last one, and CSV or Markdown export. It reports what the lists and records contain; a correction is not a retraction, and an empty report is not proof that nothing was retracted.
+
 ARTICLE PAGES
 On a Scholar profile's article page, the venue gets the same journal badges, and you can save the paper or copy BibTeX or RIS with every author, volume, issue, pages and publisher. The citation chart gets plain numbers (average per year, peak year, last year against the years before), and a line says where the profile's owner sits among the authors. A DOI in the title link gets a copy button and the retraction check.
 
