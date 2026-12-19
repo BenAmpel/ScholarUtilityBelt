@@ -18,10 +18,10 @@ const PAPERS = [
   ["Data sharing agreements in health information exchanges", 2015, 97, "M Chen, A Example, S Park", J2],
   ["Fairness audits for automated loan decisions", 2021, 88, "A Example, K Osei, J Rivera", C1],
   ["Reputation systems under strategic reviewers", 2016, 64, "D Haddad, A Example", C1],
-  ["A taxonomy of fintech business models", 2014, 58, "A Example, L Novak", J1],
+  ["A taxonomy of fintech business models", 2014, 31, "A Example, L Novak", J1],
   ["Interpretable machine learning for small business credit", 2022, 41, "A Example, T Moreau, K Osei", J2],
-  ["Consumer responses to data breach notifications", 2018, 37, "S Park, A Example", C1],
-  ["Open banking adoption across European markets", 2023, 22, "A Example, F Rossi, P Shah", J1],
+  ["Consumer responses to data breach notifications", 2018, 14, "S Park, A Example", C1],
+  ["Open banking adoption across European markets", 2023, 11, "A Example, F Rossi, P Shah", J1],
   ["Explanations and appeals in automated decisions", 2024, 9, "A Example", J2],
   ["Teaching case: building a credit model responsibly", 2021, 6, "A Example, R Ortiz", ""],
   ["Generative AI in loan officer workflows", 2025, 3, "K Osei, A Example", C1],
@@ -71,17 +71,21 @@ export function sampleSnapshot(now = new Date()) {
   // Google Scholar's "since" column covers the current year and the five before it.
   const since = now.getFullYear() - 5;
   const recentTotal = hist.years.reduce((a, y, i) => a + (y >= since ? hist.counts[i] : 0), 0);
-  // Recent citations per paper: each paper's share of the recent total, so the recent h- and i10-index agree with it.
-  const share = recentTotal / total;
-  const recentCites = cites.map((c) => Math.floor(c * share));
-  const authorship = { solo: 0, first: 0, middle: 0, last: 0 };
+  // Citations each paper received since then: its citations spread evenly from its publication year to now, then
+  // scaled so they add up to the chart's recent total. Older papers keep less, so the recent h- and i10-index come
+  // out below the all-time ones, as on a real profile.
+  const thisYear = now.getFullYear();
+  const raw = PAPERS.map((p) => p.citations * Math.min(1, (thisYear - since + 1) / (thisYear - p.year + 1)));
+  const rawSum = raw.reduce((a, b) => a + b, 0);
+  const recentCites = raw.map((c) => Math.floor((c * recentTotal) / rawSum));
+  // Counted the way the profile page counts: first author includes sole-authored; last author needs two or more.
+  const authorship = { solo: 0, first: 0, last: 0 };
   for (const p of PAPERS) {
     const names = p.authorsText.split(",").map((s) => s.trim());
     const at = names.indexOf("A Example");
     if (names.length === 1) authorship.solo++;
-    else if (at === 0) authorship.first++;
-    else if (at === names.length - 1) authorship.last++;
-    else authorship.middle++;
+    if (at === 0) authorship.first++;
+    if (names.length > 1 && at === names.length - 1) authorship.last++;
   }
   const lastYear = Math.max(...PAPERS.map((p) => p.year));
   return {
@@ -109,7 +113,6 @@ export function sampleSnapshot(now = new Date()) {
       totalCitations: total,
       soloAuthored: authorship.solo,
       firstAuthor: authorship.first,
-      middleAuthor: authorship.middle,
       lastAuthor: authorship.last,
       qualityCounts: null,
     },

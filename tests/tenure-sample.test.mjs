@@ -41,8 +41,13 @@ describe("sample tenure packet", () => {
     assert.ok(Number(snap.sidebar.rows[1][2]) <= h && Number(snap.sidebar.rows[2][2]) <= Number(snap.sidebar.rows[2][1]));
     // The chart runs to the current year, which is partial.
     assert.equal(Number(snap.histogram.years.at(-1)), NOW.getFullYear());
+    // Authorship counted the way the profile page counts it: first author includes sole-authored work, and there
+    // is no "other position" count.
     const a = snap.stats;
-    assert.equal(a.soloAuthored + a.firstAuthor + a.middleAuthor + a.lastAuthor, snap.papers.length);
+    assert.ok(a.firstAuthor >= a.soloAuthored && a.soloAuthored > 0 && a.lastAuthor > 0);
+    assert.equal(a.middleAuthor, undefined);
+    // The recent h-index sits below the all-time one, as on a typical profile.
+    assert.ok(Number(snap.sidebar.rows[1][2]) < h);
   });
 
   it("builds a full packet with no missing values", () => {
@@ -50,7 +55,7 @@ describe("sample tenure packet", () => {
     const text = textOf(packet);
     assert.match(text, /Avery Example/);
     assert.match(text, /Citation indices/);
-    assert.match(text, /Frequent co-authors include K Osei/);
+    assert.match(text, /The most frequent co-author is K Osei/);
     assert.doesNotMatch(text, /undefined|NaN|null|Author name not found/);
     assert.ok(T.packetToHtml(packet).length > 2000);
   });

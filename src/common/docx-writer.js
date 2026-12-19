@@ -232,18 +232,20 @@ export function buildDocx(blocks, meta = {}) {
   const NS_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
   const REL_DOC = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
   const REL_STYLES = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
+  const REL_SETTINGS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings";
   const REL_CORE = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
   const media = [];
   const docXml = documentXml(blocks, media, meta.footer || "");
   const contentTypes = `${XML_HEAD}<Types xmlns="${NS_CT}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${media.length ? '<Default Extension="png" ContentType="image/png"/>' : ""}`
     + `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>`
     + `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>`
+    + `<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>`
     + (meta.footer ? `<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>` : "")
     + `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
   const rootRels = `${XML_HEAD}<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${REL_DOC}" Target="word/document.xml"/><Relationship Id="rId2" Type="${REL_CORE}" Target="docProps/core.xml"/></Relationships>`;
   const REL_IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
   const REL_FOOTER = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer";
-  const docRels = `${XML_HEAD}<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${REL_STYLES}" Target="styles.xml"/>`
+  const docRels = `${XML_HEAD}<Relationships xmlns="${NS_REL}"><Relationship Id="rId1" Type="${REL_STYLES}" Target="styles.xml"/><Relationship Id="rIdSettings" Type="${REL_SETTINGS}" Target="settings.xml"/>`
     + media.map((m) => `<Relationship Id="${m.rid}" Type="${REL_IMAGE}" Target="${m.name}"/>`).join("")
     + (meta.footer ? `<Relationship Id="rIdFooter" Type="${REL_FOOTER}" Target="footer1.xml"/>` : "")
     + `</Relationships>`;
@@ -254,6 +256,8 @@ export function buildDocx(blocks, meta = {}) {
     { name: "word/document.xml", data: docXml },
     { name: "word/_rels/document.xml.rels", data: docRels },
     { name: "word/styles.xml", data: stylesXml() },
+    // Word 2013+ layout rules, so Word does not open the file in Compatibility Mode.
+    { name: "word/settings.xml", data: `${XML_HEAD}<w:settings xmlns:w="${NS_W}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
     ...(meta.footer ? [{ name: "word/footer1.xml", data: footerXml(meta.footer) }] : []),
     ...media.map((m) => ({ name: `word/${m.name}`, data: m.data })),
     { name: "docProps/core.xml", data: core }

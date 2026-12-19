@@ -106,9 +106,10 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
   {
     const s = [];
     if (snap.partial) {
+      // Only part of the list was loaded: say what the figures cover without "here" (the text gets pasted elsewhere).
       s.push(first
-        ? `${plural(n, "publication")} from my Google Scholar profile are included here${span}; the profile lists more.`
-        : `${plural(n, "publication")} from ${realName ? `${realName}'s` : "the"} Google Scholar profile are included here${span}; the profile lists more.`);
+        ? `This summary covers ${plural(n, "publication")} from my Google Scholar profile${span}; the profile lists more.`
+        : `This summary covers ${plural(n, "publication")} from ${realName ? `${realName}'s` : "the"} Google Scholar profile${span}; the profile lists more.`);
     } else {
       s.push(first
         ? `My Google Scholar profile lists ${plural(n, "publication")}${span}.`
@@ -117,7 +118,7 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
     const sb = snap.sidebar || {};
     if (sb.citations && sb.citations.all != null) {
       const since = sb.sinceLabel ? sb.sinceLabel.trim().replace(/^since\s*/i, "since ") : "";
-      const recent = sb.citations.recent != null && /^since \d{4}$/.test(since) ? `, ${fmt(sb.citations.recent)} of them ${since}` : "";
+      const recent = sb.citations.recent != null && /^since \d{4}$/.test(since) ? `, ${fmt(sb.citations.recent)} of them received ${since}` : "";
       const h = sb.hIndex && sb.hIndex.all != null ? `${recent ? "," : ""} and an h-index of ${fmt(sb.hIndex.all)}` : "";
       s.push(first
         ? `As of ${date}, Google Scholar reports ${plural(sb.citations.all, "citation")} to my work${recent}${h}.`
@@ -136,8 +137,9 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
     if (top.length) {
       const where = (p) => [p.venue, p.year].filter(Boolean).join(", ");
       const t1 = top[0];
-      let line = `${first ? "My" : "The"} most cited work is “${t1.title}”${where(t1) ? ` (${where(t1)})` : ""}, with ${plural(t1.citations, "citation")}`;
-      if (top[1]) line += `, followed by “${top[1].title}”${top[1].year ? ` (${top[1].year})` : ""} with ${fmt(top[1].citations)}`;
+      const among = snap.partial ? "Among the publications covered, the" : first ? "My" : "The";
+      let line = `${among} most cited work is “${t1.title}”${where(t1) ? ` (${where(t1)})` : ""}, with ${plural(t1.citations, "citation")}`;
+      if (top[1]) line += `, followed by “${top[1].title}”${where(top[1]) ? ` (${where(top[1])})` : ""} with ${fmt(top[1].citations)}`;
       s.push(`${line}.`);
     }
     const venues = frequentVenues(papers).slice(0, 2);
@@ -147,7 +149,7 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
     if (qc) {
       const parts = LIST_NAMES.map(([k, label]) => [Number(qc[k]) || 0, label]).filter(([c]) => c > 0).slice(0, 2);
       if (parts.length) {
-        s.push(`Matching venue names against the journal lists shipped with Scholar Utility Belt, ${listJoin(parts.map(([c, label], i) => `${i === 0 ? plural(c, "publication") : fmt(c)} appeared in journals on ${label}`))}.`);
+        s.push(`Matching venue names against the journal lists shipped with Scholar Utility Belt, ${listJoin(parts.map(([c, label], i) => `${i === 0 ? plural(c, "publication") : fmt(c)} appeared in journals on ${label}`))}${parts.length > 1 ? " (a publication can be on more than one list)" : ""}.`);
       }
     }
     if (s.length) paras.push(s.join(" "));
@@ -157,10 +159,17 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
   {
     const s = [];
     const a = snap.authorship || {};
-    const roles = [["first", a.first], ["sole", a.solo], ["last", a.last]].filter(([, c]) => Number(c) > 0);
+    // As counted on the profile page: first author includes sole-authored publications; last author needs 2+ authors.
+    const firstN = Number(a.first) || 0;
+    const soleN = Number(a.solo) || 0;
+    const lastN = Number(a.last) || 0;
+    const roles = [];
+    if (firstN > 0) roles.push(`first author on ${fmt(firstN)}${soleN > 0 && soleN <= firstN ? ` (${fmt(soleN)} of them sole-authored)` : ""}`);
+    else if (soleN > 0) roles.push(`sole author on ${fmt(soleN)}`);
+    if (lastN > 0) roles.push(`last author on ${fmt(lastN)}`);
     if (roles.length) {
-      const of = snap.partial ? `of the ${fmt(n)} publications included` : `of the ${fmt(n)} publications`;
-      s.push(`${first ? "I am" : `${who} is`} ${listJoin(roles.map(([r, c]) => `${r} author on ${fmt(c)}`))} ${of}.`);
+      const of = snap.partial ? `of the ${fmt(n)} publications covered` : `of the ${fmt(n)} publications`;
+      s.push(`${first ? "I am" : `${who} is`} ${listJoin(roles)} ${of}.`);
     }
     const recentStart = now.getFullYear() - 4;
     const recent = papers.filter((p) => p.year != null && p.year >= recentStart).length;
@@ -168,7 +177,9 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
       s.push(`Since ${recentStart}, ${plural(recent, "publication")} ${recent === 1 ? "has" : "have"} appeared.`);
     }
     const co = frequentCoauthors(papers, realName).slice(0, 3);
-    if (co.length) {
+    if (co.length === 1) {
+      s.push(`${first ? "My most frequent" : "The most frequent"} co-author is ${co[0].name} (${plural(co[0].count, "publication")}).`);
+    } else if (co.length) {
       s.push(`${first ? "My frequent" : "Frequent"} co-authors include ${listJoin(co.map((c, i) => `${c.name} (${i === 0 ? plural(c.count, "publication") : fmt(c.count)})`))}.`);
     }
     if (s.length) paras.push(s.join(" "));

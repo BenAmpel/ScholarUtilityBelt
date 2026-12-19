@@ -189,12 +189,12 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
     meta: [sample ? "Sample with made-up data" : "From the Google Scholar profile", `as of ${date}`, `${fmt(n)} publication${n === 1 ? "" : "s"}${snap.partial ? " loaded; the profile lists more" : ""}`].join(" · "),
     url: snap.profileUrl
   });
+  // Data checks: things a committee member would spot, said up front instead of left for them to find.
+  const checks = dataChecks(snap);
   if (snap.partial) {
-    blocks.push({
-      type: "callout",
-      text: `Only ${fmt(n)} publication${n === 1 ? "" : "s"} had been loaded on the page when this was generated, and the profile lists more. Counts made from loaded publications are partial; the figures reported by Google Scholar cover the whole profile. To include everything, press Show more on the profile until the list ends, then make the packet again.`
-    });
+    checks.unshift(`Only ${fmt(n)} publication${n === 1 ? "" : "s"} had been loaded on the page when this was generated, and the profile lists more. Counts made from loaded publications are partial; the figures reported by Google Scholar cover the whole profile. To include everything, press Show more on the profile until the list ends, then make the packet again.`);
   }
+  if (checks.length) blocks.push({ type: "callout", text: checks.length === 1 ? `Check before use: ${checks[0]}` : `Check before use:\n${checks.map((c) => `- ${c}`).join("\n")}` });
 
   // Key figures
   const kpis = [];
@@ -233,10 +233,13 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
     else byYear.set(p.year, (byYear.get(p.year) || 0) + 1);
   }
   if (byYear.size) {
-    const from = Math.max(y0, y1 - 19);
+    // End where the citations chart ends (usually the current year) so the two charts share a time axis.
+    const citeEnd = snap.perYear && snap.perYear.length ? snap.perYear[snap.perYear.length - 1].year : y1;
+    const end = Math.max(y1, citeEnd);
+    const from = Math.max(y0, end - 19);
     const data = [];
-    for (let y = from; y <= y1; y++) data.push({ x: y, y: byYear.get(y) || 0 });
-    const partialLast = y1 === thisYear;
+    for (let y = from; y <= end; y++) data.push({ x: y, y: byYear.get(y) || 0 });
+    const partialLast = end === thisYear;
     charts.push({
       title: "Publications per year",
       data,
@@ -290,7 +293,7 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
     if (arows.length) {
       blocks.push({ type: "heading", level: 2, text: "Authorship position" });
       blocks.push({ type: "table", header: ["Position", "Publications"], rows: arows, numericCols: [1], colWidths: [3, 1] });
-      blocks.push({ type: "note", text: "Source: the extension matches the profile owner's name against the author list Google Scholar shows for each loaded publication. Author lists on Scholar can be abbreviated or cut short, so these counts can be off. Whether author order carries meaning depends on the field." });
+      blocks.push({ type: "note", text: "Source: the extension matches the profile owner's name against the author list Google Scholar shows for each loaded publication. First author includes sole-authored publications and those where the owner is marked with an asterisk; last author counts publications with two or more authors. Author lists on Scholar can be abbreviated or cut short, so these counts can be off. Whether author order carries meaning depends on the field." });
     }
     if (qrows.length) {
       blocks.push({ type: "heading", level: 2, text: "Venue lists" });
@@ -350,6 +353,29 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
   blocks.push({ type: "paragraph", text: PACKET_DISCLAIMER });
 
   return { title: `Research profile summary - ${snap.authorName}`, authorName: snap.authorName, generatedLabel: date, blocks };
+}
+
+/**
+ * Consistency checks on the snapshot: a publication with more citations than the profile total, and the same
+ * title listed more than once (Scholar sometimes keeps versions apart). Returns plain sentences.
+ */
+export function dataChecks(snap) {
+  const out = [];
+  const total = snap.sidebar && snap.sidebar.citations ? snap.sidebar.citations.all : null;
+  if (total != null) {
+    const over = snap.papers.filter((p) => p.citations > total);
+    if (over.length) out.push(`${over.length === 1 ? "One publication shows" : `${fmt(over.length)} publications show`} more citations than the profile total (${fmt(total)}). Scholar may have merged versions differently; check ${over.length === 1 ? "it" : "them"} on the profile.`);
+  }
+  const key = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+  const seen = new Map();
+  for (const p of snap.papers) {
+    const k = key(p.title);
+    if (k.length < 12) continue;
+    seen.set(k, (seen.get(k) || []).concat(p));
+  }
+  const dupes = [...seen.values()].filter((list) => list.length > 1);
+  if (dupes.length) out.push(`${dupes.length === 1 ? `“${dupes[0][0].title}” is listed ${dupes[0].length} times` : `${fmt(dupes.length)} titles are listed more than once, for example “${dupes[0][0].title}”`}. Merge the versions on Google Scholar, or note it, before counting publications.`);
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,7 +498,7 @@ export function packetToHtml(packet) {
     else if (b.type === "heading") out.push(`<h${b.level === 2 ? 3 : 2}>${escapeHtml(b.text)}</h${b.level === 2 ? 3 : 2}>`);
     else if (b.type === "paragraph") out.push(`<p>${b.bold ? "<strong>" : ""}${escapeHtml(b.text)}${b.bold ? "</strong>" : ""}</p>`);
     else if (b.type === "note") out.push(`<p class="src">${escapeHtml(b.text)}</p>`);
-    else if (b.type === "callout") out.push(`<div class="notice">${escapeHtml(b.text)}</div>`);
+    else if (b.type === "callout") out.push(`<div class="notice">${escapeHtml(b.text).replace(/\n/g, "<br>")}</div>`);
     else if (b.type === "table") {
       const numeric = new Set(b.numericCols || []);
       const head = (b.header || []).map((h, i) => `<th${numeric.has(i) ? ' class="num"' : ""}>${escapeHtml(h)}</th>`).join("");

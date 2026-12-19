@@ -94,8 +94,22 @@ describe("buildTenurePacket", () => {
     assert.deepEqual(charts.items.map((c) => c.title), ["Citations per year", "Publications per year"]);
     assert.deepEqual(charts.items[0].data, [{ x: 2022, y: 400 }, { x: 2023, y: 900 }, { x: 2024, y: 1100 }]);
     // publications per year fills empty years with zero so the bars line up with the calendar
-    assert.equal(charts.items[1].data.length, 15);
+    // and runs to the same last year as the citations chart (2024), so the two share a time axis
+    assert.equal(charts.items[1].data.length, 17);
+    assert.equal(charts.items[1].data.at(-1).x, 2024);
     assert.deepEqual(charts.items[1].data.filter((d) => d.y).map((d) => [d.x, d.y]), [[2008, 1], [2020, 1], [2022, 2]]);
+  });
+  it("flags publications with more citations than the profile total, and repeated titles", () => {
+    const s = snapshot();
+    s.papers = s.papers.concat([{ title: "Trust in online markets.", year: 2021, citations: 6000, authorsText: "A O'Neil" }]);
+    const p = T.buildTenurePacket(s, NOW);
+    const c = p.blocks.find((b) => b.type === "callout" && /^Check before use/.test(b.text));
+    assert.ok(c, "a data-check callout");
+    assert.match(c.text, /One publication shows more citations than the profile total \(5,432\)/);
+    assert.match(c.text, /“Trust in online markets” is listed 2 times/);
+    assert.ok(p.blocks.indexOf(c) < p.blocks.findIndex((b) => b.type === "kpis"), "before the key figures");
+    assert.ok(T.packetToHtml(p).includes("<br>- "));
+    assert.equal(T.buildTenurePacket(snapshot(), NOW).blocks.some((b) => b.type === "callout"), false, "a clean profile has no callout");
   });
   it("marks the current year as partial on the charts", () => {
     const p = T.buildTenurePacket({ ...snapshot(), histogram: { years: ["2025", "2026"], counts: ["10", "3"] } }, NOW);

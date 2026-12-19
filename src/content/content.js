@@ -8046,13 +8046,17 @@
       return '<p class="su-narrative-para">Preparing the summary…</p>';
     }
     let paras;
+    let checks = [];
     try {
-      paras = _authorModule.researchSummary(collectTenureSnapshot(stats), { person: window.suNarrativePerson === "first" ? "first" : "third" });
+      const snapshot = collectTenureSnapshot(stats);
+      paras = _authorModule.researchSummary(snapshot, { person: window.suNarrativePerson === "first" ? "first" : "third" });
+      checks = typeof _authorModule.summaryChecks === "function" ? _authorModule.summaryChecks(snapshot) : [];
     } catch (_) { paras = []; }
     if (!paras.length) return '<p class="su-narrative-para">Not enough publications are loaded to write a summary.</p>';
     const person = window.suNarrativePerson === "first" ? "first" : "third";
     const btn = (p, label) => `<button type="button" class="su-narrative-opt" data-narrative-person="${p}" aria-pressed="${person === p}">${label}</button>`;
     return `<div class="su-narrative-bar"><div class="su-narrative-seg" role="group" aria-label="Voice">${btn("third", "Third person")}${btn("first", "First person")}</div><button type="button" class="su-narrative-copy" data-narrative-copy="1">Copy text</button></div>`
+      + (checks.length ? `<div class="su-narrative-check" role="note"><strong>Check before use:</strong> ${checks.map(escapeHtml).join(" ")}</div>` : "")
       + `<div class="su-narrative-text">${paras.map((p) => `<p class="su-narrative-para">${escapeHtml(p)}</p>`).join("")}</div>`
       + `<div class="su-narrative-note">Drafted from this profile's figures. Check it against the profile and edit it before you use it.</div>`;
   }

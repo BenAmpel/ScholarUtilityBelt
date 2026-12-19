@@ -201,6 +201,11 @@ describe("buildDocx images and footer", () => {
     assert.match(doc, /xmlns:r="[^"]+" xmlns:wp="[^"]+"/);
     assert.match(doc, /<w:jc w:val="center"\/>/);
   });
+  it("declares current Word layout rules so Word skips Compatibility Mode", () => {
+    assert.match(files["word/settings.xml"], /w:name="compatibilityMode" w:uri="http:\/\/schemas\.microsoft\.com\/office\/word" w:val="15"/);
+    assert.match(files["word/_rels/document.xml.rels"], /Target="settings\.xml"/);
+    assert.match(files["[Content_Types].xml"], /PartName="\/word\/settings\.xml"/);
+  });
   it("adds a footer with page fields when asked", () => {
     assert.match(files["word/footer1.xml"], /Ana &amp; Co · Research profile summary/);
     assert.match(files["word/footer1.xml"], / PAGE .* NUMPAGES /s);
