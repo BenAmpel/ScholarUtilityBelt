@@ -29,6 +29,10 @@ document.getElementById("openLibrary").addEventListener("click", () => {
   chrome.tabs.create({ url });
 });
 
+document.getElementById("openSearchTranslator").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("src/library/search-translator.html") });
+});
+
 document.getElementById("openOptions").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
 });
@@ -77,6 +81,7 @@ async function initToggles() {
   // Follow the saved theme choice; Light or Dark wins over the system setting.
   const themeChoice = normalizeThemeChoice(settings.theme);
   watchPageTheme(document, () => themeChoice);
+  document.getElementById("openSearchTranslator").hidden = settings.showSearchTranslator === false;
   for (const id of TOGGLE_IDS) {
     const el = document.getElementById(id);
     if (!el) continue;

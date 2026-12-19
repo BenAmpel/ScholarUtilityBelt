@@ -224,8 +224,40 @@ export const DEFAULT_SETTINGS = {
 
   // Seen markers on result pages (opened history is kept only in chrome.storage.local)
   showSeenMarkers: true,
-  dimOpenedResults: false
+  dimOpenedResults: false,
+
+  // Search string translator: show its links in the popup and the Library header (the page itself stays free)
+  showSearchTranslator: true
 };
+
+// Search string translator: named searches the user saved on its page. Capped at 50 by the page logic.
+const SEARCH_TRANSLATOR_KEY = "searchTranslatorSaved";
+
+export async function getTranslatorSearches() {
+  try {
+    if (!chrome?.storage?.local?.get) return [];
+    const { [SEARCH_TRANSLATOR_KEY]: list } = await chrome.storage.local.get({ [SEARCH_TRANSLATOR_KEY]: [] });
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    if (isContextInvalidated(e)) return [];
+    throw e;
+  }
+}
+
+/** Read-modify-write under a lock. `fn` gets the current list and returns the next list; the result is stored and returned. */
+export async function updateTranslatorSearches(fn) {
+  try {
+    return await withStorageLock(SEARCH_TRANSLATOR_KEY, async () => {
+      const next = fn(await getTranslatorSearches());
+      if (!Array.isArray(next)) return await getTranslatorSearches();
+      await chrome.storage.local.set({ [SEARCH_TRANSLATOR_KEY]: next });
+      return next;
+    });
+  } catch (e) {
+    if (isContextInvalidated(e)) return [];
+    throw e;
+  }
+}
 
 const DEFAULT_LIBRARY_STATE = {
   collections: [],

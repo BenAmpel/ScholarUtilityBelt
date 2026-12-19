@@ -49,6 +49,9 @@ Trace advisor–student genealogy across generations. See who advised whom in an
 QUERY TREND TRACKER
 A panel above the results, closed until you open it, lists the research methods named in the results and related OpenAlex topics marked rising (↑), flat (→) or falling (↓). OpenAlex is asked only while the panel is open.
 
+SEARCH STRING TRANSLATOR
+Write a literature search once as concept blocks (synonyms joined with OR, blocks joined with AND, an optional NOT block, each block for title only or title and abstract) and copy the syntax for Google Scholar, PubMed, Scopus and Web of Science. Each string comes with warnings where a database cannot express something exactly, for example that Scholar has no truncation or a 256-character limit. Save named searches, export them as JSON, or copy them as Markdown for a methods section. It runs on its own page, sends nothing, and is free.
+
 DARK MODE
 Full dark theme that matches Scholar's interface, with all badges and panels adapting automatically.
 
