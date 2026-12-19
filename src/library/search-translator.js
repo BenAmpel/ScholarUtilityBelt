@@ -89,7 +89,7 @@ function renderBlocks() {
     ta.rows = 3;
     ta.spellcheck = false;
     ta.value = b.terms;
-    ta.placeholder = i === 0 ? 'machine learning\n"neural network*"' : "";
+    ta.placeholder = i === 0 ? 'e.g. machine learning\n"neural network*"' : 'e.g. healthcare\nclinical*';
     ta.addEventListener("input", () => {
       b.terms = ta.value;
       renderOutputs();
