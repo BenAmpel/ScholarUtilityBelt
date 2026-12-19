@@ -136,9 +136,10 @@ describe("buildTenurePacket", () => {
     assert.deepEqual(rep.rows[1], ["h-index", "31", "25"]);
     const comp = packet.blocks.find((b) => b.type === "table" && b.header[0] === "Computed by the extension");
     const get = (name) => comp.rows.find((r) => r[0] === name);
-    assert.match(get("h-index")[2], /from the 5 publications loaded/);
+    assert.match(get("h-index")[2], /from the 5 publications included/);
     assert.equal(get("i10-index")[1], "3");
-    assert.equal(get("m-index")[1], "0.25");
+    // recomputed from the included publications: h 4 over 18 years since 2008
+    assert.equal(get("m-index")[1], "0.22");
     assert.match(get("m-index")[2], /2008/);
     for (const r of comp.rows) assert.ok(r[2], `method for ${r[0]}`);
   });
@@ -221,7 +222,7 @@ describe("packetToHtml", () => {
   });
   it("renders headings, tables and notes", () => {
     assert.ok(html.startsWith('<article class="doc">'));
-    assert.ok(html.includes('<header class="mast"><p class="kicker">Research profile summary</p><h1>Ana &lt;Q&gt; O&#39;Neil &amp; Co</h1>'));
+    assert.ok(html.includes('<header class="mast"><p class="kicker">Research profile report</p><h1>Ana &lt;Q&gt; O&#39;Neil &amp; Co</h1>'));
     assert.ok(html.includes('<div class="kpis"><div class="kpi"><div class="kpi-v">5,432</div><div class="kpi-l">Citations</div>'));
     assert.equal((html.match(/<svg /g) || []).length, 2);
     assert.ok(html.includes("<h2>Most cited publications</h2>"));

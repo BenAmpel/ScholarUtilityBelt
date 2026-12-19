@@ -106,6 +106,8 @@ const QUALITY_ROWS = [
   ["era", "ERA 2023 listed", "ERA 2023 journal list shipped with the extension"]
 ];
 
+const LIST_KEYS_ALL = new Set(QUALITY_ROWS.map(([k]) => k));
+
 function qualityCount(qc, key) {
   if (!qc) return 0;
   if (key.startsWith("core:")) return num(qc.core && qc.core[key.slice(5)]) || 0;
@@ -121,7 +123,10 @@ export function normalizeSnapshot(raw) {
     year: (() => { const y = num(p && p.year); return y != null && y >= 1900 && y <= 2100 ? y : null; })(),
     citations: Math.max(0, num(p && p.citations) || 0),
     authorsText: str(p && p.authorsText, 300),
-    venue: str(p && p.venue, 200)
+    venue: str(p && p.venue, 200),
+    // Per-publication venue-list keys and author position (snapshots from 2026-12-19 on); null on older drafts.
+    lists: Array.isArray(p && p.lists) ? p.lists.filter((k) => typeof k === "string" && LIST_KEYS_ALL.has(k)) : null,
+    role: p && p.role && typeof p.role === "object" ? { first: !!p.role.first, last: !!p.role.last, solo: !!p.role.solo } : null
   }));
   const authorship = {
     solo: num(stats.soloAuthored),
@@ -150,49 +155,116 @@ export function normalizeSnapshot(raw) {
   };
 }
 
+
+/** Stable key for a publication, used to remember which ones the user excluded. */
+export function paperKey(p) {
+  return `${String((p && p.title) || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 160)}|${p && p.year != null ? p.year : ""}`;
+}
+
+/** h, g, i10, h5 and m computed from a list of publications. `thisYear` anchors h5 and m. */
+export function computeIndices(papers, thisYear) {
+  const cites = papers.map((p) => p.citations).sort((a, b) => b - a);
+  let h = 0;
+  while (h < cites.length && cites[h] >= h + 1) h++;
+  let g = 0;
+  let sum = 0;
+  cites.forEach((c, i) => { sum += c; if (sum >= (i + 1) ** 2) g = i + 1; });
+  // Same rules as the profile panel (content.js): h5 counts publications from thisYear - 5 on; m divides by the
+  // years since the first publication, at least 1.
+  const recent = papers.filter((p) => p.year != null && p.year >= thisYear - 5).map((p) => p.citations).sort((a, b) => b - a);
+  let h5 = 0;
+  while (h5 < recent.length && recent[h5] >= h5 + 1) h5++;
+  const years = papers.map((p) => p.year).filter((y) => y != null);
+  const firstYear = years.length ? Math.min(...years) : null;
+  const m = firstYear != null ? Math.round((h / Math.max(1, thisYear - firstYear)) * 100) / 100 : null;
+  return { h, g, i10: cites.filter((c) => c >= 10).length, h5, m, firstYear, total: cites.reduce((a, b) => a + b, 0) };
+}
+
 /**
- * Build the document model. Block types are docx-writer.js's plus four the packet renders itself:
+ * Build the document model. Block types are docx-writer.js's plus four the report renders itself:
  *  { type: "callout", text }                     boxed note
  *  { type: "masthead", kicker, name, meta, url } document header
  *  { type: "kpis", items: [{ label, value, detail }], note }
- *  { type: "charts", items: [{ title, data: [{ x, y }], partialLast, source }] }
- * docxBlocks() turns the last three into plain docx blocks (charts become PNG images when a rasterizer is
- * available, tables otherwise). `now` sets the generation date. `sample` marks the made-up sample packet.
+ *  { type: "charts", items: [{ title, data: [{ x, y }], partialLast, highlightFrom, source }] }
+ * docxBlocks() turns the last three into plain docx blocks.
  *
- * Layout (2026-12-19 reviewer panel): page 1 is the overview a committee member reads first (name, date,
- * coverage, four figures, two charts, the summary draft); then most cited work, authorship and venue lists;
- * detailed and duplicate figures go to an appendix. Sections with no data are left out of the body and
- * explained once in the appendix.
+ * Options:
+ *  sample      the made-up sample report
+ *  reviewFrom  first year of a review period (for example the appointment year): adds period figures, a period
+ *              top-cited table and period columns, and shades the years before it on the charts
+ *  excluded    paperKey()s of publications the user left out (duplicates, items a department would not count);
+ *              every figure the extension computes is recomputed without them, and the appendix lists them
+ *  checklist   adds every included publication to the appendix with an empty "Checked" column, to tick off
+ *              against the CV before the report goes into a file
+ *
+ * Layout (2026-12-19 reviewer panel): page 1 is the overview (name, date, coverage, four figures, two charts, the
+ * summary draft); then most cited work, authorship and venue lists; detailed figures in an appendix.
  */
-export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = false } = {}) {
-  const snap = normalizeSnapshot(rawSnapshot);
+export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = false, reviewFrom = null, excluded = [], checklist = false } = {}) {
+  const all = normalizeSnapshot(rawSnapshot);
   const date = longDate(now);
   const thisYear = (now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date()).getFullYear();
-  const n = snap.papers.length;
-  const sb = snap.sidebar;
+  const exSet = new Set(Array.isArray(excluded) ? excluded : []);
+  const excludedPapers = all.papers.filter((p) => exSet.has(paperKey(p)));
+  const papers = all.papers.filter((p) => !exSet.has(paperKey(p)));
+  const snap = { ...all, papers };
+  const n = papers.length;
+  const sb = all.sidebar;
   const sinceRaw = sb.sinceLabel ? sb.sinceLabel.trim() : "";
   const since = sinceRaw ? sinceRaw.toLowerCase().replace(/^since\s*/, "since ") : "recent";
   const sinceHead = sinceRaw || "Recent";
-  const years = snap.papers.map((p) => p.year).filter((y) => y != null);
+  const years = papers.map((p) => p.year).filter((y) => y != null);
   const y0 = years.length ? Math.min(...years) : null;
   const y1 = years.length ? Math.max(...years) : null;
-  const loadedCites = snap.papers.reduce((a, p) => a + p.citations, 0);
-  const computedI10 = snap.papers.filter((p) => p.citations >= 10).length;
+  const from = Number.isInteger(reviewFrom) && reviewFrom >= 1900 && reviewFrom <= thisYear ? reviewFrom : null;
+  const period = from == null ? null : papers.filter((p) => p.year != null && p.year >= from);
+  const idx = computeIndices(papers, thisYear);
+
+  // Per-publication lists and author positions come with snapshots made by this version; older drafts only have
+  // whole-profile counts, which cannot be split by period or recomputed after exclusions.
+  const perPaperLists = n > 0 && papers.every((p) => Array.isArray(p.lists));
+  const perPaperRoles = n > 0 && papers.every((p) => p.role);
+  const wholeProfile = excludedPapers.length === 0;
+  const authorshipOf = (list) => {
+    if (perPaperRoles) {
+      const c = { first: 0, solo: 0, last: 0, middle: 0 };
+      for (const p of list) {
+        if (p.role.first) c.first++;
+        if (p.role.solo) c.solo++;
+        if (p.role.last) c.last++;
+        if (!p.role.first && !p.role.last && !p.role.solo) c.middle++;
+      }
+      return c;
+    }
+    return list === papers && wholeProfile ? all.authorship : null;
+  };
+  const qualityOf = (list) => {
+    if (perPaperLists) {
+      const qc = { core: {} };
+      for (const p of list) for (const k of p.lists) {
+        if (k.startsWith("core:")) qc.core[k.slice(5)] = (qc.core[k.slice(5)] || 0) + 1;
+        else qc[k] = (qc[k] || 0) + 1;
+      }
+      return qc;
+    }
+    return list === papers && wholeProfile ? all.stats.qualityCounts : null;
+  };
+  const authorship = authorshipOf(papers);
+  const quality = qualityOf(papers);
+  const periodCites = from != null && all.perYear ? all.perYear.filter((r) => r.year >= from).reduce((a, r) => a + r.citations, 0) : null;
+  const chartStartsAfter = from != null && all.perYear && all.perYear.length && all.perYear[0].year > from ? all.perYear[0].year : null;
+
   const blocks = [];
   const missing = [];
+  const metaBits = [sample ? "Sample with made-up data" : "From the Google Scholar profile", `as of ${date}`];
+  metaBits.push(`${fmt(n)} publication${n === 1 ? "" : "s"}${all.partial ? " loaded; the profile lists more" : ""}${excludedPapers.length ? ` (${fmt(excludedPapers.length)} excluded)` : ""}`);
+  if (from != null) metaBits.push(`review period ${from} to ${thisYear}`);
+  blocks.push({ type: "masthead", kicker: "Research profile report", name: all.authorName, meta: metaBits.join(" · "), url: all.profileUrl });
 
-  // Masthead
-  blocks.push({
-    type: "masthead",
-    kicker: "Research profile summary",
-    name: snap.authorName,
-    meta: [sample ? "Sample with made-up data" : "From the Google Scholar profile", `as of ${date}`, `${fmt(n)} publication${n === 1 ? "" : "s"}${snap.partial ? " loaded; the profile lists more" : ""}`].join(" · "),
-    url: snap.profileUrl
-  });
-  // Data checks: things a committee member would spot, said up front instead of left for them to find.
+  // Data checks
   const checks = dataChecks(snap);
-  if (snap.partial) {
-    checks.unshift(`Only ${fmt(n)} publication${n === 1 ? "" : "s"} had been loaded on the page when this was generated, and the profile lists more. Counts made from loaded publications are partial; the figures reported by Google Scholar cover the whole profile. To include everything, press Show more on the profile until the list ends, then make the packet again.`);
+  if (all.partial) {
+    checks.unshift(`Only ${fmt(n)} publication${n === 1 ? "" : "s"} had been loaded on the page when this was generated, and the profile lists more. Counts made from loaded publications are partial; the figures reported by Google Scholar cover the whole profile. To include everything, press Show more on the profile until the list ends, then make the report again.`);
   }
   if (checks.length) blocks.push({ type: "callout", text: checks.length === 1 ? `Check before use: ${checks[0]}` : `Check before use:\n${checks.map((c) => `- ${c}`).join("\n")}` });
 
@@ -207,50 +279,61 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
       kpis.push({ label, value: fmt(computedValue), detail: "computed from loaded publications" });
     }
   };
-  kpi("Citations", sb.citations, loadedCites);
-  kpi("h-index", sb.hIndex, snap.stats.hIndex);
-  kpi("i10-index", sb.i10Index, computedI10);
-  kpis.push({ label: "Publications", value: fmt(n), detail: y0 == null ? "" : y0 === y1 ? String(y0) : `${y0} to ${y1}` });
-  blocks.push({
-    type: "kpis",
-    items: kpis,
-    note: `Citations, h-index and i10-index as reported in the Google Scholar profile sidebar${anyComputed ? ", or computed from the loaded publications where marked" : ""}. Publications counted from the rows loaded on the page.`
-  });
+  if (from != null) {
+    kpis.push({ label: `Publications since ${from}`, value: fmt(period.length), detail: `of ${fmt(n)} in total` });
+    if (periodCites != null) kpis.push({ label: `Citations received since ${chartStartsAfter || from}`, value: fmt(periodCites), detail: "from Scholar's per-year chart" });
+    kpi("Citations, all time", sb.citations, idx.total);
+    kpi("h-index", sb.hIndex, idx.h);
+    if (periodCites == null) kpi("i10-index", sb.i10Index, idx.i10);
+  } else {
+    kpi("Citations", sb.citations, idx.total);
+    kpi("h-index", sb.hIndex, idx.h);
+    kpi("i10-index", sb.i10Index, idx.i10);
+    kpis.push({ label: "Publications", value: fmt(n), detail: y0 == null ? "" : y0 === y1 ? String(y0) : `${y0} to ${y1}` });
+  }
+  const kpiNote = [`Citations, h-index and i10-index as reported in the Google Scholar profile sidebar${anyComputed ? ", or computed from the loaded publications where marked" : ""}.`];
+  kpiNote.push(`Publications counted from the rows loaded on the page${excludedPapers.length ? `, leaving out the ${fmt(excludedPapers.length)} you excluded; Google Scholar's own figures still include them` : ""}.`);
+  if (chartStartsAfter) kpiNote.push(`Scholar's per-year chart starts in ${chartStartsAfter}, so citations received before then are not counted.`);
+  blocks.push({ type: "kpis", items: kpis, note: kpiNote.join(" ") });
 
-  // Charts: at most the last 20 years each, so bars stay readable.
+  // Charts, at most 20 years each, on a shared time axis
   const charts = [];
-  if (snap.perYear && snap.perYear.length) {
-    const data = snap.perYear.slice(-20).map((r) => ({ x: r.year, y: r.citations }));
+  if (all.perYear && all.perYear.length) {
+    const data = all.perYear.slice(-20).map((r) => ({ x: r.year, y: r.citations }));
     const partialLast = data[data.length - 1].x === thisYear;
-    charts.push({ title: "Citations per year", data, partialLast, source: `Google Scholar's citations-by-year chart${partialLast ? `; ${thisYear} is partial` : ""}` });
+    charts.push({ title: "Citations per year", data, partialLast, highlightFrom: from, source: `Google Scholar's citations-by-year chart${partialLast ? `; ${thisYear} is partial` : ""}${from != null ? `; years before ${from} are shaded grey` : ""}` });
   } else {
     missing.push("Citations per year: the citations-by-year chart could not be read from the page.");
   }
   const byYear = new Map();
   let undated = 0;
-  for (const p of snap.papers) {
+  for (const p of papers) {
     if (p.year == null) undated++;
     else byYear.set(p.year, (byYear.get(p.year) || 0) + 1);
   }
   if (byYear.size) {
-    // End where the citations chart ends (usually the current year) so the two charts share a time axis.
-    const citeEnd = snap.perYear && snap.perYear.length ? snap.perYear[snap.perYear.length - 1].year : y1;
+    const citeEnd = all.perYear && all.perYear.length ? all.perYear[all.perYear.length - 1].year : y1;
     const end = Math.max(y1, citeEnd);
-    const from = Math.max(y0, end - 19);
+    const start = Math.max(y0, end - 19);
     const data = [];
-    for (let y = from; y <= end; y++) data.push({ x: y, y: byYear.get(y) || 0 });
+    for (let y = start; y <= end; y++) data.push({ x: y, y: byYear.get(y) || 0 });
     const partialLast = end === thisYear;
     charts.push({
       title: "Publications per year",
       data,
       partialLast,
-      source: `counted from the ${fmt(n)} publication${n === 1 ? "" : "s"} loaded${undated ? `; ${fmt(undated)} without a year are left out` : ""}${partialLast ? `; ${thisYear} is partial` : ""}`
+      highlightFrom: from,
+      source: `counted from the ${fmt(n)} publication${n === 1 ? "" : "s"} included${undated ? `; ${fmt(undated)} without a year are left out` : ""}${partialLast ? `; ${thisYear} is partial` : ""}${from != null ? `; years before ${from} are shaded grey` : ""}`
     });
   }
   if (charts.length) blocks.push({ type: "charts", items: charts });
 
   // Summary draft
-  const summary = buildResearchSummary(snap, { now });
+  const periodTop = period && period.length ? period.slice().sort((a, b) => b.citations - a.citations)[0] : null;
+  const summary = buildResearchSummary({ ...snap, excludedCount: excludedPapers.length, authorship: authorship || {}, stats: { ...all.stats, qualityCounts: quality } }, {
+    now,
+    period: from != null ? { from, publications: period.length, citationsReceived: periodCites, citationsFrom: chartStartsAfter || from, top: periodTop } : null
+  });
   if (summary.length) {
     blocks.push({ type: "heading", level: 1, text: "Summary" });
     for (const text of summary) blocks.push({ type: "paragraph", text });
@@ -258,9 +341,10 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
   }
 
   // Most cited
-  const top = snap.papers.slice().sort((x, y) => y.citations - x.citations).slice(0, 10);
-  if (top.length) {
-    blocks.push({ type: "heading", level: 1, text: "Most cited publications" });
+  const topTable = (list, heading) => {
+    const top = list.slice().sort((x, y) => y.citations - x.citations).slice(0, 10);
+    if (!top.length) return;
+    blocks.push({ type: "heading", level: 1, text: heading });
     blocks.push({
       type: "table",
       header: ["#", "Publication", "Venue", "Year", "Cited by"],
@@ -269,35 +353,54 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
       colWidths: [0.45, 5.4, 2.4, 0.8, 0.95]
     });
     blocks.push({ type: "note", text: "Source: title, authors, venue and Cited by count as Google Scholar shows them for each loaded publication on the generation date." });
-  }
+  };
+  if (from != null) topTable(period, `Most cited publications since ${from}`);
+  topTable(papers, from != null ? "Most cited publications, all years" : "Most cited publications");
 
-  // Authorship and venue lists
-  const a = snap.authorship;
+  // Authorship and venue lists: one column, or "since FROM" and "all years" columns with a review period.
+  const twoCols = from != null;
+  const periodAuth = twoCols ? authorshipOf(period) : null;
+  const periodQual = twoCols ? qualityOf(period) : null;
   const arows = [];
-  if (a.first != null) arows.push(["First author", fmt(a.first)]);
-  if (a.solo != null) arows.push(["Sole author", fmt(a.solo)]);
-  if (a.last != null) arows.push(["Last author", fmt(a.last)]);
-  if (a.middle != null) arows.push(["Other position", fmt(a.middle)]);
-  let qrows = [];
-  if (snap.qualityEnabled) {
-    qrows = QUALITY_ROWS.map(([key, label, src]) => [label, fmt(qualityCount(snap.stats.qualityCounts, key)), src]).filter((r) => r[1] !== "0");
-    if (!qrows.length) missing.push("Venue lists: none of the loaded publications matched the venue lists shipped with the extension.");
-  } else if (sample) {
-    missing.push("Venue lists: not shown in the sample, because its venues are invented. A real packet counts publications in the FT50, UTD24, ABDC, ABS, VHB, SJR, CORE and ERA lists shipped with the extension.");
-  } else {
-    missing.push("Venue lists: not included. Venue badges were turned off in the extension's settings when this was generated.");
+  if (authorship) {
+    const row = (label, key) => {
+      if (authorship[key] == null) return;
+      arows.push(twoCols ? [label, periodAuth ? fmt(periodAuth[key]) : "not available", fmt(authorship[key])] : [label, fmt(authorship[key])]);
+    };
+    row("First author", "first");
+    row("Sole author", "solo");
+    row("Last author", "last");
+    row("Other position", "middle");
   }
-  if (!arows.length) missing.push("Authorship position: not computed on the page.");
+  let qrows = [];
+  if (all.qualityEnabled && quality) {
+    qrows = QUALITY_ROWS.map(([key, label, src]) => {
+      const c = qualityCount(quality, key);
+      return twoCols ? [label, periodQual ? fmt(qualityCount(periodQual, key)) : "not available", fmt(c), src] : [label, fmt(c), src];
+    }).filter((r) => r[twoCols ? 2 : 1] !== "0");
+    if (!qrows.length) missing.push("Venue lists: none of the loaded publications matched the venue lists shipped with the extension.");
+  } else if (!all.qualityEnabled && sample) {
+    missing.push("Venue lists: not shown in the sample, because its venues are invented. A real report counts publications in the FT50, UTD24, ABDC, ABS, VHB, SJR, CORE and ERA lists shipped with the extension.");
+  } else if (!all.qualityEnabled) {
+    missing.push("Venue lists: not included. Venue badges were turned off in the extension's settings when this was generated.");
+  } else {
+    missing.push("Venue lists: this snapshot has only whole-profile counts, which cannot leave out excluded publications. Open the profile and make the report again.");
+  }
+  if (!authorship) missing.push(perPaperRoles || wholeProfile ? "Authorship position: not computed on the page." : "Authorship position: this snapshot has only whole-profile counts, which cannot leave out excluded publications. Open the profile and make the report again.");
   if (arows.length || qrows.length) {
     blocks.push({ type: "heading", level: 1, text: "Authorship and venue lists" });
     if (arows.length) {
       blocks.push({ type: "heading", level: 2, text: "Authorship position" });
-      blocks.push({ type: "table", header: ["Position", "Publications"], rows: arows, numericCols: [1], colWidths: [3, 1] });
-      blocks.push({ type: "note", text: "Source: the extension matches the profile owner's name against the author list Google Scholar shows for each loaded publication. First author includes sole-authored publications and those where the owner is marked with an asterisk; last author counts publications with two or more authors. Author lists on Scholar can be abbreviated or cut short, so these counts can be off. Whether author order carries meaning depends on the field." });
+      blocks.push(twoCols
+        ? { type: "table", header: ["Position", `Since ${from}`, "All years"], rows: arows, numericCols: [1, 2], colWidths: [3, 1.2, 1.2] }
+        : { type: "table", header: ["Position", "Publications"], rows: arows, numericCols: [1], colWidths: [3, 1] });
+      blocks.push({ type: "note", text: "Source: the extension matches the profile owner's name against the author list Google Scholar shows for each loaded publication. First author includes sole-authored publications and those where the owner is marked with an asterisk; last author counts publications with two or more authors; other position is everything else. Author lists on Scholar can be abbreviated or cut short, so these counts can be off. Whether author order carries meaning depends on the field." });
     }
     if (qrows.length) {
       blocks.push({ type: "heading", level: 2, text: "Venue lists" });
-      blocks.push({ type: "table", header: ["List or rank", "Publications", "Dataset"], rows: qrows, numericCols: [1], colWidths: [2.6, 1.2, 5] });
+      blocks.push(twoCols
+        ? { type: "table", header: ["List or rank", `Since ${from}`, "All years", "Dataset"], rows: qrows, numericCols: [1, 2], colWidths: [2.4, 1, 1, 4.4] }
+        : { type: "table", header: ["List or rank", "Publications", "Dataset"], rows: qrows, numericCols: [1], colWidths: [2.6, 1.2, 5] });
       blocks.push({ type: "note", text: "Source: the extension matches the venue name Google Scholar shows for each publication to the datasets named above. A publication can appear in more than one row. A venue that is not in these datasets is not counted anywhere; that is not a judgement of quality. Matching is by name and can miss a venue or match the wrong one. Dataset versions are those shipped with the installed extension." });
     }
   }
@@ -314,29 +417,43 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
   } else {
     blocks.push({ type: "paragraph", text: "Google Scholar's citation box could not be read from the page, so no reported indices are given." });
   }
-  const COMP = `from the ${fmt(n)} publication${n === 1 ? "" : "s"} loaded`;
-  const comp = [["Publications loaded", fmt(n), "Count of publication rows on the page when generated"]];
-  if (n) comp.push(["Citations across loaded publications", fmt(loadedCites), `Sum of each row's Cited by count, ${COMP}`]);
-  if (snap.stats.hIndex != null) comp.push(["h-index", fmt(snap.stats.hIndex), `Largest h such that h publications have at least h citations each, ${COMP}`]);
-  if (snap.stats.gIndex != null) comp.push(["g-index", fmt(snap.stats.gIndex), `Largest g such that the top g publications have at least g squared citations in total, ${COMP}`]);
-  if (snap.stats.mIndex != null) comp.push(["m-index", fmt(snap.stats.mIndex), `h-index divided by years since the earliest publication year loaded${snap.stats.firstYear != null ? ` (${snap.stats.firstYear})` : ""}`]);
-  if (snap.stats.h5Index != null) comp.push(["h5-index", fmt(snap.stats.h5Index), "h-index over publications from the last five calendar years"]);
-  if (n) comp.push(["i10-index", fmt(computedI10), `Publications with at least 10 citations, ${COMP}`]);
+  const COMP = `from the ${fmt(n)} publication${n === 1 ? "" : "s"} included`;
+  const comp = [["Publications included", fmt(n), `Publication rows loaded on the page${excludedPapers.length ? `, less ${fmt(excludedPapers.length)} excluded` : ""}`]];
+  if (n) {
+    comp.push(["Citations across included publications", fmt(idx.total), `Sum of each row's Cited by count, ${COMP}`]);
+    comp.push(["h-index", fmt(idx.h), `Largest h such that h publications have at least h citations each, ${COMP}`]);
+    comp.push(["g-index", fmt(idx.g), `Largest g such that the top g publications have at least g squared citations in total, ${COMP}`]);
+    if (idx.m != null) comp.push(["m-index", fmt(idx.m), `h-index divided by the years since the first publication (${idx.firstYear})`]);
+    comp.push([`h5-index`, fmt(idx.h5), `h-index over publications from ${thisYear - 5} on`]);
+    comp.push(["i10-index", fmt(idx.i10), `Publications with at least 10 citations, ${COMP}`]);
+  }
   blocks.push({ type: "table", header: ["Computed by the extension", "Value", "How"], rows: comp, numericCols: [1], colWidths: [3, 1, 5] });
-  blocks.push({ type: "note", text: "Computed figures can differ from Google Scholar's when not every publication was loaded, or when Scholar counts merged versions differently." });
+  blocks.push({ type: "note", text: "Computed figures can differ from Google Scholar's when not every publication was loaded or included, or when Scholar counts merged versions differently." });
 
-  const allYears = new Set([...(snap.perYear || []).map((r) => r.year), ...byYear.keys()]);
+  const allYears = new Set([...(all.perYear || []).map((r) => r.year), ...byYear.keys()]);
   if (allYears.size) {
-    const cites = new Map((snap.perYear || []).map((r) => [r.year, r.citations]));
+    const cites = new Map((all.perYear || []).map((r) => [r.year, r.citations]));
     blocks.push({ type: "heading", level: 2, text: "Year by year" });
     blocks.push({
       type: "table",
       header: ["Year", "Citations received", "Publications"],
-      rows: [...allYears].sort((x, y) => x - y).map((y) => [String(y), cites.has(y) ? fmt(cites.get(y)) : "", fmt(byYear.get(y) || 0)]),
+      rows: [...allYears].sort((x, y) => x - y).map((y) => [from != null && y >= from ? `${y} *` : String(y), cites.has(y) ? fmt(cites.get(y)) : "", fmt(byYear.get(y) || 0)]),
       numericCols: [1, 2],
       colWidths: [1, 1.5, 1.5]
     });
-    blocks.push({ type: "note", text: `Citations received: Google Scholar's citations-by-year chart${snap.perYear ? "" : " (not available)"}. Publications: counted from the loaded publications by the year Google Scholar shows${undated ? `; ${fmt(undated)} had no year and are not counted` : ""}. Scholar lists items it treats as publications; it may include items a department would not count.` });
+    blocks.push({ type: "note", text: `Citations received: Google Scholar's citations-by-year chart${all.perYear ? "" : " (not available)"}. Publications: counted from the included publications by the year Google Scholar shows${undated ? `; ${fmt(undated)} had no year and are not counted` : ""}. Scholar lists items it treats as publications; it may include items a department would not count.${from != null ? ` Years marked * are in the review period.` : ""}` });
+  }
+  if (excludedPapers.length) {
+    blocks.push({ type: "heading", level: 2, text: "Publications you excluded" });
+    blocks.push({ type: "table", header: ["Publication", "Year", "Cited by"], rows: excludedPapers.map((p) => [p.title, p.year == null ? "" : String(p.year), fmt(p.citations)]), numericCols: [2], colWidths: [6.5, 0.9, 1] });
+    blocks.push({ type: "note", text: "Left out of every count the extension makes. Google Scholar's own figures (the sidebar and the per-year chart) still include them." });
+  }
+  if (checklist && n) {
+    blocks.push({ type: "heading", level: 2, text: "Publication checklist" });
+    blocks.push({ type: "paragraph", text: "Every publication included above, newest first. Tick each one against your CV; strike out anything that is not yours or that your department would not count, then leave it out on the report page and make the report again." });
+    const rows = papers.slice().sort((a, b) => (b.year || 0) - (a.year || 0) || b.citations - a.citations)
+      .map((p) => ["☐", p.year == null ? "" : String(p.year), p.authorsText ? `${p.title}\n${p.authorsText}` : p.title, p.venue, fmt(p.citations)]);
+    blocks.push({ type: "table", header: ["Checked", "Year", "Publication", "Venue", "Cited by"], rows, numericCols: [4], colWidths: [0.8, 0.7, 5, 2.4, 0.9] });
   }
   if (missing.length) {
     blocks.push({ type: "heading", level: 2, text: "Not included" });
@@ -347,12 +464,12 @@ export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = fals
   blocks.push({
     type: "paragraph",
     text: sample
-      ? `Generated ${date} by Scholar Utility Belt as a sample. The researcher, publications and numbers are made up to show the layout. A real packet is built from the Google Scholar profile page that is open when you make it, and from datasets shipped with the extension.`
+      ? `Generated ${date} by Scholar Utility Belt as a sample. The researcher, publications and numbers are made up to show the layout. A real report is built from the Google Scholar profile page that is open when you make it, and from datasets shipped with the extension.`
       : `Generated ${date} by Scholar Utility Belt from the Google Scholar profile page that was open, and from datasets shipped with the extension. No additional requests were made to Google Scholar. Every number reflects the profile as of that date and changes when the profile changes. Google Scholar profiles can be incomplete or contain errors; check this document against the profile before using it.`
   });
   blocks.push({ type: "paragraph", text: PACKET_DISCLAIMER });
 
-  return { title: `Research profile summary - ${snap.authorName}`, authorName: snap.authorName, generatedLabel: date, blocks };
+  return { title: `Research profile report - ${all.authorName}`, authorName: all.authorName, generatedLabel: date, blocks, papers: all.papers, excludedCount: excludedPapers.length };
 }
 
 /**
@@ -395,11 +512,14 @@ function niceMax(v) {
 }
 
 /** One bar chart as an SVG string. Years are labelled sparsely; the last bar is lighter when its year is partial. */
+const PRE_PERIOD = "#c3cad3";
+
 export function chartSvg(item, { width = 340, height = 170 } = {}) {
   const data = Array.isArray(item && item.data) ? item.data.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y)) : [];
   const W = Math.round(width);
   const H = Math.round(height);
-  const padL = 40, padR = 8, padT = 10, padB = 22;
+  const marked = Number.isFinite(item && item.highlightFrom) && Array.isArray(item.data) && item.data.some((d, i) => i > 0 && d.x === item.highlightFrom);
+  const padL = 40, padR = 8, padT = marked ? 22 : 10, padB = 22;
   const iw = W - padL - padR;
   const ih = H - padT - padB;
   const max = niceMax(Math.max(0, ...data.map((d) => d.y)));
@@ -417,7 +537,15 @@ export function chartSvg(item, { width = 340, height = 170 } = {}) {
     const h = (Math.max(0, d.y) / max) * ih;
     const x = padL + i * bw + bw * 0.16;
     const light = item.partialLast && i === data.length - 1;
-    if (h > 0) out.push(`<rect x="${x.toFixed(1)}" y="${(padT + ih - h).toFixed(1)}" width="${(bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" fill="${light ? INK_LIGHT : INK}"/>`);
+    const before = Number.isFinite(item.highlightFrom) && d.x < item.highlightFrom;
+    if (h > 0) out.push(`<rect x="${x.toFixed(1)}" y="${(padT + ih - h).toFixed(1)}" width="${(bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" fill="${before ? PRE_PERIOD : light ? INK_LIGHT : INK}"/>`);
+    // A dashed line where the review period starts, labelled once.
+    if (Number.isFinite(item.highlightFrom) && d.x === item.highlightFrom && i > 0) {
+      const lx = (padL + i * bw).toFixed(1);
+      out.push(`<line x1="${lx}" x2="${lx}" y1="${padT - 12}" y2="${padT + ih}" stroke="${LABEL}" stroke-width="1" stroke-dasharray="3 3"/>`);
+      // Label above the bars, pointing right from the divider.
+      out.push(`<text x="${(padL + i * bw + 4).toFixed(1)}" y="${padT - 4}" fill="${LABEL}" ${font}>Review period →</text>`);
+    }
     const isLast = i === data.length - 1;
     if (isLast || (data.length - 1 - i) % every === 0) {
       out.push(`<text x="${(padL + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${LABEL}" ${font}>${Number(d.x)}</text>`);

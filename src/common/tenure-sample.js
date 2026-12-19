@@ -100,7 +100,12 @@ export function sampleSnapshot(now = new Date()) {
       ],
     },
     histogram: { years: hist.years.map(String), counts: hist.counts.map(String) },
-    papers: PAPERS.map((p) => ({ ...p })),
+    papers: PAPERS.map((p) => {
+      const names = p.authorsText.split(",").map((x) => x.trim());
+      const at = names.indexOf("A Example");
+      // Author position per publication, so a review period can split the authorship table.
+      return { ...p, lists: [], role: { first: at === 0, last: names.length > 1 && at === names.length - 1, solo: names.length === 1 } };
+    }),
     partial: false,
     // Venue lists cannot rate invented venues, so venue badges are off in the sample.
     qualityBadgesEnabled: false,

@@ -88,7 +88,11 @@ const LIST_NAMES = [
  * Build the summary. `snap` is the output of normalizeSnapshot. Returns an array of plain-text paragraphs
  * (escape before putting into HTML).
  */
-export function buildResearchSummary(snap, { person = "third", now = new Date() } = {}) {
+/**
+ * `period` (optional): { from, publications, citationsReceived, citationsFrom, top } for a review period such as the
+ * years since appointment. It replaces the generic "since four years ago" sentence with the period's own figures.
+ */
+export function buildResearchSummary(snap, { person = "third", now = new Date(), period = null } = {}) {
   const papers = Array.isArray(snap && snap.papers) ? snap.papers : [];
   const n = papers.length;
   if (!n) return [];
@@ -105,7 +109,11 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
   // 1. Record and citations.
   {
     const s = [];
-    if (snap.partial) {
+    const ex = Number(snap.excludedCount) || 0;
+    if (ex > 0 && !snap.partial) {
+      // The reader left some publications out of the report.
+      s.push(`This summary covers ${fmt(n)} of the ${fmt(n + ex)} publications on ${first ? "my" : realName ? `${realName}'s` : "the"} Google Scholar profile${span}.`);
+    } else if (snap.partial) {
       // Only part of the list was loaded: say what the figures cover without "here" (the text gets pasted elsewhere).
       s.push(first
         ? `This summary covers ${plural(n, "publication")} from my Google Scholar profile${span}; the profile lists more.`
@@ -137,7 +145,7 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
     if (top.length) {
       const where = (p) => [p.venue, p.year].filter(Boolean).join(", ");
       const t1 = top[0];
-      const among = snap.partial ? "Among the publications covered, the" : first ? "My" : "The";
+      const among = snap.partial || snap.excludedCount ? "Among the publications covered, the" : first ? "My" : "The";
       let line = `${among} most cited work is “${t1.title}”${where(t1) ? ` (${where(t1)})` : ""}, with ${plural(t1.citations, "citation")}`;
       if (top[1]) line += `, followed by “${top[1].title}”${where(top[1]) ? ` (${where(top[1])})` : ""} with ${fmt(top[1].citations)}`;
       s.push(`${line}.`);
@@ -168,13 +176,25 @@ export function buildResearchSummary(snap, { person = "third", now = new Date() 
     else if (soleN > 0) roles.push(`sole author on ${fmt(soleN)}`);
     if (lastN > 0) roles.push(`last author on ${fmt(lastN)}`);
     if (roles.length) {
-      const of = snap.partial ? `of the ${fmt(n)} publications covered` : `of the ${fmt(n)} publications`;
+      const of = snap.partial || snap.excludedCount ? `of the ${fmt(n)} publications covered` : `of the ${fmt(n)} publications`;
       s.push(`${first ? "I am" : `${who} is`} ${listJoin(roles)} ${of}.`);
     }
-    const recentStart = now.getFullYear() - 4;
-    const recent = papers.filter((p) => p.year != null && p.year >= recentStart).length;
-    if (recent > 0 && y0 != null && y0 < recentStart) {
-      s.push(`Since ${recentStart}, ${plural(recent, "publication")} ${recent === 1 ? "has" : "have"} appeared.`);
+    if (period && Number.isInteger(period.from)) {
+      const pubs = Number(period.publications) || 0;
+      let line = `Since ${period.from}, the start of the review period, ${plural(pubs, "publication")} ${pubs === 1 ? "has" : "have"} appeared`;
+      if (period.citationsReceived != null) line += `, and ${first ? "my" : "the"} profile has received ${plural(period.citationsReceived, "citation")}${period.citationsFrom !== period.from ? ` since ${period.citationsFrom}` : ""}`;
+      s.push(`${line}.`);
+      const t = period.top;
+      if (t && pubs > 1 && t.citations > 0) {
+        const where = [t.venue, t.year].filter(Boolean).join(", ");
+        s.push(`The most cited of them is “${t.title}”${where ? ` (${where})` : ""}, with ${plural(t.citations, "citation")}.`);
+      }
+    } else {
+      const recentStart = now.getFullYear() - 4;
+      const recent = papers.filter((p) => p.year != null && p.year >= recentStart).length;
+      if (recent > 0 && y0 != null && y0 < recentStart) {
+        s.push(`Since ${recentStart}, ${plural(recent, "publication")} ${recent === 1 ? "has" : "have"} appeared.`);
+      }
     }
     const co = frequentCoauthors(papers, realName).slice(0, 3);
     if (co.length === 1) {

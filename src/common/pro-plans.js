@@ -55,5 +55,5 @@ export const PRO_GROUPS = [
   { title: "Literature reviews", items: "Review workspace, reference import, risk-of-bias grid, screening agreement, evidence matrix and snapshots." },
   { title: "Authors and citations", items: "Author compare, idea lineage, citation graph, extended bibliometrics and the Publish-or-Perish report." },
   { title: "Your library", items: "Zotero, Obsidian, LaTeX and Word exports, collection packets, watch lists, similar papers and duplicates." },
-  { title: "Career documents", items: "Tenure packet, narrative CV and the bibliography checker." },
+  { title: "Career documents", items: "Profile report for tenure and promotion files, research summary and the bibliography checker." },
 ];

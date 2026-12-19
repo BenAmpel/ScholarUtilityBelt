@@ -38,7 +38,7 @@ for (const scheme of ["light", "dark"]) {
   await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
   await audit("https://scholar.google.com/citations?user=FIXTURE&hl=en", "profile", true, scheme);
   await audit("https://scholar.google.com/citations?view_op=view_citation&hl=en&user=eEcALuEAAAAJ&citation_for_view=eEcALuEAAAAJ:0EnyYjriUFMC", "article", true, scheme);
-  for (const pg of ["options/options.html", "library/library.html", "popup/popup.html"]) await audit(`chrome-extension://${id}/src/${pg}`, pg.split("/")[0], false, scheme);
+  for (const pg of ["options/options.html", "library/library.html", "popup/popup.html", "library/tenure-packet.html?sample=1"]) await audit(`chrome-extension://${id}/src/${pg}`, pg.includes("tenure") ? "report" : pg.split("/")[0], false, scheme);
 }
 let total = 0;
 for (const [k, rows] of Object.entries(summary)) { total += rows.length; console.log(`== ${k}: ${rows.length ? "" : "no violations"}`); for (const r of rows) console.log(`   ${r.impact} ${r.id} x${r.count} | ${r.sample} | ${r.msg}`); }
