@@ -162,6 +162,14 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 
 ---
 
+## Release notes for 1.5.0 (paste into the dashboard's "What's new")
+
+Pro: the tenure packet is now the Profile report. Page 1 shows key figures, citations and publications per year, and a draft summary you can edit. Set a review period (for example, the year of your appointment) to add figures and tables for those years. Leave out duplicates or items your department would not count, and every computed figure updates. An optional checklist lists every publication to tick off against your CV. The Word download includes the charts and page numbers.
+
+The Narrative panel on a profile is now Summary: three short paragraphs built from figures a committee can check, in first or third person, with a Copy button.
+
+Fixes: a publication whose venue could not be read was left out of the profile's counts and h-index, and the solo/first/middle/last bar undercounted middle-author papers. Venue matching and the top-2% panel load faster. No permission changed.
+
 ## Release notes for 1.4.0 (paste into the dashboard's "What's new")
 
 New, all free:
