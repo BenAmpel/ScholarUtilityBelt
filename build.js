@@ -96,6 +96,11 @@ const TARGETS = [
     args: ['src/common/genealogy-search.js', '--bundle=false', '--minify', '--outfile=dist/common/genealogy-search.js', '--log-level=warning'],
   },
   {
+    // Imported by content.js: opened, saved and screened markers on result rows.
+    label: 'common/seen-markers.js',
+    args: ['src/common/seen-markers.js', '--bundle=false', '--minify', '--outfile=dist/common/seen-markers.js', '--log-level=warning'],
+  },
+  {
     // Imported by content.js: OpenAlex title matching and the FWCI summary.
     label: 'common/openalex-match.js',
     args: ['src/common/openalex-match.js', '--bundle=false', '--minify', '--outfile=dist/common/openalex-match.js', '--log-level=warning'],

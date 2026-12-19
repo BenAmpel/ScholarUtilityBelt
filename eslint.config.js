@@ -113,6 +113,7 @@ module.exports = [
       "src/common/reference-import.js",
       "src/common/rob.js",
       "src/common/screening-agreement.js",
+      "src/common/seen-markers.js",
       "src/common/evidence-matrix.js",
       "src/common/review-snapshots.js",
       "src/common/claim-signals.js",

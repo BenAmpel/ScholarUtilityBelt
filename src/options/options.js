@@ -4,6 +4,7 @@ import {
   clearHiddenPapers,
   clearHiddenVenues,
   clearQualityQuartilesIndex,
+  removeStorageKeys,
   clearQualityJcrIndex,
   getHiddenAuthors,
   getHiddenPapers,
@@ -210,6 +211,8 @@ async function load() {
     if (input) input.checked = asv[kind] !== false;
   }
   el("highlightSaved").checked = !!s.highlightSaved;
+  el("showSeenMarkers").checked = s.showSeenMarkers !== false;
+  el("dimOpenedResults").checked = !!s.dimOpenedResults;
   el("openalexApiKey").value = s.openalexApiKey || "";
   el("keywordHighlightsCsv").value = s.keywordHighlightsCsv || "";
   el("hideTitleRegex").value = s.hideTitleRegex || "";
@@ -697,6 +700,8 @@ async function handleSave() {
     citationSpikeThresholdPct: Math.max(10, Math.min(500, parseInt(el("citationSpikeThresholdPct").value, 10) || 50)),
     citationSpikeMonths: Math.max(1, Math.min(24, parseInt(el("citationSpikeMonths").value, 10) || 6)),
     highlightSaved: el("highlightSaved").checked,
+    showSeenMarkers: el("showSeenMarkers").checked,
+    dimOpenedResults: el("dimOpenedResults").checked,
     openalexApiKey: el("openalexApiKey").value.trim(),
     keywordHighlightsCsv: el("keywordHighlightsCsv").value,
     hideTitleRegex: el("hideTitleRegex").value,
@@ -976,6 +981,21 @@ el("clearQualityLists")?.addEventListener("click", async () => {
   el("qualityCcfRanks").value = "";
   setQualityStatus("Cleared (not saved yet).");
 });
+
+// Clear opened history: two steps, so one stray click cannot delete it.
+{
+  const ask = el("clearSeenHistory");
+  const yes = el("clearSeenHistoryConfirm");
+  const no = el("clearSeenHistoryCancel");
+  const setAsking = (asking) => { ask.hidden = asking; yes.hidden = !asking; no.hidden = !asking; if (asking) yes.focus(); else ask.focus(); };
+  ask?.addEventListener("click", () => setAsking(true));
+  no?.addEventListener("click", () => setAsking(false));
+  yes?.addEventListener("click", async () => {
+    await removeStorageKeys("seenPapers");
+    setAsking(false);
+    setStatus("Cleared opened history.");
+  });
+}
 
 el("clearHiddenPapers")?.addEventListener("click", async () => {
   await clearHiddenPapers();

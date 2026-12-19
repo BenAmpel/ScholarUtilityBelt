@@ -919,3 +919,4 @@ a:focus-visible {
 .badge-sources th, .badge-sources td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(127, 127, 127, 0.25); vertical-align: top; }
 .badge-sources td:first-child { white-space: nowrap; font-weight: 600; }
 .badge-sources td.num, .badge-sources th:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+button[hidden] { display: none; }

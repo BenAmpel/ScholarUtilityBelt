@@ -213,6 +213,21 @@
           <span>Highlight saved results on Scholar pages</span>
         </label>
 
+        <label class="row">
+          <input type="checkbox" id="showSeenMarkers" />
+          <span>Show opened / saved / screened markers on results</span>
+        </label>
+        <label class="row">
+          <input type="checkbox" id="dimOpenedResults" />
+          <span>Dim results I have opened</span>
+        </label>
+        <p class="sub">Opened results are remembered only in this browser, up to 20,000 results, and never sent anywhere. Turning the markers off stops recording.</p>
+        <div class="row">
+          <button type="button" id="clearSeenHistory" class="su-options-small">Clear opened history</button>
+          <button type="button" id="clearSeenHistoryConfirm" class="su-options-small" hidden>Yes, clear it</button>
+          <button type="button" id="clearSeenHistoryCancel" class="su-options-small" hidden>Keep it</button>
+        </div>
+
         <label class="field">
           <div class="label">OpenAlex API key (free at openalex.org/settings/api &mdash; needed since Feb 2026 for citation metrics, p-index, FWCI, trends)</div>
           <input type="text" id="openalexApiKey" placeholder="e.g. oa_k1a2b3c4&hellip;" autocomplete="off" />

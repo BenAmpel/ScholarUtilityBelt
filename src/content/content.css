@@ -5912,3 +5912,46 @@ body[data-su-theme="dark"] .su-top2pct-badge:hover {
   outline: var(--su-focus-ring);
   outline-offset: 2px;
 }
+
+/* Seen markers: opened, saved and screened state on each result row. Text labels carry the meaning; colour only supports it. */
+.su-seen-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 3px;
+}
+.su-seen-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #5f6368;
+  background: #f1f3f4;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  cursor: default;
+}
+.su-seen-saved { color: #1967d2; background: #e8f0fe; border-color: #aecbfa; }
+.su-seen-include { color: #137333; background: #e6f4ea; border-color: #a8dab5; }
+.su-seen-exclude { color: #b3261e; background: #fce8e6; border-color: #f5b5b0; }
+.su-seen-maybe,
+.su-seen-conflict { color: #7a4f00; background: #fef7e0; border-color: #fde293; }
+body[data-su-theme="dark"] .su-seen-chip { color: #e8eaed; background: #35363a; border-color: #5f6368; }
+body[data-su-theme="dark"] .su-seen-saved { color: #aecbfa; background: #1c2a44; border-color: #3c5a8a; }
+body[data-su-theme="dark"] .su-seen-include { color: #81c995; background: #1e3a2a; border-color: #2e5a40; }
+body[data-su-theme="dark"] .su-seen-exclude { color: #f28b82; background: #4a2420; border-color: #7a3a34; }
+body[data-su-theme="dark"] .su-seen-maybe,
+body[data-su-theme="dark"] .su-seen-conflict { color: #fdd663; background: #3d3020; border-color: #5c4a28; }
+/* "Dim results I have opened": the row comes back to full strength on hover or keyboard focus. */
+.su-opened-dim { opacity: 0.55; }
+.su-opened-dim:hover,
+.su-opened-dim:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .su-opened-dim,
+  .su-opened-dim:hover,
+  .su-opened-dim:focus-within { transition: opacity 0.15s ease; }
+}
+.su-dim-toggle[hidden] { display: none; }
+.su-dim-toggle[aria-pressed="true"] { background: #e8f0fe; color: #1967d2; border-color: #aecbfa; }
+body[data-su-theme="dark"] .su-dim-toggle[aria-pressed="true"] { background: #1c2a44; color: #aecbfa; border-color: #3c5a8a; }
