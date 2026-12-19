@@ -7,6 +7,8 @@
 // where every number came from and that it reflects the profile as of the
 // generation date.
 
+import { buildResearchSummary, SUMMARY_NOTE } from "./research-summary.js";
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export const PACKET_DISCLAIMER = "A department or institution may require its own format and its own sources. This summary does not claim to meet any institution's requirements.";
@@ -118,7 +120,8 @@ export function normalizeSnapshot(raw) {
     title: str(p && p.title, 300),
     year: (() => { const y = num(p && p.year); return y != null && y >= 1900 && y <= 2100 ? y : null; })(),
     citations: Math.max(0, num(p && p.citations) || 0),
-    authorsText: str(p && p.authorsText, 300)
+    authorsText: str(p && p.authorsText, 300),
+    venue: str(p && p.venue, 200)
   }));
   const authorship = {
     solo: num(stats.soloAuthored),
@@ -148,71 +151,81 @@ export function normalizeSnapshot(raw) {
 }
 
 /**
- * Build the document model. Block types match docx-writer.js plus "callout".
- * `now` is a Date; the generation date printed in the document comes from it.
+ * Build the document model. Block types are docx-writer.js's plus four the packet renders itself:
+ *  { type: "callout", text }                     boxed note
+ *  { type: "masthead", kicker, name, meta, url } document header
+ *  { type: "kpis", items: [{ label, value, detail }], note }
+ *  { type: "charts", items: [{ title, data: [{ x, y }], partialLast, source }] }
+ * docxBlocks() turns the last three into plain docx blocks (charts become PNG images when a rasterizer is
+ * available, tables otherwise). `now` sets the generation date. `sample` marks the made-up sample packet.
+ *
+ * Layout (2026-12-19 reviewer panel): page 1 is the overview a committee member reads first (name, date,
+ * coverage, four figures, two charts, the summary draft); then most cited work, authorship and venue lists;
+ * detailed and duplicate figures go to an appendix. Sections with no data are left out of the body and
+ * explained once in the appendix.
  */
-export function buildTenurePacket(rawSnapshot, now = new Date()) {
+export function buildTenurePacket(rawSnapshot, now = new Date(), { sample = false } = {}) {
   const snap = normalizeSnapshot(rawSnapshot);
   const date = longDate(now);
+  const thisYear = (now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date()).getFullYear();
   const n = snap.papers.length;
-  const blocks = [];
-
-  blocks.push({ type: "title", text: "Scholar profile summary" });
-  blocks.push({ type: "paragraph", text: snap.authorName, bold: true });
-  blocks.push({ type: "paragraph", text: `Generated ${date}` });
-  if (snap.profileUrl) blocks.push({ type: "paragraph", text: `Profile: ${snap.profileUrl}` });
-  blocks.push({
-    type: "callout",
-    text: `This summary was made by the Scholar Utility Belt browser extension from the Google Scholar profile page that was open on ${date}, and from datasets shipped with the extension. Every number reflects the profile as of that date and changes when the profile changes. Google Scholar profiles can be incomplete or contain errors, and the author should check this document against the profile before using it. ${PACKET_DISCLAIMER}`
-  });
-  if (snap.partial) {
-    blocks.push({
-      type: "callout",
-      text: `Only ${fmt(n)} publication${n === 1 ? "" : "s"} had been loaded on the page when this was generated, and the profile lists more. Figures labeled as computed from loaded publications are partial. Figures labeled as reported by Google Scholar cover the whole profile.`
-    });
-  }
-
-  // 1. Indices
-  blocks.push({ type: "heading", level: 1, text: "Citation indices" });
   const sb = snap.sidebar;
-  const since = sb.sinceLabel ? sb.sinceLabel.toLowerCase().replace(/^since\s*/, "since ") : "recent";
-  const rows = [];
-  const SCH = "Reported by Google Scholar (profile sidebar)";
-  if (sb.citations) {
-    rows.push(["Citations, all time", fmt(sb.citations.all), SCH]);
-    if (sb.citations.recent != null) rows.push([`Citations, ${since}`, fmt(sb.citations.recent), SCH]);
-  }
-  if (sb.hIndex) {
-    rows.push(["h-index, all time", fmt(sb.hIndex.all), SCH]);
-    if (sb.hIndex.recent != null) rows.push([`h-index, ${since}`, fmt(sb.hIndex.recent), SCH]);
-  }
-  if (sb.i10Index) {
-    rows.push(["i10-index, all time", fmt(sb.i10Index.all), SCH]);
-    if (sb.i10Index.recent != null) rows.push([`i10-index, ${since}`, fmt(sb.i10Index.recent), SCH]);
-  }
-  const COMP = `Computed by the extension from the ${fmt(n)} publication${n === 1 ? "" : "s"} loaded on the page`;
-  rows.push(["Publications loaded on the page", fmt(n), "Count of publication rows on the page when generated"]);
+  const sinceRaw = sb.sinceLabel ? sb.sinceLabel.trim() : "";
+  const since = sinceRaw ? sinceRaw.toLowerCase().replace(/^since\s*/, "since ") : "recent";
+  const sinceHead = sinceRaw || "Recent";
+  const years = snap.papers.map((p) => p.year).filter((y) => y != null);
+  const y0 = years.length ? Math.min(...years) : null;
+  const y1 = years.length ? Math.max(...years) : null;
   const loadedCites = snap.papers.reduce((a, p) => a + p.citations, 0);
-  if (n) rows.push(["Citations across loaded publications", fmt(loadedCites), COMP + " (sum of each row's Cited by count)"]);
-  if (snap.stats.hIndex != null) rows.push(["h-index (computed)", fmt(snap.stats.hIndex), COMP]);
-  if (snap.stats.gIndex != null) rows.push(["g-index (computed)", fmt(snap.stats.gIndex), COMP + "; largest g such that the top g papers have at least g squared citations in total"]);
-  if (snap.stats.mIndex != null) rows.push(["m-index (computed)", fmt(snap.stats.mIndex), `${COMP}; h-index divided by years since the earliest publication year loaded${snap.stats.firstYear != null ? ` (${snap.stats.firstYear})` : ""}`]);
-  if (snap.stats.h5Index != null) rows.push(["h5-index (computed)", fmt(snap.stats.h5Index), `${COMP}; h-index over publications from the last five calendar years`]);
-  if (n) rows.push(["i10-index (computed)", fmt(snap.papers.filter((p) => p.citations >= 10).length), `${COMP}; publications with at least 10 citations`]);
-  if (rows.length === 0) rows.push(["No index values were found on the page", "not available", ""]);
-  blocks.push({ type: "table", header: ["Measure", "Value", "Where it comes from"], rows, numericCols: [1], colWidths: [3, 1.2, 5] });
+  const computedI10 = snap.papers.filter((p) => p.citations >= 10).length;
+  const blocks = [];
+  const missing = [];
 
-  // 2. Citations per year
-  blocks.push({ type: "heading", level: 1, text: "Citations per year" });
-  if (snap.perYear && snap.perYear.length) {
-    blocks.push({ type: "table", header: ["Year", "Citations"], rows: snap.perYear.map((r) => [String(r.year), fmt(r.citations)]), numericCols: [1], colWidths: [1, 1] });
-    blocks.push({ type: "note", text: "Source: the citations-by-year chart on the Google Scholar profile page, as shown on the generation date. The current year is partial." });
-  } else {
-    blocks.push({ type: "paragraph", text: "Not available. The citations-by-year chart could not be read from the page, so no per-year figures are given." });
+  // Masthead
+  blocks.push({
+    type: "masthead",
+    kicker: "Research profile summary",
+    name: snap.authorName,
+    meta: [sample ? "Sample with made-up data" : "From the Google Scholar profile", `as of ${date}`, `${fmt(n)} publication${n === 1 ? "" : "s"}${snap.partial ? " loaded; the profile lists more" : ""}`].join(" · "),
+    url: snap.profileUrl
+  });
+  // Data checks: things a committee member would spot, said up front instead of left for them to find.
+  const checks = dataChecks(snap);
+  if (snap.partial) {
+    checks.unshift(`Only ${fmt(n)} publication${n === 1 ? "" : "s"} had been loaded on the page when this was generated, and the profile lists more. Counts made from loaded publications are partial; the figures reported by Google Scholar cover the whole profile. To include everything, press Show more on the profile until the list ends, then make the packet again.`);
   }
+  if (checks.length) blocks.push({ type: "callout", text: checks.length === 1 ? `Check before use: ${checks[0]}` : `Check before use:\n${checks.map((c) => `- ${c}`).join("\n")}` });
 
-  // 3. Publications by year
-  blocks.push({ type: "heading", level: 1, text: "Publications by year" });
+  // Key figures
+  const kpis = [];
+  let anyComputed = false;
+  const kpi = (label, reported, computedValue) => {
+    if (reported && reported.all != null) {
+      kpis.push({ label, value: fmt(reported.all), detail: reported.recent != null ? `${fmt(reported.recent)} ${since}` : "" });
+    } else if (computedValue != null && n) {
+      anyComputed = true;
+      kpis.push({ label, value: fmt(computedValue), detail: "computed from loaded publications" });
+    }
+  };
+  kpi("Citations", sb.citations, loadedCites);
+  kpi("h-index", sb.hIndex, snap.stats.hIndex);
+  kpi("i10-index", sb.i10Index, computedI10);
+  kpis.push({ label: "Publications", value: fmt(n), detail: y0 == null ? "" : y0 === y1 ? String(y0) : `${y0} to ${y1}` });
+  blocks.push({
+    type: "kpis",
+    items: kpis,
+    note: `Citations, h-index and i10-index as reported in the Google Scholar profile sidebar${anyComputed ? ", or computed from the loaded publications where marked" : ""}. Publications counted from the rows loaded on the page.`
+  });
+
+  // Charts: at most the last 20 years each, so bars stay readable.
+  const charts = [];
+  if (snap.perYear && snap.perYear.length) {
+    const data = snap.perYear.slice(-20).map((r) => ({ x: r.year, y: r.citations }));
+    const partialLast = data[data.length - 1].x === thisYear;
+    charts.push({ title: "Citations per year", data, partialLast, source: `Google Scholar's citations-by-year chart${partialLast ? `; ${thisYear} is partial` : ""}` });
+  } else {
+    missing.push("Citations per year: the citations-by-year chart could not be read from the page.");
+  }
   const byYear = new Map();
   let undated = 0;
   for (const p of snap.papers) {
@@ -220,63 +233,253 @@ export function buildTenurePacket(rawSnapshot, now = new Date()) {
     else byYear.set(p.year, (byYear.get(p.year) || 0) + 1);
   }
   if (byYear.size) {
-    const ys = [...byYear.keys()].sort((a, b) => a - b);
-    blocks.push({ type: "table", header: ["Year", "Publications"], rows: ys.map((y) => [String(y), fmt(byYear.get(y))]), numericCols: [1], colWidths: [1, 1] });
-  } else {
-    blocks.push({ type: "paragraph", text: "Not available. No publication years were found among the loaded publications." });
+    // End where the citations chart ends (usually the current year) so the two charts share a time axis.
+    const citeEnd = snap.perYear && snap.perYear.length ? snap.perYear[snap.perYear.length - 1].year : y1;
+    const end = Math.max(y1, citeEnd);
+    const from = Math.max(y0, end - 19);
+    const data = [];
+    for (let y = from; y <= end; y++) data.push({ x: y, y: byYear.get(y) || 0 });
+    const partialLast = end === thisYear;
+    charts.push({
+      title: "Publications per year",
+      data,
+      partialLast,
+      source: `counted from the ${fmt(n)} publication${n === 1 ? "" : "s"} loaded${undated ? `; ${fmt(undated)} without a year are left out` : ""}${partialLast ? `; ${thisYear} is partial` : ""}`
+    });
   }
-  blocks.push({ type: "note", text: `Source: counted by the extension from the ${fmt(n)} publication${n === 1 ? "" : "s"} loaded on the page, using the year Google Scholar shows for each.${undated ? ` ${undated} had no year and are not counted above.` : ""} Scholar lists items it treats as publications; it may include items a department would not count.` });
+  if (charts.length) blocks.push({ type: "charts", items: charts });
 
-  // 4. Venue quality
-  blocks.push({ type: "heading", level: 1, text: "Venue lists" });
-  if (!snap.qualityEnabled) {
-    blocks.push({ type: "paragraph", text: "Not available. Venue badges were turned off in the extension's settings when this was generated." });
-  } else {
-    const qc = snap.stats.qualityCounts;
-    const qrows = QUALITY_ROWS.map(([key, label, src]) => [label, fmt(qualityCount(qc, key)), src]).filter((r) => r[1] !== "0");
-    if (qrows.length) {
-      blocks.push({ type: "table", header: ["List or rank", "Publications", "Dataset"], rows: qrows, numericCols: [1], colWidths: [3, 1.4, 5] });
-    } else {
-      blocks.push({ type: "paragraph", text: "None of the loaded publications matched the venue datasets shipped with the extension." });
-    }
-    blocks.push({ type: "note", text: "Source: the extension matches the venue name Google Scholar shows for each publication to the datasets named above. A publication can appear in more than one row. A venue that is not in these datasets is not counted anywhere; that is not a judgement of quality. Matching is by name and can miss a venue or match the wrong one. Dataset versions are those shipped with the installed extension." });
-  }
-
-  // 5. Authorship
-  blocks.push({ type: "heading", level: 1, text: "Authorship position" });
-  const a = snap.authorship;
-  if (a.first != null || a.solo != null || a.last != null || a.middle != null) {
-    const arows = [];
-    if (a.first != null) arows.push(["First author", fmt(a.first)]);
-    if (a.solo != null) arows.push(["Sole author", fmt(a.solo)]);
-    if (a.last != null) arows.push(["Last author", fmt(a.last)]);
-    if (a.middle != null) arows.push(["Other position", fmt(a.middle)]);
-    blocks.push({ type: "table", header: ["Position", "Publications"], rows: arows, numericCols: [1], colWidths: [2, 1] });
-    blocks.push({ type: "note", text: "Source: computed by the extension by matching the profile owner's name against the author list Google Scholar shows for each loaded publication. Author lists on Scholar can be abbreviated or cut short, so these counts can be off. Whether author order carries meaning depends on the field." });
-  } else {
-    blocks.push({ type: "paragraph", text: "Not available. Authorship positions were not computed on the page." });
+  // Summary draft
+  const summary = buildResearchSummary(snap, { now });
+  if (summary.length) {
+    blocks.push({ type: "heading", level: 1, text: "Summary" });
+    for (const text of summary) blocks.push({ type: "paragraph", text });
+    blocks.push({ type: "note", text: SUMMARY_NOTE });
   }
 
-  // 6. Top cited
-  blocks.push({ type: "heading", level: 1, text: "Most cited publications" });
+  // Most cited
   const top = snap.papers.slice().sort((x, y) => y.citations - x.citations).slice(0, 10);
   if (top.length) {
+    blocks.push({ type: "heading", level: 1, text: "Most cited publications" });
     blocks.push({
       type: "table",
-      header: ["#", "Title and authors as listed", "Year", "Citations"],
-      rows: top.map((p, i) => [String(i + 1), p.authorsText ? `${p.title}\n${p.authorsText}` : p.title, p.year == null ? "" : String(p.year), fmt(p.citations)]),
-      numericCols: [3],
-      colWidths: [0.5, 7, 1, 1.3]
+      header: ["#", "Publication", "Venue", "Year", "Cited by"],
+      rows: top.map((p, i) => [String(i + 1), p.authorsText ? `${p.title}\n${p.authorsText}` : p.title, p.venue, p.year == null ? "" : String(p.year), fmt(p.citations)]),
+      numericCols: [4],
+      colWidths: [0.45, 5.4, 2.4, 0.8, 0.95]
     });
-    blocks.push({ type: "note", text: "Source: the Cited by count Google Scholar shows for each loaded publication on the generation date." });
-  } else {
-    blocks.push({ type: "paragraph", text: "Not available. No publications were loaded on the page." });
+    blocks.push({ type: "note", text: "Source: title, authors, venue and Cited by count as Google Scholar shows them for each loaded publication on the generation date." });
   }
 
-  blocks.push({ type: "heading", level: 1, text: "About this document" });
-  blocks.push({ type: "paragraph", text: `Generated ${date} by Scholar Utility Belt from the Google Scholar profile page and datasets stored in the extension. No additional requests were made to Google Scholar to produce it. ${PACKET_DISCLAIMER}` });
+  // Authorship and venue lists
+  const a = snap.authorship;
+  const arows = [];
+  if (a.first != null) arows.push(["First author", fmt(a.first)]);
+  if (a.solo != null) arows.push(["Sole author", fmt(a.solo)]);
+  if (a.last != null) arows.push(["Last author", fmt(a.last)]);
+  if (a.middle != null) arows.push(["Other position", fmt(a.middle)]);
+  let qrows = [];
+  if (snap.qualityEnabled) {
+    qrows = QUALITY_ROWS.map(([key, label, src]) => [label, fmt(qualityCount(snap.stats.qualityCounts, key)), src]).filter((r) => r[1] !== "0");
+    if (!qrows.length) missing.push("Venue lists: none of the loaded publications matched the venue lists shipped with the extension.");
+  } else if (sample) {
+    missing.push("Venue lists: not shown in the sample, because its venues are invented. A real packet counts publications in the FT50, UTD24, ABDC, ABS, VHB, SJR, CORE and ERA lists shipped with the extension.");
+  } else {
+    missing.push("Venue lists: not included. Venue badges were turned off in the extension's settings when this was generated.");
+  }
+  if (!arows.length) missing.push("Authorship position: not computed on the page.");
+  if (arows.length || qrows.length) {
+    blocks.push({ type: "heading", level: 1, text: "Authorship and venue lists" });
+    if (arows.length) {
+      blocks.push({ type: "heading", level: 2, text: "Authorship position" });
+      blocks.push({ type: "table", header: ["Position", "Publications"], rows: arows, numericCols: [1], colWidths: [3, 1] });
+      blocks.push({ type: "note", text: "Source: the extension matches the profile owner's name against the author list Google Scholar shows for each loaded publication. First author includes sole-authored publications and those where the owner is marked with an asterisk; last author counts publications with two or more authors. Author lists on Scholar can be abbreviated or cut short, so these counts can be off. Whether author order carries meaning depends on the field." });
+    }
+    if (qrows.length) {
+      blocks.push({ type: "heading", level: 2, text: "Venue lists" });
+      blocks.push({ type: "table", header: ["List or rank", "Publications", "Dataset"], rows: qrows, numericCols: [1], colWidths: [2.6, 1.2, 5] });
+      blocks.push({ type: "note", text: "Source: the extension matches the venue name Google Scholar shows for each publication to the datasets named above. A publication can appear in more than one row. A venue that is not in these datasets is not counted anywhere; that is not a judgement of quality. Matching is by name and can miss a venue or match the wrong one. Dataset versions are those shipped with the installed extension." });
+    }
+  }
 
-  return { title: `Scholar profile summary - ${snap.authorName}`, authorName: snap.authorName, generatedLabel: date, blocks };
+  // Appendix
+  blocks.push({ type: "heading", level: 1, text: "Appendix: detailed figures" });
+  blocks.push({ type: "heading", level: 2, text: "Citation indices" });
+  const reported = [];
+  if (sb.citations) reported.push(["Citations", fmt(sb.citations.all), sb.citations.recent == null ? "" : fmt(sb.citations.recent)]);
+  if (sb.hIndex) reported.push(["h-index", fmt(sb.hIndex.all), sb.hIndex.recent == null ? "" : fmt(sb.hIndex.recent)]);
+  if (sb.i10Index) reported.push(["i10-index", fmt(sb.i10Index.all), sb.i10Index.recent == null ? "" : fmt(sb.i10Index.recent)]);
+  if (reported.length) {
+    blocks.push({ type: "table", header: ["Reported by Google Scholar", "All", sinceHead], rows: reported, numericCols: [1, 2], colWidths: [4, 1.5, 1.5] });
+  } else {
+    blocks.push({ type: "paragraph", text: "Google Scholar's citation box could not be read from the page, so no reported indices are given." });
+  }
+  const COMP = `from the ${fmt(n)} publication${n === 1 ? "" : "s"} loaded`;
+  const comp = [["Publications loaded", fmt(n), "Count of publication rows on the page when generated"]];
+  if (n) comp.push(["Citations across loaded publications", fmt(loadedCites), `Sum of each row's Cited by count, ${COMP}`]);
+  if (snap.stats.hIndex != null) comp.push(["h-index", fmt(snap.stats.hIndex), `Largest h such that h publications have at least h citations each, ${COMP}`]);
+  if (snap.stats.gIndex != null) comp.push(["g-index", fmt(snap.stats.gIndex), `Largest g such that the top g publications have at least g squared citations in total, ${COMP}`]);
+  if (snap.stats.mIndex != null) comp.push(["m-index", fmt(snap.stats.mIndex), `h-index divided by years since the earliest publication year loaded${snap.stats.firstYear != null ? ` (${snap.stats.firstYear})` : ""}`]);
+  if (snap.stats.h5Index != null) comp.push(["h5-index", fmt(snap.stats.h5Index), "h-index over publications from the last five calendar years"]);
+  if (n) comp.push(["i10-index", fmt(computedI10), `Publications with at least 10 citations, ${COMP}`]);
+  blocks.push({ type: "table", header: ["Computed by the extension", "Value", "How"], rows: comp, numericCols: [1], colWidths: [3, 1, 5] });
+  blocks.push({ type: "note", text: "Computed figures can differ from Google Scholar's when not every publication was loaded, or when Scholar counts merged versions differently." });
+
+  const allYears = new Set([...(snap.perYear || []).map((r) => r.year), ...byYear.keys()]);
+  if (allYears.size) {
+    const cites = new Map((snap.perYear || []).map((r) => [r.year, r.citations]));
+    blocks.push({ type: "heading", level: 2, text: "Year by year" });
+    blocks.push({
+      type: "table",
+      header: ["Year", "Citations received", "Publications"],
+      rows: [...allYears].sort((x, y) => x - y).map((y) => [String(y), cites.has(y) ? fmt(cites.get(y)) : "", fmt(byYear.get(y) || 0)]),
+      numericCols: [1, 2],
+      colWidths: [1, 1.5, 1.5]
+    });
+    blocks.push({ type: "note", text: `Citations received: Google Scholar's citations-by-year chart${snap.perYear ? "" : " (not available)"}. Publications: counted from the loaded publications by the year Google Scholar shows${undated ? `; ${fmt(undated)} had no year and are not counted` : ""}. Scholar lists items it treats as publications; it may include items a department would not count.` });
+  }
+  if (missing.length) {
+    blocks.push({ type: "heading", level: 2, text: "Not included" });
+    for (const m of missing) blocks.push({ type: "paragraph", text: m });
+  }
+
+  blocks.push({ type: "heading", level: 2, text: "About this document" });
+  blocks.push({
+    type: "paragraph",
+    text: sample
+      ? `Generated ${date} by Scholar Utility Belt as a sample. The researcher, publications and numbers are made up to show the layout. A real packet is built from the Google Scholar profile page that is open when you make it, and from datasets shipped with the extension.`
+      : `Generated ${date} by Scholar Utility Belt from the Google Scholar profile page that was open, and from datasets shipped with the extension. No additional requests were made to Google Scholar. Every number reflects the profile as of that date and changes when the profile changes. Google Scholar profiles can be incomplete or contain errors; check this document against the profile before using it.`
+  });
+  blocks.push({ type: "paragraph", text: PACKET_DISCLAIMER });
+
+  return { title: `Research profile summary - ${snap.authorName}`, authorName: snap.authorName, generatedLabel: date, blocks };
+}
+
+/**
+ * Consistency checks on the snapshot: a publication with more citations than the profile total, and the same
+ * title listed more than once (Scholar sometimes keeps versions apart). Returns plain sentences.
+ */
+export function dataChecks(snap) {
+  const out = [];
+  const total = snap.sidebar && snap.sidebar.citations ? snap.sidebar.citations.all : null;
+  if (total != null) {
+    const over = snap.papers.filter((p) => p.citations > total);
+    if (over.length) out.push(`${over.length === 1 ? "One publication shows" : `${fmt(over.length)} publications show`} more citations than the profile total (${fmt(total)}). Scholar may have merged versions differently; check ${over.length === 1 ? "it" : "them"} on the profile.`);
+  }
+  const key = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+  const seen = new Map();
+  for (const p of snap.papers) {
+    const k = key(p.title);
+    if (k.length < 12) continue;
+    seen.set(k, (seen.get(k) || []).concat(p));
+  }
+  const dupes = [...seen.values()].filter((list) => list.length > 1);
+  if (dupes.length) out.push(`${dupes.length === 1 ? `“${dupes[0][0].title}” is listed ${dupes[0].length} times` : `${fmt(dupes.length)} titles are listed more than once, for example “${dupes[0][0].title}”`}. Merge the versions on Google Scholar, or note it, before counting publications.`);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Charts: plain SVG built from numbers only (no text from the page except the year labels, which are numbers).
+// ---------------------------------------------------------------------------
+
+const INK = "#1f3a5f";
+const INK_LIGHT = "#a9bad0";
+const GRID = "#d9dee5";
+const LABEL = "#5b6470";
+
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+/** One bar chart as an SVG string. Years are labelled sparsely; the last bar is lighter when its year is partial. */
+export function chartSvg(item, { width = 340, height = 170 } = {}) {
+  const data = Array.isArray(item && item.data) ? item.data.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y)) : [];
+  const W = Math.round(width);
+  const H = Math.round(height);
+  const padL = 40, padR = 8, padT = 10, padB = 22;
+  const iw = W - padL - padR;
+  const ih = H - padT - padB;
+  const max = niceMax(Math.max(0, ...data.map((d) => d.y)));
+  const font = 'font-family="Helvetica, Arial, sans-serif" font-size="10"';
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(item && item.title ? item.title : "Chart")}">`];
+  const ticks = Number.isInteger(max / 2) ? [0, max / 2, max] : [0, max];
+  for (const t of ticks) {
+    const y = padT + ih - (t / max) * ih;
+    out.push(`<line x1="${padL}" x2="${W - padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${t === 0 ? "#8b95a1" : GRID}" stroke-width="1"/>`);
+    out.push(`<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="${LABEL}" ${font}>${t.toLocaleString("en-US")}</text>`);
+  }
+  const bw = iw / Math.max(1, data.length);
+  const every = data.length <= 10 ? 1 : data.length <= 20 ? 2 : 5;
+  data.forEach((d, i) => {
+    const h = (Math.max(0, d.y) / max) * ih;
+    const x = padL + i * bw + bw * 0.16;
+    const light = item.partialLast && i === data.length - 1;
+    if (h > 0) out.push(`<rect x="${x.toFixed(1)}" y="${(padT + ih - h).toFixed(1)}" width="${(bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" fill="${light ? INK_LIGHT : INK}"/>`);
+    const isLast = i === data.length - 1;
+    if (isLast || (data.length - 1 - i) % every === 0) {
+      out.push(`<text x="${(padL + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${LABEL}" ${font}>${Number(d.x)}</text>`);
+    }
+  });
+  out.push("</svg>");
+  return out.join("");
+}
+
+/** Draw an SVG string to a PNG in a browser page. Returns null outside a browser or on any failure. */
+export async function rasterizeSvg(svg, width, height, scale = 2) {
+  if (typeof document === "undefined" || typeof Image === "undefined") return null;
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Turn the packet's own block types into docx-writer blocks. Charts become PNG images when `rasterize` returns
+ * bytes, and a small table otherwise, so the Word file always carries the numbers.
+ */
+export async function docxBlocks(blocks, { rasterize = rasterizeSvg } = {}) {
+  const out = [];
+  for (const b of blocks || []) {
+    if (!b || typeof b !== "object") continue;
+    if (b.type === "masthead") {
+      out.push({ type: "kicker", text: b.kicker });
+      out.push({ type: "title", text: b.name });
+      out.push({ type: "note", text: b.meta });
+      if (b.url) out.push({ type: "note", text: `Profile: ${b.url}` });
+    } else if (b.type === "kpis") {
+      const items = b.items || [];
+      out.push({ type: "table", header: items.map((k) => k.label), rows: [items.map((k) => k.value), items.map((k) => k.detail || "")], align: "center" });
+      out.push({ type: "note", text: b.note });
+    } else if (b.type === "charts") {
+      for (const c of b.items || []) {
+        out.push({ type: "heading", level: 3, text: c.title });
+        const W = 600, H = 200;
+        const png = rasterize ? await rasterize(chartSvg(c, { width: W, height: H }), W, H) : null;
+        if (png) out.push({ type: "image", data: png, width: W, height: H, alt: `${c.title}, ${c.data.map((d) => `${d.x}: ${d.y}`).join(", ")}` });
+        else out.push({ type: "table", header: ["Year", c.title], rows: c.data.map((d) => [String(d.x), fmt(d.y)]), numericCols: [1], colWidths: [1, 1] });
+        out.push({ type: "note", text: `Source: ${c.source}.` });
+      }
+    } else out.push(b);
+  }
+  return out;
 }
 
 /** Render the model as an HTML fragment (<article class="doc">). All text is escaped. */
@@ -284,14 +487,21 @@ export function packetToHtml(packet) {
   const out = ['<article class="doc">'];
   for (const b of (packet && packet.blocks) || []) {
     if (!b || typeof b !== "object") continue;
-    if (b.type === "title") out.push(`<h1>${escapeHtml(b.text)}</h1>`);
+    if (b.type === "masthead") {
+      out.push(`<header class="mast"><p class="kicker">${escapeHtml(b.kicker)}</p><h1>${escapeHtml(b.name)}</h1><p class="meta">${escapeHtml(b.meta)}</p>${b.url ? `<p class="meta">${escapeHtml(b.url)}</p>` : ""}</header>`);
+    } else if (b.type === "kpis") {
+      out.push(`<div class="kpis">${(b.items || []).map((k) => `<div class="kpi"><div class="kpi-v">${escapeHtml(k.value)}</div><div class="kpi-l">${escapeHtml(k.label)}</div>${k.detail ? `<div class="kpi-d">${escapeHtml(k.detail)}</div>` : ""}</div>`).join("")}</div>`);
+      if (b.note) out.push(`<p class="src">${escapeHtml(b.note)}</p>`);
+    } else if (b.type === "charts") {
+      out.push(`<div class="charts">${(b.items || []).map((c) => `<figure class="chart"><figcaption>${escapeHtml(c.title)}</figcaption>${chartSvg(c)}<p class="src">Source: ${escapeHtml(c.source)}.</p></figure>`).join("")}</div>`);
+    } else if (b.type === "title") out.push(`<h1>${escapeHtml(b.text)}</h1>`);
     else if (b.type === "heading") out.push(`<h${b.level === 2 ? 3 : 2}>${escapeHtml(b.text)}</h${b.level === 2 ? 3 : 2}>`);
     else if (b.type === "paragraph") out.push(`<p>${b.bold ? "<strong>" : ""}${escapeHtml(b.text)}${b.bold ? "</strong>" : ""}</p>`);
     else if (b.type === "note") out.push(`<p class="src">${escapeHtml(b.text)}</p>`);
-    else if (b.type === "callout") out.push(`<div class="notice">${escapeHtml(b.text)}</div>`);
+    else if (b.type === "callout") out.push(`<div class="notice">${escapeHtml(b.text).replace(/\n/g, "<br>")}</div>`);
     else if (b.type === "table") {
       const numeric = new Set(b.numericCols || []);
-      const head = (b.header || []).map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+      const head = (b.header || []).map((h, i) => `<th${numeric.has(i) ? ' class="num"' : ""}>${escapeHtml(h)}</th>`).join("");
       const body = (b.rows || []).map((r) => `<tr>${r.map((c, i) => `<td${numeric.has(i) ? ' class="num"' : ""}>${escapeHtml(c).replace(/\n/g, "<br>")}</td>`).join("")}</tr>`).join("");
       out.push(`<table>${head ? `<thead><tr>${head}</tr></thead>` : ""}<tbody>${body}</tbody></table>`);
     }

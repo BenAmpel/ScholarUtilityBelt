@@ -15,6 +15,10 @@ const listed = manifest.web_accessible_resources[0].resources.filter((r) => r.st
 // Everything the content script can load by name, in any of the files it runs.
 const CONTENT_SIDE = ["content/content.js", "content/content-author.js", "content/review-workspace.js", "content/signals-ui.js",
   "content/trend-tracker.js", "content/genealogy-lineage.js", "content/data-loader.js", "content/top2pct.js"];
+// content-author.js is bundled by build.js, so its imports (the research summary and the tenure packet model) are
+// inlined and need no entry of their own. Other bundled modules keep their listed imports, which content.js also loads.
+const BUNDLED_ONLY = new Set(["content/content-author.js"]);
+const BUNDLED = new Set([...read("build.js").matchAll(/'src\/((?:common|content)\/[A-Za-z0-9_.-]+\.js)',\s*'--bundle=true'/g)].map((m) => m[1]));
 const importsOf = (rel) => [...read(`src/${rel}`).matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+\.js)["']/g)]
   .map((m) => normalize(join(dirname(rel), m[1])));
 
@@ -27,9 +31,12 @@ describe("web_accessible_resources", () => {
       const rel = queue.pop();
       if (wanted.has(rel)) continue;
       wanted.add(rel);
-      if (existsSync(join(root, "src", rel))) queue.push(...importsOf(rel));
+      if (existsSync(join(root, "src", rel)) && !BUNDLED_ONLY.has(rel)) queue.push(...importsOf(rel));
     }
     assert.deepEqual(listed, [...wanted].map((r) => `dist/${r}`).sort());
+  });
+  it("knows which content modules are bundled", () => {
+    for (const f of BUNDLED_ONLY) assert.ok(BUNDLED.has(f), `${f} must be built with --bundle=true`);
   });
   it("has no wildcard over dist and does not expose the extension payment or service-worker bundles", () => {
     assert.ok(!listed.some((r) => r.includes("*")));

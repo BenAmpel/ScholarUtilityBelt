@@ -31,7 +31,11 @@ const snapshot = () => ({
   }
 });
 
-const textOf = (packet) => packet.blocks.map((b) => [b.text, ...(b.header || []), ...((b.rows || []).flat())].filter((x) => x != null).join(" ")).join("\n");
+const textOf = (packet) => packet.blocks.map((b) => [
+  b.text, b.kicker, b.name, b.meta, b.url, b.note, ...(b.header || []), ...((b.rows || []).flat()),
+  ...((b.type === "kpis" ? b.items : []).flatMap((k) => [k.label, k.value, k.detail])),
+  ...((b.type === "charts" ? b.items : []).flatMap((c) => [c.title, c.source]))
+].filter((x) => x != null).join(" ")).join("\n");
 
 describe("parseSidebarTable", () => {
   it("reads Scholar's Cited by box", () => {
@@ -74,30 +78,76 @@ describe("buildTenurePacket", () => {
   it("includes the author, the generation date and the disclaimers", () => {
     assert.ok(text.includes("Ana <Q> O'Neil & Co"));
     assert.ok(text.includes("Generated 12 October 2026"));
-    assert.ok(text.includes("reflects the profile as of that date") || text.includes("reflect the profile as of"));
+    assert.ok(text.includes("reflects the profile as of that date"));
     assert.ok(text.includes("may require its own format"));
     assert.ok(text.includes("does not claim to meet any institution's requirements"));
   });
-  it("labels each index with where it came from", () => {
-    const idx = packet.blocks.find((b) => b.type === "table" && b.header[0] === "Measure");
-    const get = (name) => idx.rows.find((r) => r[0] === name);
-    assert.deepEqual(get("Citations, all time").slice(1, 2), ["5,432"]);
-    assert.match(get("Citations, all time")[2], /Reported by Google Scholar/);
-    assert.match(get("h-index (computed)")[2], /Computed by the extension from the 5 publications loaded/);
-    assert.equal(get("h-index, since 2021")[1], "25");
-    assert.equal(get("i10-index (computed)")[1], "3");
-    assert.equal(get("m-index (computed)")[1], "0.25");
-    assert.match(get("m-index (computed)")[2], /2008/);
-    for (const r of idx.rows) assert.ok(r[2], `source for ${r[0]}`);
+  it("opens with a masthead, four key figures and two charts", () => {
+    const [mast, kpis, charts] = packet.blocks;
+    assert.equal(mast.type, "masthead");
+    assert.match(mast.meta, /as of 12 October 2026 · 5 publications$/);
+    assert.equal(kpis.type, "kpis");
+    assert.deepEqual(kpis.items.map((k) => [k.label, k.value, k.detail]), [
+      ["Citations", "5,432", "3,100 since 2021"], ["h-index", "31", "25 since 2021"], ["i10-index", "70", "55 since 2021"], ["Publications", "5", "2008 to 2022"]
+    ]);
+    assert.equal(charts.type, "charts");
+    assert.deepEqual(charts.items.map((c) => c.title), ["Citations per year", "Publications per year"]);
+    assert.deepEqual(charts.items[0].data, [{ x: 2022, y: 400 }, { x: 2023, y: 900 }, { x: 2024, y: 1100 }]);
+    // publications per year fills empty years with zero so the bars line up with the calendar
+    // and runs to the same last year as the citations chart (2024), so the two share a time axis
+    assert.equal(charts.items[1].data.length, 17);
+    assert.equal(charts.items[1].data.at(-1).x, 2024);
+    assert.deepEqual(charts.items[1].data.filter((d) => d.y).map((d) => [d.x, d.y]), [[2008, 1], [2020, 1], [2022, 2]]);
   });
-  it("lists citations per year and publications by year", () => {
-    const t = packet.blocks.filter((b) => b.type === "table");
-    const perYear = t.find((b) => b.header[0] === "Year" && b.header[1] === "Citations");
-    assert.deepEqual(perYear.rows.map((r) => r[0]), ["2022", "2023", "2024"]);
-    assert.equal(perYear.rows[2][1], "1,100");
-    const pubs = t.find((b) => b.header[1] === "Publications" && b.header[0] === "Year");
-    assert.deepEqual(pubs.rows, [["2008", "1"], ["2020", "1"], ["2022", "2"]]);
+  it("flags publications with more citations than the profile total, and repeated titles", () => {
+    const s = snapshot();
+    s.papers = s.papers.concat([{ title: "Trust in online markets.", year: 2021, citations: 6000, authorsText: "A O'Neil" }]);
+    const p = T.buildTenurePacket(s, NOW);
+    const c = p.blocks.find((b) => b.type === "callout" && /^Check before use/.test(b.text));
+    assert.ok(c, "a data-check callout");
+    assert.match(c.text, /One publication shows more citations than the profile total \(5,432\)/);
+    assert.match(c.text, /“Trust in online markets” is listed 2 times/);
+    assert.ok(p.blocks.indexOf(c) < p.blocks.findIndex((b) => b.type === "kpis"), "before the key figures");
+    assert.ok(T.packetToHtml(p).includes("<br>- "));
+    assert.equal(T.buildTenurePacket(snapshot(), NOW).blocks.some((b) => b.type === "callout"), false, "a clean profile has no callout");
+  });
+  it("marks the current year as partial on the charts", () => {
+    const p = T.buildTenurePacket({ ...snapshot(), histogram: { years: ["2025", "2026"], counts: ["10", "3"] } }, NOW);
+    const c = p.blocks.find((b) => b.type === "charts").items[0];
+    assert.equal(c.partialLast, true);
+    assert.match(c.source, /2026 is partial/);
+  });
+  it("falls back to computed figures, labelled, when the sidebar cannot be read", () => {
+    const p = T.buildTenurePacket({ ...snapshot(), sidebar: null }, NOW);
+    const k = p.blocks.find((b) => b.type === "kpis");
+    assert.deepEqual(k.items[0], { label: "Citations", value: "1,267", detail: "computed from loaded publications" });
+    assert.match(k.note, /computed from the loaded publications where marked/);
+  });
+  it("includes the summary draft with its caveat", () => {
+    const i = packet.blocks.findIndex((b) => b.type === "heading" && b.text === "Summary");
+    assert.ok(i > 0);
+    assert.match(packet.blocks[i + 1].text, /Google Scholar profile lists 5 publications, published between 2008 and 2022/);
+    assert.ok(packet.blocks.some((b) => b.type === "note" && /edit it before you use it/.test(b.text)));
+  });
+  it("labels each index with where it came from", () => {
+    const rep = packet.blocks.find((b) => b.type === "table" && b.header[0] === "Reported by Google Scholar");
+    assert.deepEqual(rep.header, ["Reported by Google Scholar", "All", "Since 2021"]);
+    assert.deepEqual(rep.rows[0], ["Citations", "5,432", "3,100"]);
+    assert.deepEqual(rep.rows[1], ["h-index", "31", "25"]);
+    const comp = packet.blocks.find((b) => b.type === "table" && b.header[0] === "Computed by the extension");
+    const get = (name) => comp.rows.find((r) => r[0] === name);
+    assert.match(get("h-index")[2], /from the 5 publications loaded/);
+    assert.equal(get("i10-index")[1], "3");
+    assert.equal(get("m-index")[1], "0.25");
+    assert.match(get("m-index")[2], /2008/);
+    for (const r of comp.rows) assert.ok(r[2], `method for ${r[0]}`);
+  });
+  it("lists citations and publications year by year in the appendix", () => {
+    const y = packet.blocks.find((b) => b.type === "table" && b.header[0] === "Year" && b.header[1] === "Citations received");
+    assert.deepEqual(y.rows, [["2008", "", "1"], ["2020", "", "1"], ["2022", "400", "2"], ["2023", "900", "0"], ["2024", "1,100", "0"]]);
     assert.match(text, /1 had no year and are not counted/);
+    const appendix = packet.blocks.findIndex((b) => b.type === "heading" && /^Appendix/.test(b.text));
+    assert.ok(packet.blocks.indexOf(y) > appendix);
   });
   it("gives badge counts, hides zero rows and describes the limits", () => {
     const q = packet.blocks.find((b) => b.type === "table" && b.header[0] === "List or rank");
@@ -112,34 +162,43 @@ describe("buildTenurePacket", () => {
     assert.deepEqual(a.rows[0], ["First author", "3"]);
     assert.match(text, /abbreviated or cut short/);
   });
-  it("sorts top papers by citations", () => {
+  it("sorts top papers by citations and shows the venue", () => {
     const top = packet.blocks.find((b) => b.type === "table" && b.header[0] === "#");
+    assert.deepEqual(top.header, ["#", "Publication", "Venue", "Year", "Cited by"]);
     assert.equal(top.rows[0][1].split("\n")[0], "Trust in online markets");
-    assert.equal(top.rows[0][3], "1,200");
+    assert.equal(top.rows[0][4], "1,200");
     assert.equal(top.rows.length, 5);
+    const withVenue = T.buildTenurePacket({ ...snapshot(), papers: [{ title: "T", year: 2020, citations: 5, authorsText: "A", venue: "MIS Quarterly" }] }, NOW);
+    assert.equal(withVenue.blocks.find((b) => b.type === "table" && b.header[0] === "#").rows[0][2], "MIS Quarterly");
   });
-  it("says so when the chart cannot be read", () => {
+  it("says so when the chart cannot be read, and leaves the chart out", () => {
     const s = snapshot();
     s.histogram = { years: ["2023"], counts: [] };
-    assert.match(textOf(T.buildTenurePacket(s, NOW)), /Not available. The citations-by-year chart could not be read/);
+    const p = T.buildTenurePacket(s, NOW);
+    assert.match(textOf(p), /citations-by-year chart could not be read/);
+    assert.deepEqual(p.blocks.find((b) => b.type === "charts").items.map((c) => c.title), ["Publications per year"]);
   });
   it("warns when only part of the profile was loaded", () => {
     const s = snapshot();
     s.partial = true;
-    const t = textOf(T.buildTenurePacket(s, NOW));
-    assert.match(t, /Only 5 publications had been loaded/);
+    const p = T.buildTenurePacket(s, NOW);
+    assert.match(textOf(p), /Only 5 publications had been loaded/);
+    assert.match(p.blocks[0].meta, /loaded; the profile lists more/);
   });
-  it("says so when venue badges were off", () => {
+  it("says so when venue badges were off, outside the main body", () => {
     const s = snapshot();
     s.qualityBadgesEnabled = false;
-    assert.match(textOf(T.buildTenurePacket(s, NOW)), /Venue badges were turned off/);
+    const p = T.buildTenurePacket(s, NOW);
+    assert.match(textOf(p), /Venue badges were turned off/);
+    assert.equal(p.blocks.some((b) => b.type === "table" && b.header[0] === "List or rank"), false);
   });
   it("copes with an empty or garbage snapshot", () => {
     for (const bad of [null, undefined, {}, "x", { papers: "no", stats: 5, sidebar: 7 }]) {
       const p = T.buildTenurePacket(bad, NOW);
       assert.ok(p.blocks.length > 5);
       assert.match(textOf(p), /Author name not found/);
-      assert.match(textOf(p), /Not available/);
+      assert.match(textOf(p), /could not be read/);
+      assert.doesNotMatch(textOf(p), /undefined|NaN/);
     }
   });
   it("drops a profile URL that is not a Scholar profile link", () => {
@@ -162,11 +221,14 @@ describe("packetToHtml", () => {
   });
   it("renders headings, tables and notes", () => {
     assert.ok(html.startsWith('<article class="doc">'));
-    assert.ok(html.includes("<h1>Scholar profile summary</h1>"));
-    assert.ok(html.includes("<h2>Citation indices</h2>"));
+    assert.ok(html.includes('<header class="mast"><p class="kicker">Research profile summary</p><h1>Ana &lt;Q&gt; O&#39;Neil &amp; Co</h1>'));
+    assert.ok(html.includes('<div class="kpis"><div class="kpi"><div class="kpi-v">5,432</div><div class="kpi-l">Citations</div>'));
+    assert.equal((html.match(/<svg /g) || []).length, 2);
+    assert.ok(html.includes("<h2>Most cited publications</h2>"));
+    assert.ok(html.includes("<h3>Citation indices</h3>"));
     assert.ok(html.includes('<td class="num">'));
     assert.ok(html.includes('<p class="src">'));
-    assert.ok(html.includes('<div class="notice">'));
+    assert.ok(T.packetToHtml(T.buildTenurePacket({ ...snapshot(), partial: true }, NOW)).includes('<div class="notice">'));
   });
   it("has no inline styles or event handlers (extension CSP)", () => {
     assert.equal(/\sstyle=|\son\w+=/i.test(html), false);
@@ -174,9 +236,9 @@ describe("packetToHtml", () => {
 });
 
 describe("packet to docx", () => {
-  it("produces a docx whose document.xml carries the escaped author and tables", () => {
+  it("produces a docx whose document.xml carries the escaped author and tables", async () => {
     const packet = T.buildTenurePacket(snapshot(), NOW);
-    const bytes = buildDocx(packet.blocks, { title: packet.title, author: "Scholar Utility Belt", created: NOW });
+    const bytes = buildDocx(await T.docxBlocks(packet.blocks), { title: packet.title, author: "Scholar Utility Belt", created: NOW, footer: "Footer text" });
     // read document.xml from the stored zip
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let pos = 0, doc = null, ct = false;
@@ -196,6 +258,35 @@ describe("packet to docx", () => {
     assert.ok(doc.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert.equal(doc.includes("<script>"), false);
     assert.ok((doc.match(/<w:tbl>/g) || []).length >= 6);
+    assert.ok(doc.includes('<w:footerReference w:type="default" r:id="rIdFooter"/>'));
+  });
+  it("turns charts into images when a rasterizer gives PNG bytes, and into tables when it does not", async () => {
+    const packet = T.buildTenurePacket(snapshot(), NOW);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const seen = [];
+    const withImages = await T.docxBlocks(packet.blocks, { rasterize: async (svg, w, h) => { seen.push([svg.slice(0, 4), w, h]); return png; } });
+    assert.deepEqual(seen, [["<svg", 600, 200], ["<svg", 600, 200]]);
+    const imgs = withImages.filter((b) => b.type === "image");
+    assert.equal(imgs.length, 2);
+    assert.match(imgs[0].alt, /^Citations per year, 2022: 400, 2023: 900, 2024: 1100$/);
+    const noImages = await T.docxBlocks(packet.blocks, { rasterize: async () => null });
+    assert.ok(noImages.some((b) => b.type === "table" && b.header[1] === "Citations per year"));
+    for (const b of noImages) assert.ok(["kicker", "title", "heading", "paragraph", "note", "callout", "table"].includes(b.type), b.type);
+  });
+});
+
+describe("chartSvg", () => {
+  const svg = T.chartSvg({ title: "Citations <per> year", data: [{ x: 2024, y: 5 }, { x: 2025, y: 12 }, { x: 2026, y: 3 }], partialLast: true });
+  it("draws one bar per year, the partial year lighter, with escaped text only", () => {
+    assert.equal((svg.match(/<rect /g) || []).length, 3);
+    assert.equal((svg.match(/fill="#a9bad0"/g) || []).length, 1);
+    assert.ok(svg.includes('aria-label="Citations &lt;per&gt; year"'));
+    assert.equal(/<script|\son\w+=|\sstyle=/i.test(svg), false);
+    assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
+  });
+  it("labels the axis with round numbers and copes with no data", () => {
+    assert.ok(svg.includes(">12<") || svg.includes(">15<"));
+    assert.doesNotMatch(T.chartSvg({ title: "x", data: [] }), /NaN|undefined/);
   });
 });
 
