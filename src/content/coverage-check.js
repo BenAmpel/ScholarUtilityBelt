@@ -131,8 +131,9 @@ function titleOf(row) {
 /**
  * The top-level results on the page with their rank in the query. A row's rank is worked out once and kept on the row
  * (data-su-cov-rank), so sorting the page or stacking more pages under it later does not change it. A row seen for the
- * first time is ranked from Scholar's own data-rp (its place on the page it came from) plus the page's start in the
- * address, which "Load more pages" moves to the page it just added.
+ * first time is ranked from Scholar's own data-rp. Scholar counts data-rp from the top of the whole search (10-19 on
+ * page 2), so it is the rank less one. A data-rp below the page's start can only be a count from the top of the page;
+ * the page's start in the address (which "Load more pages" moves to the page it just added) is added to that.
  */
 export function readRows(info, root = document) {
   const found = [];
@@ -148,9 +149,10 @@ export function readRows(info, root = document) {
     let rank = parseInt(el.getAttribute("data-su-cov-rank") || "", 10);
     if (!(rank > 0)) {
       const rp = el.getAttribute("data-rp");
-      const place = rp !== null && /^\d+$/.test(rp) ? parseInt(rp, 10) : fresh;
+      const place = rp !== null && /^\d+$/.test(rp) ? parseInt(rp, 10) : null;
+      if (place === null) rank = info.start + fresh + 1;
+      else rank = place >= info.start ? place + 1 : info.start + place + 1;
       fresh++;
-      rank = info.start + place + 1;
       el.setAttribute("data-su-cov-rank", String(rank));
     }
     const hrefs = Array.from(el.querySelectorAll("a[href]")).map((a) => a.getAttribute("href") || "");
