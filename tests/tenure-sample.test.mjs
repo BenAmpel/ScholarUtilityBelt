@@ -5,14 +5,23 @@ import { readFileSync } from "node:fs";
 const S = await import("../src/common/tenure-sample.js");
 const T = await import("../src/common/tenure-packet.js");
 
-const textOf = (packet) => packet.blocks.map((b) => [b.text, ...(b.header || []), ...((b.rows || []).flat())].filter((x) => x != null).join(" ")).join("\n");
+const textOf = (packet) => packet.blocks.map((b) => [
+  b.text, b.name, b.meta, b.note, ...(b.header || []), ...((b.rows || []).flat()),
+  ...((b.type === "kpis" ? b.items : []).flatMap((k) => [k.label, k.value, k.detail])),
+  ...((b.type === "charts" ? b.items : []).flatMap((c) => [c.title, c.source]))
+].filter((x) => x != null).join(" ")).join("\n");
+const NOW = new Date(2026, 11, 19);
 
 describe("sample tenure packet", () => {
-  const snap = S.sampleSnapshot();
+  const snap = S.sampleSnapshot(NOW);
 
-  it("is plainly fictional and links to no real profile", () => {
-    assert.match(snap.authorName, /fictional/);
+  it("is plainly a sample and links to no real profile or venue", () => {
+    const packet = T.buildTenurePacket(snap, NOW, { sample: true });
+    assert.match(packet.blocks[0].meta, /^Sample with made-up data/);
+    assert.match(textOf(packet), /made up to show the layout/);
+    assert.doesNotMatch(textOf(packet), /page that was open|turned off in the extension's settings/);
     assert.equal(snap.profileUrl, "");
+    for (const p of snap.papers) if (p.venue) assert.match(p.venue, /Example/);
   });
 
   it("agrees with itself: sidebar, totals, h-index and authorship come from the paper list", () => {
@@ -25,15 +34,23 @@ describe("sample tenure packet", () => {
     assert.equal(Number(snap.sidebar.rows[1][1]), h);
     const histTotal = snap.histogram.counts.map(Number).reduce((a, b) => a + b, 0);
     assert.equal(histTotal, total);
+    // "Since" figures are citations received in those years, as on Scholar (round-2 review caught a mismatch).
+    const since = Number(snap.sidebar.headers[2].replace(/\D/g, ""));
+    const recent = snap.histogram.years.reduce((a, y, i) => a + (Number(y) >= since ? Number(snap.histogram.counts[i]) : 0), 0);
+    assert.equal(Number(snap.sidebar.rows[0][2]), recent);
+    assert.ok(Number(snap.sidebar.rows[1][2]) <= h && Number(snap.sidebar.rows[2][2]) <= Number(snap.sidebar.rows[2][1]));
+    // The chart runs to the current year, which is partial.
+    assert.equal(Number(snap.histogram.years.at(-1)), NOW.getFullYear());
     const a = snap.stats;
     assert.equal(a.soloAuthored + a.firstAuthor + a.middleAuthor + a.lastAuthor, snap.papers.length);
   });
 
   it("builds a full packet with no missing values", () => {
-    const packet = T.buildTenurePacket(snap, new Date(2026, 11, 19));
+    const packet = T.buildTenurePacket(snap, NOW, { sample: true });
     const text = textOf(packet);
-    assert.match(text, /Avery Example \(fictional researcher\)/);
+    assert.match(text, /Avery Example/);
     assert.match(text, /Citation indices/);
+    assert.match(text, /Frequent co-authors include K Osei/);
     assert.doesNotMatch(text, /undefined|NaN|null|Author name not found/);
     assert.ok(T.packetToHtml(packet).length > 2000);
   });

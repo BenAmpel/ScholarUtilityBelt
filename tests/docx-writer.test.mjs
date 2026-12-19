@@ -179,3 +179,35 @@ describe("buildDocx", () => {
     }
   });
 });
+
+describe("buildDocx images and footer", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const bytes = buildDocx([
+    { type: "kicker", text: "Research profile summary" },
+    { type: "image", data: png, width: 600, height: 200, alt: "Citations <per> year" },
+    { type: "image", data: new Uint8Array(0), width: 10, height: 10 },
+    { type: "table", header: ["A", "B"], rows: [["1", "2"]], align: "center" }
+  ], { title: "T", footer: "Ana & Co · Research profile summary" });
+  const files = readZip(bytes);
+  it("stores the PNG, declares its type and links it from the document", () => {
+    assert.ok("word/media/image1.png" in files);
+    assert.equal("word/media/image2.png" in files, false, "an empty image is skipped");
+    assert.match(files["[Content_Types].xml"], /<Default Extension="png" ContentType="image\/png"\/>/);
+    assert.match(files["word/_rels/document.xml.rels"], /Id="rIdImg1" Type="[^"]+\/image" Target="media\/image1\.png"/);
+    const doc = files["word/document.xml"];
+    assert.match(doc, /<a:blip r:embed="rIdImg1"\/>/);
+    assert.match(doc, /<wp:extent cx="5715000" cy="1905000"\/>/);
+    assert.match(doc, /descr="Citations &lt;per&gt; year"/);
+    assert.match(doc, /xmlns:r="[^"]+" xmlns:wp="[^"]+"/);
+    assert.match(doc, /<w:jc w:val="center"\/>/);
+  });
+  it("adds a footer with page fields when asked", () => {
+    assert.match(files["word/footer1.xml"], /Ana &amp; Co · Research profile summary/);
+    assert.match(files["word/footer1.xml"], / PAGE .* NUMPAGES /s);
+    assert.match(files["word/_rels/document.xml.rels"], /Id="rIdFooter"[^>]+Target="footer1\.xml"/);
+    assert.match(files["word/document.xml"], /<w:footerReference w:type="default" r:id="rIdFooter"\/>/);
+  });
+  it("keeps every XML part well formed", () => {
+    for (const [name, xml] of Object.entries(files)) if (name.endsWith(".xml") || name.endsWith(".rels")) assertWellFormed(xml, name);
+  });
+});

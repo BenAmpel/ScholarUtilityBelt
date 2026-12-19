@@ -7065,6 +7065,7 @@
         citations: Number.isFinite(citations) ? citations : (parseInt(citations, 10) || 0),
         authorsCount: Math.max(1, authors.length || 1),
         authorsText: (authors || []).join(", "),
+        venue: paper.venue ? normalizeProceedingsVenue(paper.venue) : "",
         doi: paper.doi || "",
         url: paper.url || "",
         clusterId: paper.clusterId || ""
@@ -8035,125 +8036,29 @@
     return `${t.formula}<br>${t.description}<br>${t.good}`;
   }
   /**
-   * Auto-generated research narrative (ScholarFolio-style, but sourced from
-   * our richer stats — including journal-quality counts). Pure template
-   * prose from already-computed stats; no API calls, no LLM.
+   * Narrative panel: a short research summary drafted from the same snapshot the tenure packet uses
+   * (src/common/research-summary.js, carried by content-author.js). Plain template prose, no network, no model.
+   * Returns the panel's inner HTML, or a "Preparing" line while the module loads (it then fills itself in).
    */
-  function generateResearchNarrative(stats) {
-    if (!stats || !stats.totalPublications) return "";
-    const currentYear = new Date().getFullYear();
-    const name = (window.suState?.authorVariations?.[0] || getScholarAuthorName() || "This researcher").trim();
-    const lastName = name.split(/\s+/).pop() || name;
-    const paras = [];
-    const s = (n) => (n === 1 ? "" : "s");
-
-    // 1. Career overview + topics
-    {
-      const bits = [];
-      if (stats.firstYear) {
-        bits.push(`${escapeHtml(lastName)}'s publication record spans ${Math.max(1, currentYear - stats.firstYear)} years, from ${stats.firstYear} to ${stats.lastYear || currentYear}.`);
-      }
-      const topics = (stats.topTitleTokens || []).slice(0, 4).map((t) => t.display || t.token).filter(Boolean);
-      if (topics.length >= 2) {
-        bits.push(`Based on publication titles, the work centers on ${escapeHtml(topics.slice(0, -1).join(", "))} and ${escapeHtml(topics[topics.length - 1])}.`);
-      }
-      bits.push(`In total, ${escapeHtml(lastName)} has published ${stats.totalPublications} work${s(stats.totalPublications)} accumulating ${stats.totalCitations.toLocaleString()} citations (h-index ${stats.hIndex || 0}${stats.h5Index ? `, h5 ${stats.h5Index}` : ""}).`);
-      if (stats.mostCitedPaper?.title) {
-        bits.push(`The most cited work, “${escapeHtml(stats.mostCitedPaper.title)},” has received ${Number(stats.mostCitedPaper.citations).toLocaleString()} citations.`);
-      }
-      paras.push(bits.join(" "));
+  function narrativeInnerHtml(stats) {
+    if (!_authorModule || typeof _authorModule.researchSummary !== "function") {
+      getAuthorModule().then(() => refreshNarrativePanel()).catch(() => {});
+      return '<p class="su-narrative-para">Preparing the summary…</p>';
     }
-
-    // 2. Trajectory: acceleration + topic drift
-    {
-      const bits = [];
-      if (stats.pubAccel && stats.pubAccel.recent !== stats.pubAccel.earlier) {
-        const dir = stats.pubAccel.recent > stats.pubAccel.earlier ? "accelerating" : "slowing";
-        bits.push(`Publication output has been ${dir}, averaging ${stats.pubAccel.recent} publications per year recently versus ${stats.pubAccel.earlier} earlier in the career.`);
-      }
-      if (stats.topicDrift && (stats.topicDrift.early.length || stats.topicDrift.recent.length)) {
-        const e = stats.topicDrift.early.join(", ");
-        const r = stats.topicDrift.recent.join(", ");
-        if (e && r) bits.push(`Earlier work emphasized ${escapeHtml(e)}, while recent publications have shifted toward ${escapeHtml(r)}.`);
-      }
-      if (stats.citationHalfLifeYear != null) {
-        bits.push(`The citation half-life is ${stats.citationHalfLifeYear} year${s(stats.citationHalfLifeYear)}.`);
-      }
-      const ageNorm = stats.careerAge >= 1 ? Math.round((stats.totalCitations / stats.careerAge) * 10) / 10 : null;
-      if (ageNorm != null && ageNorm > 0) {
-        bits.push(`Age-normalized, that is roughly ${ageNorm} citations per career year.`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    // 3. Venue quality — our differentiator over ScholarFolio
-    {
-      const bits = [];
-      const qc = stats.qualityCounts || {};
-      const qualParts = [];
-      if (qc.ft50) qualParts.push(`${qc.ft50} in FT50 journals`);
-      if (qc.utd24) qualParts.push(`${qc.utd24} in UTD24 journals`);
-      if (qc.a) qualParts.push(`${qc.a} in ABDC A/A* outlets`);
-      if (qc.q1) qualParts.push(`${qc.q1} in Q1 journals`);
-      if (qualParts.length) {
-        bits.push(`The record includes ${qualParts.slice(0, 3).join(", ")}.`);
-      }
-      const venueEntries = Array.from((stats.venues || new Map()).values())
-        .sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 2)
-        .filter((v) => (v.count || 0) >= 2);
-      if (venueEntries.length) {
-        bits.push(`Frequent outlets include ${venueEntries.map((v) => `${escapeHtml(v.display)} (${v.count})`).join(" and ")}.`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    // 4. Collaboration
-    {
-      const bits = [];
-      if (stats.totalPublications >= 5 && stats.coAuthored != null) {
-        const coPct = Math.round((stats.coAuthored / stats.totalPublications) * 100);
-        bits.push(`${coPct}% of publications are co-authored${stats.avgTeamSize ? `, averaging ${stats.avgTeamSize} authors per paper` : ""}${stats.uniqueCoAuthors ? ` across ${stats.uniqueCoAuthors} unique co-author${s(stats.uniqueCoAuthors)}` : ""}.`);
-      }
-      const topCo = Array.from((stats.coAuthors || new Map()).values())
-        .sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 3)
-        .filter((c) => (c.count || 0) >= 2);
-      if (topCo.length) {
-        bits.push(`The most frequent collaborator${s(topCo.length)}: ${topCo.map((c) => `${escapeHtml(c.name)} (${c.count})`).join(", ")}.`);
-      }
-      if (stats.citationGini != null) {
-        const desc = stats.citationGini >= 0.7 ? "highly concentrated" : stats.citationGini >= 0.5 ? "moderately concentrated" : "evenly spread";
-        bits.push(`Citations are ${desc} across the portfolio (Gini ${stats.citationGini}).`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    // 5. Field-normalized impact + OA (available after async computePIndex)
-    {
-      const bits = [];
-      if (stats.fwci != null) {
-        bits.push(`The mean Field-Weighted Citation Impact is ${stats.fwci}${stats.fwciMedian != null ? ` (median ${stats.fwciMedian})` : ""}, relative to a world average of 1.00.`);
-      }
-      if (stats.top10Share != null) {
-        bits.push(`${stats.top10Share}% of classified publications rank among the top 10% most-cited in their field and year (world baseline: 10%).`);
-      }
-      if (stats.pIndex != null) {
-        bits.push(`The p-index of ${stats.pIndex}% indicates the papers ${stats.pIndex > 55 ? "consistently outperform" : stats.pIndex >= 45 ? "perform in line with" : "trail"} same-journal, same-year peers in citations.`);
-      }
-      if (stats.influentialRate != null) {
-        bits.push(`Per Semantic Scholar's classifier, ${stats.influentialRate}% of citations are influential — the citing work substantively built on the paper.`);
-      }
-      if (stats.rcrMean != null) {
-        bits.push(`Among PubMed-indexed work (${stats.rcrPapers} papers), the mean Relative Citation Ratio is ${stats.rcrMean} (1.0 = median NIH-funded paper).`);
-      }
-      if (stats.oaBreakdown) {
-        const c = stats.oaBreakdown.counts;
-        const detail = ["gold", "green", "hybrid", "bronze"].filter((k) => c[k]).map((k) => `${c[k]} ${k}`).join(", ");
-        bits.push(`${stats.oaBreakdown.openPct}% of indexed publications are openly accessible${detail ? ` (${detail})` : ""}.`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    return paras.map((p) => `<p class="su-narrative-para">${p}</p>`).join("");
+    let paras;
+    try {
+      paras = _authorModule.researchSummary(collectTenureSnapshot(stats), { person: window.suNarrativePerson === "first" ? "first" : "third" });
+    } catch (_) { paras = []; }
+    if (!paras.length) return '<p class="su-narrative-para">Not enough publications are loaded to write a summary.</p>';
+    const person = window.suNarrativePerson === "first" ? "first" : "third";
+    const btn = (p, label) => `<button type="button" class="su-narrative-opt" data-narrative-person="${p}" aria-pressed="${person === p}">${label}</button>`;
+    return `<div class="su-narrative-bar"><div class="su-narrative-seg" role="group" aria-label="Voice">${btn("third", "Third person")}${btn("first", "First person")}</div><button type="button" class="su-narrative-copy" data-narrative-copy="1">Copy text</button></div>`
+      + `<div class="su-narrative-text">${paras.map((p) => `<p class="su-narrative-para">${escapeHtml(p)}</p>`).join("")}</div>`
+      + `<div class="su-narrative-note">Drafted from this profile's figures. Check it against the profile and edit it before you use it.</div>`;
+  }
+  function refreshNarrativePanel() {
+    const panel = document.getElementById("su-narrative");
+    if (panel && window.suFullAuthorStats) panel.innerHTML = narrativeInnerHtml(window.suFullAuthorStats);
   }
 
   async function renderAuthorStatsWithGrowth(fullStats) {
@@ -8347,6 +8252,26 @@
           const panel = document.getElementById("su-narrative");
           if (panel) panel.classList.toggle("su-narrative-hidden", !window.suNarrativeOpen);
           narrativeToggle.textContent = window.suNarrativeOpen ? "Hide narrative" : "Narrative";
+          return;
+        }
+        const personBtn = e.target.closest("[data-narrative-person]");
+        if (personBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          window.suNarrativePerson = personBtn.getAttribute("data-narrative-person") === "first" ? "first" : "third";
+          refreshNarrativePanel();
+          document.querySelector(`#su-narrative [data-narrative-person="${window.suNarrativePerson}"]`)?.focus();
+          return;
+        }
+        const copyBtn = e.target.closest("[data-narrative-copy]");
+        if (copyBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          const text = Array.from(document.querySelectorAll("#su-narrative .su-narrative-para")).map((p) => p.textContent.trim()).join("\n\n");
+          navigator.clipboard.writeText(text).then(
+            () => { copyBtn.textContent = "Copied"; setTimeout(() => { copyBtn.textContent = "Copy text"; }, 1600); },
+            () => { copyBtn.textContent = "Select the text to copy"; }
+          );
           return;
         }
         const trialBtn = e.target.closest("[data-start-trial]");
@@ -9323,11 +9248,11 @@
         </table>
         </div>
       ` : "";
-      const narrativeHtml = isPaidUser ? generateResearchNarrative(stats) : "";
+      const narrativeHtml = isPaidUser && stats.totalPublications ? narrativeInnerHtml(stats) : "";
       const narrativeOpen = !!window.suNarrativeOpen;
       const narrativeBlock = isPaidUser
         ? (narrativeHtml
-            ? `<div id="su-narrative" class="su-narrative${narrativeOpen ? "" : " su-narrative-hidden"}">${narrativeHtml}<div class="su-narrative-note">Auto-generated from profile data${stats.pIndexStatus !== "done" ? " · field-normalized metrics still loading…" : ""}. Copy freely.</div></div>`
+            ? `<div id="su-narrative" class="su-narrative${narrativeOpen ? "" : " su-narrative-hidden"}">${narrativeHtml}</div>`
             : "")
         : renderLockedFeature("narrative-cv", "Narrative CV, p-index, FWCI, RCR, and Influential Citations are part of Scholar Utility Belt Pro.");
       const narrativeBtn = isPaidUser && narrativeHtml
@@ -13265,8 +13190,8 @@
    * Read what the profile page already shows plus the stats the extension has
    * already computed. Makes no requests: nothing here loads more publications.
    */
-  function collectTenureSnapshot() {
-    const stats = window.suFullAuthorStats || {};
+  function collectTenureSnapshot(statsArg) {
+    const stats = statsArg || window.suFullAuthorStats || {};
     const text = (n) => (n && n.textContent ? n.textContent.trim() : "");
     const sidebarRows = Array.from(document.querySelectorAll("#gsc_rsb_st tbody tr")).map((tr) => [
       text(tr.querySelector(".gsc_rsb_sc1")),
@@ -13290,7 +13215,7 @@
       sidebar: { headers: sidebarHeaders, rows: sidebarRows },
       histogram: { years, counts },
       papers: (Array.isArray(stats.papers) ? stats.papers : []).map((p) => ({
-        title: p.title, year: p.year, citations: p.citations, authorsText: p.authorsText
+        title: p.title, year: p.year, citations: p.citations, authorsText: p.authorsText, venue: p.venue || ""
       })),
       partial,
       qualityBadgesEnabled: window.suState?.settings?.showQualityBadges !== false,

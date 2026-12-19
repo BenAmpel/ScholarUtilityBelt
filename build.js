@@ -237,7 +237,9 @@ const TARGETS = [
   },
   {
     label: 'content/content-author.js',
-    args: ['src/content/content-author.js', '--bundle=false', '--minify', '--outfile=dist/content/content-author.js', '--log-level=warning'],
+    // Bundled: it carries the research summary (src/common/research-summary.js) for the Narrative panel, so
+    // content.js needs no new web-accessible file.
+    args: ['src/content/content-author.js', '--bundle=true', '--format=esm', '--minify', '--outfile=dist/content/content-author.js', '--log-level=warning'],
   },
   {
     label: 'content/data-loader.js',

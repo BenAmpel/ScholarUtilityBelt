@@ -4037,6 +4037,19 @@ body[data-su-theme="dark"] .su-narrative {
   color: #e2e8f0;
 }
 body[data-su-theme="dark"] .su-narrative-note { color: #64748b; }
+.su-narrative-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.su-narrative-seg { display: inline-flex; border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 8px; overflow: hidden; }
+.su-narrative-opt, .su-narrative-copy {
+  font: inherit; font-size: 12px; line-height: 1.3; padding: 4px 10px; cursor: pointer;
+  background: transparent; color: inherit; border: 0;
+}
+.su-narrative-opt + .su-narrative-opt { border-left: 1px solid rgba(100, 116, 139, 0.35); }
+.su-narrative-opt[aria-pressed="true"] { background: #2563eb; color: #fff; }
+.su-narrative-copy { border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 8px; }
+.su-narrative-opt:focus-visible, .su-narrative-copy:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.su-narrative-text { font-size: 13.5px; line-height: 1.6; max-width: 78ch; }
+body[data-su-theme="dark"] .su-narrative-opt[aria-pressed="true"] { background: #8ab4f8; color: #202124; }
+body[data-su-theme="dark"] .su-narrative-opt:focus-visible, body[data-su-theme="dark"] .su-narrative-copy:focus-visible { outline-color: #8ab4f8; }
 .su-compare-authors-row .su-metrics-dropdown {
   position: relative;
 }

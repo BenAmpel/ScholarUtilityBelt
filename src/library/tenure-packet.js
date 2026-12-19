@@ -3,7 +3,7 @@
 import { showProPrompt } from "../common/pro-prompt.js";
 import { canUseFeature, getEntitlementStatus } from "../common/entitlement.js";
 import { buildDocx } from "../common/docx-writer.js";
-import { buildTenurePacket, packetFileName, packetToHtml } from "../common/tenure-packet.js";
+import { buildTenurePacket, docxBlocks, packetFileName, packetToHtml } from "../common/tenure-packet.js";
 import { sampleSnapshot } from "../common/tenure-sample.js";
 
 const DRAFT_KEY = "suTenurePacketDraft";
@@ -22,7 +22,7 @@ function downloadBytes(name, mime, bytes) {
 
 /** ?sample=1: a packet for a made-up researcher, open to everyone, with no download (it is a preview). */
 function showSample() {
-  const packet = buildTenurePacket(sampleSnapshot(), new Date());
+  const packet = buildTenurePacket(sampleSnapshot(), new Date(), { sample: true });
   el("docRoot").innerHTML = packetToHtml(packet);
   document.title = "Sample tenure packet - Scholar Utility Belt";
   el("sampleCard").hidden = false;
@@ -58,8 +58,10 @@ async function init() {
   document.title = packet.title;
   el("actions").hidden = false;
   el("printPdf").addEventListener("click", () => window.print());
-  el("downloadDocx").addEventListener("click", () => {
-    const bytes = buildDocx(packet.blocks, { title: packet.title, author: "Scholar Utility Belt", created: generatedAt });
+  el("downloadDocx").addEventListener("click", async () => {
+    el("status").textContent = "Preparing…";
+    const blocks = await docxBlocks(packet.blocks);
+    const bytes = buildDocx(blocks, { title: packet.title, author: "Scholar Utility Belt", created: generatedAt, footer: `${packet.authorName} · Research profile summary · ${packet.generatedLabel}` });
     downloadBytes(`${packetFileName(packet, generatedAt)}.docx`, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", bytes);
     el("status").textContent = "Downloaded.";
   });
