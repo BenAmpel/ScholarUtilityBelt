@@ -223,6 +223,7 @@ async function load() {
   el("showHoverSummary").checked = !!s.showHoverSummary;
   el("showReadingGuide").checked = !!s.showReadingGuide;
   el("showEmergingScore").checked = s.showEmergingScore !== false;
+  el("showSearchTranslator").checked = s.showSearchTranslator !== false;
   el("emergingSampleScholarPages").checked = s.emergingSampleScholarPages === true;
   el("emergingScoreDataSource").value = s.emergingScoreDataSource || "hybrid";
   el("emergingScoreMinCohort").value = String(s.emergingScoreMinCohort ?? 5);
@@ -712,6 +713,7 @@ async function handleSave() {
     showHoverSummary: el("showHoverSummary").checked,
     showReadingGuide: el("showReadingGuide").checked,
     showEmergingScore: el("showEmergingScore").checked,
+    showSearchTranslator: el("showSearchTranslator").checked,
     emergingSampleScholarPages: el("emergingSampleScholarPages").checked,
     emergingScoreDataSource: el("emergingScoreDataSource").value || "hybrid",
     emergingScoreMinCohort: Math.max(3, Math.min(50, parseInt(el("emergingScoreMinCohort").value, 10) || 5)),

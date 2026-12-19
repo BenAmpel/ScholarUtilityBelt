@@ -53,3 +53,34 @@ label.btn { cursor: pointer; display: inline-block; }
 .match-meta { color: var(--muted); }
 .match-tag { display: inline-block; border: 1px solid var(--chip-tag-border); background: var(--chip-tag-bg); border-radius: 999px; padding: 0 7px; margin-left: 6px; font-size: 11.5px; }
 .match-error { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
+
+/* Search string translator */
+.st-blocks { display: grid; gap: 10px; margin: 10px 0; }
+.st-block { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
+.st-block legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.st-not { margin-top: 12px; }
+.st-label { font-size: 12.5px; color: var(--muted); }
+.st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st-head select { max-width: 220px; }
+.st-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.st-details { margin-top: 10px; }
+.st-details summary { cursor: pointer; font-size: 13px; }
+.st-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-out { border-top: 1px solid var(--line); padding: 12px 0; }
+.st-out:first-child { border-top: 0; padding-top: 0; }
+.st-out h3 { margin: 0 0 6px; font-size: 14px; }
+.st-query { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg); font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.45em; margin-left: 0; margin-right: 0; }
+.st-meta { color: var(--muted); font-size: 12px; }
+.st-warn { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.st-saved { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.st-saved li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.st-saved .st-name { flex: 1 1 200px; font-size: 13px; overflow-wrap: anywhere; }
+.st-notes { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+.st-notes li { margin: 4px 0; }
+.st-block .tool-text, .st-options select, .st-block select { max-width: 100%; }
+.tool-row input[type="date"] { background: var(--input-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+.tool-row input[type="date"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.st-head select, .st-options select, .st-not select { width: auto; max-width: 100%; }
+#searchName { width: auto; flex: 1 1 240px; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.st-block select { justify-self: start; }

@@ -70,6 +70,9 @@ main {
   gap: 8px;
 }
 
+#openSearchTranslator { grid-column: 1 / -1; }
+#openSearchTranslator[hidden] { display: none; }
+
 button, .fileLabel {
   border: 1px solid var(--line);
   background: var(--btn-bg);

@@ -1102,6 +1102,8 @@ getSettings()
   .then((s) => {
     libraryTheme = normalizeThemeChoice(s.theme);
     watchPageTheme(document, () => libraryTheme);
+    // The search translator link follows its Options switch (the page itself stays free).
+    el("searchTranslatorLink").hidden = s.showSearchTranslator === false;
   })
   .catch(() => {});
 

@@ -138,6 +138,8 @@ module.exports = [
       "src/common/similarity.js",
       "src/common/watchlist.js",
       "src/common/watchlist-runner.js",
+      "src/common/search-translator.js",
+      "src/library/search-translator.js",
       "src/library/library-tools.js",
       "src/common/zip-writer.js",
       "src/common/export-model.js",
