@@ -19,6 +19,9 @@ FREE FOR EVERYONE
 JOURNAL QUALITY BADGES
 See journal quality as color-coded badges, taken from established ranking lists for business, computing and other fields, plus quartile rankings, on every search result and author profile page. Instantly identify top-tier publications without leaving Scholar.
 
+SEARCH COVERAGE CHECK
+Before a literature review, test whether your Google Scholar search finds the papers you already know are relevant. Paste DOIs, titles or BibTeX, then open your result pages: the extension marks known papers, lists which are found, possible or not found yet by query, page and rank, compares two queries, and exports the table as CSV or Markdown. It only knows about the pages you open, makes no network request, and keeps your list on your device.
+
 AUTHOR PROFILE METRICS
 On any Scholar author page, see h-index, m-index, L-index and g-index, a self-citation rate estimated from OpenAlex, a publication quality breakdown (how many papers fall in each ranking tier) and coauthor analytics, calculated from the papers loaded on the page.
 

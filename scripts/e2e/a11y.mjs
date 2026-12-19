@@ -12,9 +12,10 @@ const ctx = await chromium.launchPersistentContext(dir, { executablePath: EDGE, 
 await ctx.route("**/*", (r) => { const u = new URL(r.request().url()); if (/^scholar\.google\./.test(u.hostname)) { if (u.pathname === "/citations" && u.searchParams.get("view_op") === "view_citation") return r.fulfill({ status: 200, contentType: "text/html", body: FX("scholar-article.html") }); if (u.pathname === "/scholar") return r.fulfill({ status: 200, contentType: "text/html", body: FX("scholar-results.html") }); if (u.pathname === "/citations") return r.fulfill({ status: 200, contentType: "text/html", body: FX("scholar-profile.html") }); return r.fulfill({ status: 204, body: "" }); } if (u.protocol === "chrome-extension:") return r.continue(); return r.abort(); });
 const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker"); const id = new URL(sw.url()).host;
 const summary = {};
-async function audit(url, label, onlyExtension, scheme) {
+async function audit(url, label, onlyExtension, scheme, prep) {
   const p = await ctx.newPage(); await p.emulateMedia({ colorScheme: scheme });
   await p.goto(url); await p.waitForTimeout(3500);
+  if (prep) await prep(p);
   await p.evaluate(AXE);
   const res = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } })).violations);
   const rows = [];
@@ -28,6 +29,13 @@ async function audit(url, label, onlyExtension, scheme) {
 }
 for (const scheme of ["light", "dark"]) {
   await audit("https://scholar.google.com/scholar?hl=en&q=x", "results", true, scheme);
+  // Coverage check panel open, with a found, a possible and a missing paper, two queries (so the compare view shows) and the Known badges.
+  await sw.evaluate(() => chrome.storage.local.set({ coverageChecks: { activeId: "cx", checks: [{ id: "cx", name: "Fixture check", createdAt: "2026-12-18T00:00:00.000Z",
+    papers: [{ id: "p1", title: "Deep learning", doi: "10.1038/nature14539", year: "" }, { id: "p2", title: "Sleep deprivation effects on basic cognitive process", doi: "", year: "" }, { id: "p3", title: "Not on this page at all, a long title for a missing paper", doi: "", year: "" }],
+    queries: [{ key: "x", q: "x", pages: [1] }, { key: "y", q: "y", pages: [1, 2] }],
+    hits: [{ paperId: "p1", queryKey: "y", kind: "exact", via: "doi", page: 1, rank: 5, resultTitle: "Deep learning" }] }] } }));
+  await audit("https://scholar.google.com/scholar?hl=en&q=x", "results with coverage check open", true, scheme, async (pg) => { await pg.locator("button.su-coverage-open").click(); await pg.waitForTimeout(600); });
+  await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
   await audit("https://scholar.google.com/citations?user=FIXTURE&hl=en", "profile", true, scheme);
   await audit("https://scholar.google.com/citations?view_op=view_citation&hl=en&user=eEcALuEAAAAJ&citation_for_view=eEcALuEAAAAJ:0EnyYjriUFMC", "article", true, scheme);
   for (const pg of ["options/options.html", "library/library.html", "popup/popup.html"]) await audit(`chrome-extension://${id}/src/${pg}`, pg.split("/")[0], false, scheme);
