@@ -4009,20 +4009,110 @@
     }
     return grid;
   }
+  // Each result shows a few actions; the rest sit in its "More" menu, with full labels, so ten results do not
+  // carry a hundred buttons between them.
   const SEARCH_ACTION_GRID_SLOTS = {
-    hide: "1 / 1",
-    addqueue: "1 / 2",
-    openpdf: "1 / 3",
-    copybib: "2 / 1",
-    copymd: "2 / 2",
-    idealineage: "2 / 3",
-    abstract: "3 / 1",
-    emerging: "3 / 2",
-    velocity: "3 / 3",
-    remove: "4 / 1"
+    openpdf: "1 / 1",
+    copybib: "1 / 2",
+    more: "1 / 3",
+    abstract: "2 / 1",
+    velocity: "2 / 2",
+    emerging: "2 / 3"
   };
+  const SEARCH_ACTION_MENU_ITEMS = {
+    addqueue: { order: 1, label: "Add to reading queue" },
+    copymd: { order: 2, label: "Copy as Markdown" },
+    copydoi: { order: 3, label: "Copy DOI" },
+    idealineage: { order: 4, label: "Idea lineage" },
+    hide: { order: 5, label: "Hide…" },
+    remove: { order: 6, label: "Remove from library" }
+  };
+  let openActionMenu = null;
+  function closeActionMenu({ focusToggle = false } = {}) {
+    const m = openActionMenu;
+    if (!m) return;
+    openActionMenu = null;
+    m.menu.hidden = true;
+    m.toggle.closest(".gs_r")?.classList.remove("su-row-menu-open");
+    m.toggle.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", m.onDocClick, true);
+    document.removeEventListener("keydown", m.onKey, true);
+    window.removeEventListener("scroll", m.onScroll);
+    if (focusToggle) m.toggle.focus();
+  }
+  function getOrCreateActionMenu(grid) {
+    let menu = grid.querySelector(".su-action-menu");
+    if (menu) return menu;
+    // The toggle and the menu go inside the button bar, so the bar's one click handler still runs every action.
+    const bar = grid.querySelector(".su-btnbar") || grid;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "su-btn su-action-more";
+    toggle.dataset.slot = "more";
+    toggle.textContent = "More ▾";
+    toggle.title = "More actions for this paper";
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    menu = document.createElement("div");
+    menu.className = "su-action-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "More actions");
+    toggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const wasOpen = openActionMenu?.menu === menu;
+      closeActionMenu();
+      if (wasOpen) return;
+      menu.hidden = false;
+      // Lift this result above the ones after it, which otherwise paint over the open menu.
+      toggle.closest(".gs_r")?.classList.add("su-row-menu-open");
+      // Placed against the window, not the result: Scholar's rows stack above one another, so a menu inside one
+      // row would slide under the next row's buttons.
+      const r = toggle.getBoundingClientRect();
+      const w = menu.offsetWidth || 200;
+      menu.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+      const h = menu.offsetHeight || 200;
+      menu.style.top = `${r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4}px`;
+      toggle.setAttribute("aria-expanded", "true");
+      const onDocClick = (ev) => {
+        if (menu.contains(ev.target)) {
+          // An action ran. Copy actions show their result on the button for a moment before the menu closes.
+          const act = ev.target?.closest?.("button[data-act]")?.dataset.act || "";
+          if (/^copy/.test(act) || act === "addqueue") setTimeout(() => { if (openActionMenu?.menu === menu) closeActionMenu(); }, 900);
+          else closeActionMenu();
+          return;
+        }
+        if (ev.target !== toggle) closeActionMenu();
+      };
+      const onKey = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); closeActionMenu({ focusToggle: true }); } };
+      const onScroll = () => closeActionMenu();
+      openActionMenu = { menu, toggle, onDocClick, onKey, onScroll };
+      document.addEventListener("click", onDocClick, true);
+      document.addEventListener("keydown", onKey, true);
+      window.addEventListener("scroll", onScroll, { passive: true, once: true });
+      menu.querySelector("button:not([hidden]):not([style*='display: none'])")?.focus();
+    });
+    bar.appendChild(toggle);
+    bar.appendChild(menu);
+    placeInSearchActionGrid(grid, toggle, "more");
+    return menu;
+  }
   function placeInSearchActionGrid(grid, el, slotName) {
     if (!grid || !el || !slotName) return;
+    const item = SEARCH_ACTION_MENU_ITEMS[slotName];
+    if (item) {
+      const menu = getOrCreateActionMenu(grid);
+      if (el.parentElement !== menu) {
+        el.textContent = item.label;
+        el.dataset.menuOrder = String(item.order);
+        el.classList.add("su-action-menu-item");
+        el.classList.remove("su-search-grid-item", "su-btn-md", "su-queue-btn");
+        el.style.gridArea = "";
+        const after = Array.from(menu.children).find((c) => Number(c.dataset.menuOrder || 0) > item.order);
+        menu.insertBefore(el, after || null);
+      }
+      return;
+    }
     const area = SEARCH_ACTION_GRID_SLOTS[slotName];
     if (!area) return;
     if (!el.classList.contains("su-search-grid-item")) el.classList.add("su-search-grid-item");
@@ -4464,10 +4554,9 @@
       const lookupBtn = document.createElement("button");
       lookupBtn.type = "button";
       lookupBtn.className = "su-venue-lookup-btn su-badge";
-      lookupBtn.textContent = "?";
-      lookupBtn.title = "Look up venue ranking (fetch full venue name from citation)";
+      lookupBtn.textContent = "Find ranking";
+      lookupBtn.title = "Scholar shortened this venue's name. Click to read the full name from the citation and look up its ranking.";
       lookupBtn.setAttribute("aria-label", "Look up venue ranking");
-      lookupBtn.style.cssText = "margin-left:4px;padding:0 5px;font-weight:bold;cursor:pointer;min-width:22px;";
       lookupBtn.addEventListener("click", async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -4485,7 +4574,7 @@
           await ensureResultUI(container, state, isAuthorProfile);
         } catch {
           lookupBtn.disabled = false;
-          lookupBtn.textContent = "?";
+          lookupBtn.textContent = "Find ranking";
         }
       });
       root.appendChild(lookupBtn);
@@ -4739,8 +4828,9 @@
   const AUTHOR_BADGE_GRID_SLOTS = {
     abstract: { column: "1", row: "1" },
     lineage: { column: "2", row: "1" },
-    emerging: { column: "1", row: "2" },
-    velocity: { column: "2", row: "2" }
+    // Velocity under Abstract; Emerging, when it says something, gets a row of its own so its label is not cut.
+    velocity: { column: "1", row: "2" },
+    emerging: { column: "1 / 3", row: "3" }
   };
   function placeInAuthorBadgeGrid(grid, el, slotName) {
     if (!grid || !el) return;
@@ -4892,6 +4982,8 @@
     const badgeText = displayPct != null
       ? `Emerging ${localInsufficient ? "~" : ""}${formatPct(displayPct)}`
       : "Emerging —";
+    // A score of about zero, or no score, says nothing: leave it out.
+    if (displayPct == null || Math.round(Math.abs(displayPct)) === 0) return;
     const root = isAuthorProfile
       ? getOrCreateAuthorBadgeGrid(container)
       : getOrCreateSearchActionGrid(container) || getOrCreateQualityContainer(container, isAuthorProfile);
@@ -5145,9 +5237,9 @@
     if (!code) return;
     const wrap = document.createElement("span");
     wrap.className = "su-artifact-badge";
-    wrap.setAttribute("aria-label", "Has code/link");
-    wrap.textContent = " 💻";
-    wrap.title = "Code/repository (e.g. GitHub) detected";
+    wrap.setAttribute("aria-label", "Code or repository link found");
+    wrap.textContent = "Code";
+    wrap.title = "This result links to code or a repository (for example GitHub).";
     titleEl.appendChild(wrap);
   }
   function renderExternalSignalBadges(container, state, isAuthorProfile, opts = {}) {
@@ -5614,7 +5706,7 @@
   // Theme choice: "auto" (Follow system), "light" or "dark". An explicit Light or Dark always wins over the
   // system setting. Keep in step with resolveTheme in src/common/theme.js (content scripts cannot import it).
   function themeButtonLabel(theme) {
-    return theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System";
+    return theme === "dark" ? "Theme: Dark" : theme === "light" ? "Theme: Light" : "Theme: System";
   }
   function themeButtonTitle(theme) {
     const now = theme === "dark" ? "Dark" : theme === "light" ? "Light" : "Follow system";
@@ -5772,7 +5864,13 @@
     if (!el) return;
     const on = !!state.settings?.dimOpenedResults;
     el.hidden = state.settings?.showSeenMarkers === false;
-    el.textContent = on ? "Opened: dimmed" : "Opened: normal";
+    // It belongs with the other results-page controls, not floating in a corner.
+    const row = document.querySelector(".su-filter-trigger-row");
+    if (row && el.parentElement !== row) {
+      el.className = "su-filter-clear su-dim-toggle";
+      row.appendChild(el);
+    }
+    el.textContent = on ? "Dim opened: on" : "Dim opened: off";
     el.setAttribute("aria-pressed", on ? "true" : "false");
     el.title = on ? "Opened results are dimmed. Click to show them normally." : "Click to dim results you have already opened.";
   }
@@ -6316,7 +6414,9 @@
     } else {
       // For search results, get all .gs_r elements
       // This includes both main results and version results (gs_r gs_or gs_scl)
-      const allResults = Array.from(document.querySelectorAll(".gs_r"));
+      // Scholar also gives its "Related searches" block, the alert footer and the "User profiles for" block the gs_r class;
+      // a paper result has a title and a result body (gs_ri) or a cluster id.
+      const allResults = Array.from(document.querySelectorAll(".gs_r")).filter((r) => r.querySelector(".gs_rt") && (r.querySelector(".gs_ri") || r.dataset.cid));
       return {
         results: allResults,
         isAuthorProfile: false
@@ -14176,10 +14276,18 @@
       chrome.runtime.sendMessage({ action: "openOptionsPage" });
       banner.remove();
     });
-    // A floating card, not an inline row, so it never pushes Scholar's own layout around.
     banner.setAttribute("role", "region");
     banner.setAttribute("aria-label", "Scholar Utility Belt tip");
-    document.body.appendChild(banner);
+    // One quiet line above the results, where it covers nothing. A page without Scholar's result column gets the
+    // small floating card instead.
+    // Results page: above the result list. Author profile: above the paper table.
+    const list = document.getElementById("gs_res_ccl_mid") || document.getElementById("gsc_a_tw") || document.getElementById("gsc_a_t");
+    if (list?.parentElement) {
+      banner.classList.add("su-apikey-inline");
+      list.parentElement.insertBefore(banner, list);
+    } else {
+      document.body.appendChild(banner);
+    }
   }
   function applyCitationSort() {
     const mode = window.suSearchSortByCitations;
@@ -15135,6 +15243,14 @@
       if (signalsToolbarRow) body.appendChild(signalsToolbarRow);
     }
     body.appendChild(sliderRow);
+    // Escape closes the open filter popover and puts focus back on its button.
+    document.addEventListener("keydown", (ek) => {
+      if (ek.key !== "Escape" || !bar?.classList.contains("su-filter-open")) return;
+      bar.classList.remove("su-filter-open");
+      toggleBtn.setAttribute("aria-expanded", "false");
+      updateToggleLabel();
+      toggleBtn.focus();
+    });
     toggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (bar) bar.classList.toggle("su-filter-open");
@@ -15142,6 +15258,8 @@
       toggleBtn.setAttribute("aria-expanded", String(open));
       updateToggleLabel();
       if (open) {
+        const covPanel = document.getElementById("su-coverage");
+        if (covPanel && !covPanel.hidden) importModuleWithRetry("dist/content/coverage-check.js").then((m) => m.hidePanel?.()).catch(() => {});
         const close = (e2) => {
           if (bar && !bar.contains(e2.target)) {
             bar.classList.remove("su-filter-open");
@@ -15178,6 +15296,12 @@
       coverageBtn.title = "Test this search against papers you already know are relevant.";
       const coverageModule = importModuleWithRetry("dist/content/coverage-check.js");
       coverageBtn.addEventListener("click", () => {
+        // One panel at a time: the filter popover would cover the coverage panel.
+        if (bar.classList.contains("su-filter-open")) {
+          bar.classList.remove("su-filter-open");
+          toggleBtn.setAttribute("aria-expanded", "false");
+          updateToggleLabel();
+        }
         coverageModule.then((m) => m.togglePanel()).catch((e) => console.warn("[SU] coverage check failed", e));
       });
       coverageModule

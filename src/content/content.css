@@ -257,6 +257,70 @@ body[data-su-theme="dark"] {
   box-sizing: border-box;
   min-width: 0;
 }
+/* The per-result "More" menu: the actions that are not on every result's face, with full labels. */
+.su-action-menu {
+  position: fixed;
+  z-index: 10003;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+.gs_r.su-row-menu-open {
+  position: relative;
+  z-index: 10003;
+}
+.su-action-menu[hidden] {
+  display: none;
+}
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item {
+  width: 100%;
+  height: auto;
+  min-height: 30px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1f2937;
+  white-space: nowrap;
+}
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item:hover,
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item:focus-visible {
+  background: #f1f3f4;
+}
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item.su-danger {
+  color: #b91c1c;
+  border-top: 1px solid #e5e7eb;
+  border-radius: 0 0 6px 6px;
+  margin-top: 2px;
+}
+body[data-su-theme="dark"] .su-action-menu {
+  background: #202124;
+  border-color: #3c4043;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+/* Beat the theme's blanket dark-button rule (which uses !important) so menu items read as a list. */
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item {
+  color: #e8eaed !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item:hover,
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item:focus-visible {
+  background: #303134 !important;
+}
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item.su-danger {
+  color: #f28b82 !important;
+  border-top-color: #3c4043 !important;
+}
 .su-search-action-grid .su-btnbar {
   display: contents;
 }
@@ -895,11 +959,20 @@ body[data-su-theme="dark"] .su-triage-missing {
 }
 /* Artifact presence badge (code/data icons next to title) */
 .su-artifact-badge {
-  display: inline;
-  font-size: 0.95em;
-  margin-left: 4px;
-  vertical-align: middle;
-  opacity: 0.9;
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  vertical-align: 2px;
+  color: #3c4043;
+  border: 1px solid #dadce0;
+  border-radius: 9px;
+}
+body[data-su-theme="dark"] .su-artifact-badge {
+  color: #e8eaed;
+  border-color: #5f6368;
 }
 .su-floating-tooltip {
   position: fixed;
@@ -1258,6 +1331,22 @@ html[data-su-theme="dark"] body[data-su-theme="dark"] .su-locked-feature .su-loc
     animation: su-apikey-banner-in 180ms ease-out;
   }
 }
+/* Inline above the results: a quiet line, not a card. */
+.su-apikey-banner.su-apikey-inline {
+  position: static;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 4px 4px 4px 10px;
+  box-shadow: none;
+  border-color: #e0e0e0;
+  background: transparent;
+  animation: none;
+}
+body[data-su-theme="dark"] .su-apikey-banner.su-apikey-inline {
+  background: transparent;
+  border-color: #3c4043;
+  box-shadow: none;
+}
 @keyframes su-apikey-banner-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
@@ -1352,6 +1441,26 @@ body[data-su-theme="dark"] .su-apikey-banner button:hover {
   align-items: flex-end;
   gap: 6px;
   pointer-events: none;
+}
+/* Only the settings button shows until the pointer or keyboard focus reaches the toolbar, so the corner does not
+   sit on top of Scholar's right-hand column. The others stay in the page (hidden by opacity) for keyboard users. */
+.su-theme-guide-toolbar > :not(.su-settings-toggle) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease 0.4s, transform 0.15s ease 0.4s;
+}
+.su-theme-guide-toolbar:hover > :not(.su-settings-toggle),
+.su-theme-guide-toolbar:focus-within > :not(.su-settings-toggle) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-theme-guide-toolbar > :not(.su-settings-toggle) {
+    transition: none;
+  }
 }
 .su-theme-guide-toolbar > * {
   pointer-events: auto;
@@ -1449,6 +1558,12 @@ a.su-external-badge:hover { text-decoration: underline; }
   padding: 2px 6px;
   border-radius: 6px;
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+.su-venue-lookup-btn {
+  margin-left: 4px;
+  padding: 0 7px;
+  cursor: pointer;
+  font-weight: 500;
 }
 .su-venue-lookup-btn:hover:not(:disabled) {
   background: #e0f2fe;
@@ -2750,6 +2865,11 @@ body[data-su-theme="dark"] .gs_citr,
 body[data-su-theme="dark"] .gs_citr td {
   background: #202124 !important;
   border-color: #35363a !important;
+  color: #e8eaed !important;
+}
+/* Scholar's gray header buttons ("My profile", "My library") keep a dark label otherwise. */
+body[data-su-theme="dark"] .gs_in_gray .gs_lbl,
+body[data-su-theme="dark"] #gs_ab_btns .gs_lbl {
   color: #e8eaed !important;
 }
 body[data-su-theme="dark"] #gs_ab_md,
@@ -5213,7 +5333,8 @@ body[data-su-badge-palette="signal"] .su-badge {
 /* ── Trend Tracker Panel ──────────────────────────────────────────── */
 #su-trend-panel {
   position: fixed;
-  top: 60px;
+  /* Below Scholar's header and results bar, so the tab never covers "My library". */
+  top: 116px;
   right: 0;
   width: 280px;
   z-index: 10000;
@@ -5229,10 +5350,13 @@ body[data-su-badge-palette="signal"] .su-badge {
 }
 .su-trend-toggle-btn {
   position: absolute;
-  left: -32px;
+  left: -62px;
   top: 8px;
-  width: 30px;
-  height: 30px;
+  width: 60px;
+  height: 28px;
+  font-size: 12px !important;
+  font-weight: 500;
+  color: #3c4043;
   border: 1px solid #dadce0;
   border-right: none;
   border-radius: 4px 0 0 4px;
