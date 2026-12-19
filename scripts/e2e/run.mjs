@@ -110,6 +110,18 @@ try {
   const bibLabel = ((await bibBtn.textContent().catch(() => "")) || "").trim();
   const bibMs = Date.now() - bibT0;
   check("Copy Bib finishes when Crossref never answers", bibLabel !== "…" && bibMs < 20000, `"${bibLabel}" after ${(bibMs / 1000).toFixed(1)} s`);
+  // Opened marker: a click on a title link is remembered, shown as text, and stored locally. Navigation is cancelled so the page stays.
+  await p.evaluate(() => document.addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); }));
+  const seenBefore = await p.evaluate(() => document.querySelectorAll(".su-seen-chip").length);
+  const seenHitsBefore = scholarHits.length;
+  await p.locator("#fx0").click();
+  await p.waitForSelector(".gs_r .su-seen-opened", { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(1200);
+  const openedChip = await p.evaluate(() => { const c = document.querySelector(".su-seen-opened"); return c ? { text: c.textContent, title: c.title } : null; });
+  const seenStored = await sw.evaluate(async () => Object.values((await chrome.storage.local.get("seenPapers")).seenPapers || {}));
+  check("clicking a result's title shows an Opened marker and stores the visit locally", seenBefore === 0 && openedChip?.text === "Opened" && /^Opened \d{4}-\d{2}-\d{2}/.test(openedChip.title) && seenStored.length === 1 && seenStored[0].opens === 1, JSON.stringify({ openedChip, stored: seenStored.length }));
+  check("recording an opened result sends no request to Scholar", scholarHits.length === seenHitsBefore, `${scholarHits.length - seenHitsBefore} extra`);
+  await sw.evaluate(() => chrome.storage.local.remove("seenPapers"));
   await p.close();
 
   // 1b. Your own journal list and the Quick read filter.

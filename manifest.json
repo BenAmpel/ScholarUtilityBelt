@@ -211,6 +211,7 @@
         "dist/common/rob.js",
         "dist/common/scholar-links.js",
         "dist/common/screening-agreement.js",
+        "dist/common/seen-markers.js",
         "dist/common/storage.js",
         "dist/common/triage-verify.js",
         "dist/common/watchlist-runner.js",

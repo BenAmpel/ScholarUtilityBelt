@@ -220,7 +220,11 @@ export const DEFAULT_SETTINGS = {
     coauthors: true,
     collabShape: true,
     drift: true
-  }
+  },
+
+  // Seen markers on result pages (opened history is kept only in chrome.storage.local)
+  showSeenMarkers: true,
+  dimOpenedResults: false
 };
 
 const DEFAULT_LIBRARY_STATE = {

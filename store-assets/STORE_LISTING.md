@@ -25,6 +25,9 @@ On any Scholar author page, see h-index, m-index, L-index and g-index, a self-ci
 CAREER CITATION RANK
 When a profile matches a researcher in the Stanford/Elsevier career citation ranking (Ioannidis, version 9), the profile shows their rank in their sub-field with self-citations excluded. If the name matches more than one listed researcher, you choose, or pick "None of these". The data ships with the extension.
 
+OPENED, SAVED AND SCREENED MARKERS
+A small label on each result you have already opened, saved, or screened in a review project, with an option to dim opened results. The history is kept only in your browser, can be cleared in Options, and is never sent anywhere.
+
 RETRACTION ALERTS
 Results whose DOI matches a list built from the Retraction Watch database, bundled with the extension, get a "Potential update/retraction" badge. Check the publisher's page before relying on it.
 

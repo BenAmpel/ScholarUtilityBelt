@@ -94,6 +94,8 @@
   let reproSignalsMod = null;
   let signalsAllowed = {};
   let triageMod = null; // dist/common/triage-verify.js, loaded on first use
+  let seenMod = null; // dist/common/seen-markers.js, loaded with the other shared modules
+  let withStorageLock = null;
   let trialDays = 14; // overwritten with entitlement.TRIAL_DAYS once the module loads
   let cachedEntitlement = null;
   // Quick read links share the file column with [PDF]; until the module loads, fall back to Google's class.
@@ -153,7 +155,7 @@
   async function ensureModulesLoaded() {
     if (modulesLoaded) return;
     // Load all three modules in parallel instead of sequentially (Option C)
-    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch] = await Promise.all([
+    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers] = await Promise.all([
       importModuleWithRetry("dist/common/storage.js"),
       importModuleWithRetry("dist/common/quality.js"),
       importModuleWithRetry("dist/content/dom-cache.js"),
@@ -165,7 +167,9 @@
       importModuleWithRetry("dist/common/reload-banner.js"),
       importModuleWithRetry("dist/common/openalex-match.js"),
       importModuleWithRetry("dist/common/genealogy-search.js"),
+      importModuleWithRetry("dist/common/seen-markers.js"),
     ]);
+    seenMod = seenMarkers;
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
     ({ pickOpenAlexWork, summarizeFwci } = openalexMatch);
     ({ buildNameSearch, findNameIndices } = genealogySearch);
@@ -216,6 +220,7 @@
       getStorageValue,
       uniqTags,
       upsertPaper,
+      withStorageLock,
       DEFAULT_SETTINGS
     } = storage);
     // Tell the user once when this tab can no longer save because the extension was updated.
@@ -5470,7 +5475,7 @@
   // --- Quality index session cache helpers ---
   async function refreshState(state) {
     // Batch all storage reads into a single call
-    const [storageData, persistentLocalCohort] = await Promise.all([
+    const [storageData, persistentLocalCohort, seenData] = await Promise.all([
       batchGetStorage({
         savedPapers: {},
         settings: DEFAULT_SETTINGS,
@@ -5484,8 +5489,16 @@
         hiddenAuthors: [],
         customVenueList: null
       }),
-      getLocalCohortCache()
+      getLocalCohortCache(),
+      // The opened history is read once per page; later refreshes keep the in-memory copy.
+      state.seenLoaded ? null : batchGetStorage({ seenPapers: {} })
     ]);
+    if (seenData) {
+      const stored = seenData.seenPapers && typeof seenData.seenPapers === "object" ? seenData.seenPapers : {};
+      // Visits clicked before this read finished are still pending; keep them.
+      state.seen = seenMod.mergeVisits(stored, state.seenPending || {});
+      state.seenLoaded = true;
+    }
     const saved = storageData.savedPapers || {};
     const settings = { ...DEFAULT_SETTINGS, ...(storageData.settings || {}) };
     // The user's own venue list (options page). Kept apart from the quality index so changing it never rebuilds that cache.
@@ -5630,6 +5643,135 @@
     if (document.body) document.body.setAttribute("data-su-badge-palette", value);
     if (document.documentElement) document.documentElement.setAttribute("data-su-badge-palette", value);
   }
+  // --- Seen markers: opened, saved and screened state on each result row ---
+  // The opened history lives in chrome.storage.local under "seenPapers" and never leaves the device.
+  // Clicks are recorded by one delegated listener (see initSeenTracking) and written in batches.
+  function seenRowInfo(paper) {
+    return { key: paper.key, clusterId: paper.clusterId || "", title: paper.title || "" };
+  }
+  function renderSeenMarkers(container, paper, state) {
+    if (!seenMod || !container || !paper) return;
+    const settings = state.settings || {};
+    const show = settings.showSeenMarkers !== false;
+    const info = seenRowInfo(paper);
+    const entry = show ? seenMod.lookupSeen(state.seen, info) : null;
+    const markers = show
+      ? seenMod.selectMarkers({
+          seenEntry: entry,
+          saved: !!state.saved?.[paper.key],
+          screenedStatus: seenMod.lookupScreened(state.screened, info)
+        })
+      : [];
+    container.classList.toggle("su-opened-dim", !!settings.dimOpenedResults && !!entry);
+    const host = container.querySelector(".gs_ri");
+    let wrap = container.querySelector(":scope > .gs_ri > .su-seen-markers");
+    if (!markers.length) {
+      if (wrap) wrap.remove();
+      return;
+    }
+    if (!host) return;
+    const sig = markers.map((m) => `${m.label}|${m.title}`).join("\n");
+    if (wrap && wrap.dataset.suSeenSig === sig) return;
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "su-seen-markers";
+      wrap.setAttribute("role", "group");
+      wrap.setAttribute("aria-label", "Your history with this result");
+      host.insertAdjacentElement("afterbegin", wrap);
+    }
+    wrap.dataset.suSeenSig = sig;
+    wrap.textContent = "";
+    for (const m of markers) {
+      const chip = document.createElement("span");
+      chip.className = `su-seen-chip su-seen-${m.kind}${m.status ? ` su-seen-${m.status}` : ""}`;
+      chip.textContent = m.label;
+      chip.title = m.title;
+      wrap.appendChild(chip);
+    }
+  }
+  // Re-draws the markers on every row already rendered (after the screening data arrives, a click, or a setting change).
+  function refreshSeenMarkers(state) {
+    if (!seenMod) return;
+    const { results, isAuthorProfile } = scanResults();
+    if (isAuthorProfile) return;
+    for (const row of results) {
+      if (!row.dataset.suProcessed) continue;
+      const paper = getCachedPaperFast(row);
+      if (paper) renderSeenMarkers(row, paper, state);
+    }
+  }
+  // Screening decisions come from the review projects. They can be large, so they are read after the first render, not before it.
+  async function loadScreenedState(state) {
+    if (!seenMod || state.settings?.showSeenMarkers === false) { state.screened = null; return; }
+    try {
+      const projects = await getStorageMap("reviewProjects");
+      state.screened = seenMod.buildScreenedMap(projects);
+    } catch (_) {
+      state.screened = null;
+    }
+    refreshSeenMarkers(state);
+  }
+  function initSeenTracking(state) {
+    if (window.__suSeenTracking || !seenMod) return;
+    window.__suSeenTracking = true;
+    state.seenPending = state.seenPending || {};
+    let timer = null;
+    const flush = async () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      const pending = state.seenPending;
+      if (!pending || !Object.keys(pending).length) return;
+      state.seenPending = {};
+      try {
+        await withStorageLock("seenPapers", async () => {
+          const stored = await chrome.storage.local.get({ seenPapers: {} });
+          await chrome.storage.local.set({ seenPapers: seenMod.mergeVisits(stored.seenPapers, pending) });
+        });
+      } catch (e) {
+        if (!String(e?.message || "").includes("Extension context invalidated")) {
+          // Put the visits back so the next flush retries them.
+          for (const [k, v] of Object.entries(pending)) {
+            const prev = state.seenPending[k];
+            state.seenPending[k] = prev ? { firstSeen: Math.min(prev.firstSeen, v.firstSeen), lastOpened: Math.max(prev.lastOpened, v.lastOpened), opens: prev.opens + v.opens } : v;
+          }
+        }
+      }
+    };
+    const onOpen = (ev) => {
+      if (state.settings?.showSeenMarkers === false) return;
+      if (ev.type === "auxclick" && ev.button !== 1) return;
+      const link = ev.target?.closest?.("a[href]");
+      if (!link) return;
+      const row = link.closest(".gs_r");
+      if (!row) return;
+      // The title link, or a [PDF] / [HTML] link in the file column. Not Cited by, Related, Cite or our own buttons.
+      if (!link.closest(".gs_rt") && !link.closest(".gs_ggs, .gs_or_ggsm")) return;
+      const paper = getCachedPaperFast(row);
+      const key = paper ? seenMod.seenKey(seenRowInfo(paper)) : "";
+      if (!key) return;
+      const now = Date.now();
+      seenMod.recordVisit(state.seenPending, key, now);
+      state.seen = seenMod.mergeVisits(state.seen, { [key]: { firstSeen: now, lastOpened: now, opens: 1 } });
+      renderSeenMarkers(row, paper, state);
+      if (!timer) timer = setTimeout(flush, 800);
+    };
+    // One listener on the results column covers every row, including rows Scholar adds later.
+    const root = document.getElementById("gs_res_ccl_mid") || document.body;
+    root.addEventListener("click", onOpen);
+    root.addEventListener("auxclick", onOpen);
+    // A same-tab click leaves the page right away: write what is pending before it goes.
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+  }
+  // The toolbar button for "Dim results I have opened"; hidden when the markers are switched off.
+  function syncDimToggle(state) {
+    const el = document.getElementById("su-dim-toggle");
+    if (!el) return;
+    const on = !!state.settings?.dimOpenedResults;
+    el.hidden = state.settings?.showSeenMarkers === false;
+    el.textContent = on ? "Opened: dimmed" : "Opened: normal";
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.title = on ? "Opened results are dimmed. Click to show them normally." : "Click to dim results you have already opened.";
+  }
   async function ensureResultUI(container, state, isAuthorProfile = false, opts = {}) {
     const inViewport = opts.inViewport !== false;
     const renderEpoch = String(state.renderEpoch || 0);
@@ -5678,6 +5820,7 @@
     const isSaved = !!state.saved[paper.key];
     if (isSaved && state.settings.highlightSaved) container.classList.add("su-saved");
     else container.classList.remove("su-saved");
+    if (!isAuthorProfile) renderSeenMarkers(container, paper, state);
     if (!isAuthorProfile) {
       getOrCreateSearchActionGrid(container);
     }
@@ -15133,6 +15276,9 @@
       state.trajectoryVenueExpected = {};
       state.localCohortPersistent = {};
     }
+    initSeenTracking(state);
+    // Not awaited: the first render must not wait for the review projects.
+    loadScreenedState(state);
     if (window.matchMedia && !window.__suThemeListener) {
       window.__suThemeListener = true;
       window.matchMedia("(prefers-color-scheme: dark)").addListener(() => {
@@ -15866,12 +16012,15 @@
             try {
               if (area !== "local") return;
               if (changes.readingQueue) await ensureReadingQueueSidebar();
+              if (changes.reviewProjects) loadScreenedState(state);
               const hiddenChanged = changes.hiddenPapers || changes.hiddenVenues || changes.hiddenAuthors;
               // The quartile and impact lists are written by the service worker (first install, update, Options import),
               // often after this page has already rendered. Without this, badges stay without Q1/Q2 until a reload.
               const listsChanged = changes.qualityQuartilesIndex || changes.qualityQuartilesMeta || changes.qualityJcrIndex || changes.qualityJcrMeta;
               if (!changes.savedPapers && !changes.settings && !changes.customVenueList && !hiddenChanged && !listsChanged) return;
               await refreshState(state);
+              if (changes.settings && state.screened == null) loadScreenedState(state);
+              syncDimToggle(state);
               if (changes.savedPapers || changes.settings) await ensureSemanticExpansionPanel(state);
               scheduleProcess({ full: true });
               const guideBtn = document.getElementById("su-reading-guide-toggle");
@@ -16269,6 +16418,21 @@
     }
     themeToggleEl.textContent = themeLabel(state.settings.theme);
     themeToggleEl.title = themeButtonTitle(state.settings.theme);
+    if (!document.getElementById("su-dim-toggle") && !document.querySelector("#gsc_prf_in, #gsc_prf")) {
+      const dimEl = document.createElement("button");
+      dimEl.id = "su-dim-toggle";
+      dimEl.className = "su-theme-toggle su-dim-toggle";
+      dimEl.type = "button";
+      dimEl.addEventListener("click", async () => {
+        const next = !state.settings.dimOpenedResults;
+        state.settings.dimOpenedResults = next;
+        syncDimToggle(state);
+        refreshSeenMarkers(state);
+        await setSettings({ dimOpenedResults: next });
+      });
+      toolbarEl.appendChild(dimEl);
+    }
+    syncDimToggle(state);
     let settingsToggleEl = document.getElementById("su-settings-toggle");
     if (!settingsToggleEl) {
       settingsToggleEl = document.createElement("button");

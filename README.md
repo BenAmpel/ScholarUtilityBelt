@@ -46,6 +46,7 @@ The extension layers paper triage, venue quality signals, lightweight bibliometr
 - [x] Publish-or-Perish-style report with peer-cohort benchmarking
 - [x] Your own journal list: upload a CSV of venues and tier labels (a department or institutional list) and matching venues get a badge with your label; free for everyone, stored only in your browser
 - [x] Reference import for the review workspace (Pro, unlocked by trial, purchase or App Pass): bring RIS or BibTeX exports from PubMed, Scopus, Web of Science or a reference manager into a review project, matched by DOI then title, with a search log for the PRISMA-S methods section
+- [x] Opened, saved and screened markers on result rows, with an optional dim for results you have opened (free; the opened history stays on your device)
 - [x] Local saved-paper library with notes, tags, collections, export/import
 - [x] Configurable options page for feature toggles, quality sources, and enrichment behavior
 
@@ -81,6 +82,7 @@ Scholar Utility Belt addresses those gaps in-place. Instead of replacing Scholar
 - Query Trend Tracker: a collapsible panel showing the year distribution, OpenAlex "rising concepts," and detected method keywords for the current search.
 - An OpenAlex "Related works" panel alongside the result filters.
 - Optional result filtering, grouping, hiding, and sort overlays that run client-side.
+- Opened, saved and screened markers: a small label on each result you have opened (hover for the date), saved, or screened in a review project (include, exclude or maybe). A toolbar button and an Options setting can dim opened results. Free. Turn the markers off in Options and nothing is recorded. "Clear opened history" in Options deletes the history.
 
 ### Author-profile augmentation
 
@@ -138,6 +140,7 @@ Local-only or packaged-data features include:
 - user settings
 - venue-quality lists shipped with the extension
 - cached page-visit and reading-load metadata
+- the opened-results history behind the markers: when you click a result's title or its [PDF] or [HTML] link, the result's Scholar cluster id (or a normalized title when it has none), the first and last time, and a count are kept in `chrome.storage.local` under `seenPapers`, at most 20,000 results (the least recently opened are dropped first). It is never sent anywhere, never leaves the device, and "Clear opened history" in Options deletes it
 - many DOM-derived result annotations
 - the career citation rank panel on author profiles: the matching runs on a dataset bundled with the extension, and a choice you make ("Use this person" or "None of these") is kept in `chrome.storage.local` under `suTop2pctPicks`, at most 500 profiles; turning the panel off in Options deletes them
 
