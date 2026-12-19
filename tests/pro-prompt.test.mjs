@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const { PRO_FEATURES } = await import("../src/common/entitlement.js");
-const { PRO_FEATURE_LABELS, proPromptCopy, showProPrompt, TRIAL_LABEL } = await import("../src/common/pro-prompt.js");
+const { PLANS_LABEL, PRICE_SUMMARY, PRO_FEATURE_LABELS, proPromptCopy, showProPrompt, TRIAL_LABEL } = await import("../src/common/pro-prompt.js");
+const { priceSummary } = await import("../src/common/pro-plans.js");
 
 // A small stand-in for the DOM: just what showProPrompt touches.
 class FakeEl {
@@ -44,20 +45,25 @@ beforeEach(() => {
 });
 
 describe("proPromptCopy", () => {
-  it("names the feature and says how it is unlocked", () => {
+  it("names the feature, the trial and the price", () => {
     const c = proPromptCopy({ featureId: "referenceImport" });
-    assert.equal(c.title, "This is a Pro feature");
-    assert.match(c.body, /^Reference import is part of Scholar Utility Belt Pro\./);
-    assert.match(c.body, /free trial, a purchase or an App Pass/);
-    assert.match(c.note, /payment page/);
+    assert.equal(c.title, "Scholar Utility Belt Pro");
+    assert.match(c.body, /^Reference import is part of Pro\./);
+    assert.match(c.body, /free for 14 days/);
+    assert.ok(c.body.includes(PRICE_SUMMARY));
+    assert.match(c.note, /only for your email\. No card, and nothing is charged/);
     assert.equal(c.showTrial, true);
   });
+  it("states the same prices as the plans page", () => {
+    assert.equal(PRICE_SUMMARY, priceSummary());
+  });
   it("prefers an explicit feature name, falls back for unknown ids, and handles a used trial", () => {
-    assert.match(proPromptCopy({ feature: "Compare authors" }).body, /^Compare authors is part of/);
+    assert.match(proPromptCopy({ feature: "Compare authors" }).body, /^Compare authors is part of Pro/);
     assert.match(proPromptCopy({ featureId: "nope" }).body, /^This feature is part of/);
     const used = proPromptCopy({ trialUsed: true });
     assert.equal(used.showTrial, false);
     assert.match(used.note, /already used your free trial/);
+    assert.doesNotMatch(used.body, /free for 14 days/);
   });
   it("has a label for every Pro feature id", () => {
     for (const id of Object.keys(PRO_FEATURES)) assert.ok(PRO_FEATURE_LABELS[id], `no label for ${id}`);
@@ -74,18 +80,25 @@ describe("showProPrompt", () => {
     const dialog = doc.body.find("su-pro-prompt");
     assert.equal(dialog.attrs.role, "dialog");
     assert.equal(dialog.attrs["aria-modal"], "true");
-    assert.equal(dialog.find("su-pro-prompt-title").textContent, "This is a Pro feature");
+    assert.equal(dialog.find("su-pro-prompt-title").textContent, "Scholar Utility Belt Pro");
     assert.match(dialog.find("su-pro-prompt-body").textContent, /LaTeX citation pack/);
     const labels = dialog.find("su-pro-prompt-actions").children.map((b) => b.textContent);
-    assert.deepEqual(labels, ["Unlock Pro", TRIAL_LABEL, "Not now"]);
+    assert.deepEqual(labels, [TRIAL_LABEL, PLANS_LABEL, "Not now"]);
+    assert.match(dialog.find("su-pro-prompt-actions").children[0].className, /su-pro-prompt-primary/);
+    assert.doesNotMatch(dialog.find("su-pro-prompt-actions").children[1].className, /su-pro-prompt-primary/);
     assert.equal(sent.length, 0);
   });
-  it("Unlock Pro opens the payment page and closes", async () => {
-    const doc = makeDoc();
+  it("See plans opens the plans page, naming the feature, and closes", async () => {
+    let doc = makeDoc();
     showProPrompt({}, doc);
-    await doc.body.find("su-pro-prompt-primary").click();
+    await doc.body.find("su-pro-prompt-actions").children[1].click();
     assert.deepEqual(sent, [{ action: "openUpsellModal" }]);
     assert.equal(doc.body.children.length, 0);
+    sent = [];
+    doc = makeDoc();
+    showProPrompt({ featureId: "tenurePacket" }, doc);
+    await doc.body.find("su-pro-prompt-actions").children[1].click();
+    assert.deepEqual(sent, [{ action: "openUpsellModal", featureId: "tenurePacket" }]);
   });
   it("Not now, Escape and a backdrop click close it without sending anything", async () => {
     for (const how of ["later", "escape", "backdrop"]) {
@@ -115,11 +128,12 @@ describe("showProPrompt", () => {
   it("the trial button starts the trial; an already-used trial hides it and keeps the dialog open", async () => {
     const doc = makeDoc();
     showProPrompt({}, doc);
-    const trial = doc.body.find("su-pro-prompt-actions").children[1];
+    const trial = doc.body.find("su-pro-prompt-actions").children[0];
     nextResponse = { ok: false, reason: "already_used" };
     await trial.click();
     assert.deepEqual(sent, [{ action: "startTrial" }]);
     assert.equal(trial.hidden, true);
+    assert.match(doc.body.find("su-pro-prompt-actions").children[1].className, /su-pro-prompt-primary/);
     assert.match(doc.body.find("su-pro-prompt-note").textContent, /already used your free trial/);
     assert.equal(doc.body.children.length, 1);
   });
@@ -127,12 +141,12 @@ describe("showProPrompt", () => {
     let doc = makeDoc();
     showProPrompt({}, doc);
     nextResponse = { ok: true };
-    await doc.body.find("su-pro-prompt-actions").children[1].click();
+    await doc.body.find("su-pro-prompt-actions").children[0].click();
     assert.equal(doc.body.children.length, 0);
     doc = makeDoc();
     showProPrompt({}, doc);
     nextResponse = { ok: false, reason: "error" };
-    await doc.body.find("su-pro-prompt-actions").children[1].click();
+    await doc.body.find("su-pro-prompt-actions").children[0].click();
     assert.match(doc.body.find("su-pro-prompt-note").textContent, /Couldn't open the trial page/);
   });
 });

@@ -362,8 +362,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg?.action === "openUpsellModal") {
-    const localExtpay = ExtPay(EXTPAY_ID);
-    localExtpay.openPaymentPage(); // shows all configured plans (lifetime, monthly, yearly) for the user to choose
+    // Our own plans page (src/library/pro.html): prices, what Pro adds and how checkout works, before any
+    // request to ExtensionPay. "feature" only picks a line of text there; unknown ids are ignored by the page.
+    const feature = typeof msg.featureId === "string" && /^[A-Za-z]{1,40}$/.test(msg.featureId) ? msg.featureId : "";
+    const url = chrome.runtime.getURL("src/library/pro.html") + (feature ? `?feature=${feature}` : "");
+    chrome.tabs.create({ url }, () => void chrome.runtime.lastError);
+    return false;
+  }
+  if (msg?.action === "openCheckout") {
+    // Straight to Stripe Checkout for one plan. Only the plan nicknames configured in ExtensionPay are accepted
+    // (the same list as PLAN_IDS in src/common/pro-plans.js; tests/pro-checkout-wiring.test.mjs keeps them equal).
+    const CHECKOUT_PLANS = ["lifetime", "yearly", "monthly"];
+    if (!CHECKOUT_PLANS.includes(msg.plan)) { sendResponse({ ok: false }); return false; }
+    ExtPay(EXTPAY_ID).openPaymentPage(msg.plan)
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (msg?.action === "openManageSubscription") {
+    // For a subscriber, ExtensionPay's payment page is where the plan is managed or cancelled.
+    ExtPay(EXTPAY_ID).openPaymentPage();
     return false;
   }
   if (msg?.action === "openLoginPage") {

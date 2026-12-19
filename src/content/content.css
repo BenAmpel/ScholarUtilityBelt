@@ -5656,8 +5656,8 @@ body[data-su-theme="dark"] .su-ro-mark.su-ro-mark-ex {
 }
 .su-pro-prompt {
   box-sizing: border-box;
-  width: min(420px, 100%);
-  padding: 20px 22px;
+  width: min(440px, 100%);
+  padding: 22px 24px 20px;
   border: 1px solid #d7dbe0;
   border-radius: 14px;
   background: #ffffff;
@@ -5665,15 +5665,18 @@ body[data-su-theme="dark"] .su-ro-mark.su-ro-mark-ex {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  text-align: left;
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.35);
 }
 .su-pro-prompt-title {
   margin: 0 0 8px;
   font-size: 17px;
   font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
 }
 .su-pro-prompt-body { margin: 0 0 8px; }
-.su-pro-prompt-note { margin: 0 0 16px; font-size: 12px; color: #475569; min-height: 1.4em; }
+.su-pro-prompt-note { margin: 0 0 16px; font-size: 12.5px; color: #475569; min-height: 1.4em; }
 .su-pro-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .su-pro-prompt-btn {
   padding: 8px 14px;
@@ -5688,13 +5691,33 @@ body[data-su-theme="dark"] .su-ro-mark.su-ro-mark-ex {
 .su-pro-prompt-btn[hidden] { display: none; }
 .su-pro-prompt-btn:hover { background: #eef2f7; }
 .su-pro-prompt-btn:disabled { opacity: 0.6; cursor: wait; }
-.su-pro-prompt-btn:focus-visible { outline: 2px solid #6d28d9; outline-offset: 2px; }
-.su-pro-prompt-primary { background: #6d28d9; border-color: #6d28d9; color: #ffffff; font-weight: 600; }
-.su-pro-prompt-primary:hover { background: #5b21b6; }
+.su-pro-prompt-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.su-pro-prompt-btn.su-pro-prompt-primary { background: #2563eb; border-color: #2563eb; color: #ffffff; font-weight: 600; }
+.su-pro-prompt-btn.su-pro-prompt-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+/* Dark: an explicit Dark choice (extension pages mark <html>, Scholar pages mark <body>). */
+:root[data-su-theme="dark"] .su-pro-prompt,
 body[data-su-theme="dark"] .su-pro-prompt { background: #202124; border-color: #5f6368; color: #e8eaed; }
+:root[data-su-theme="dark"] .su-pro-prompt-note,
 body[data-su-theme="dark"] .su-pro-prompt-note { color: #bdc1c6; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn,
 body[data-su-theme="dark"] .su-pro-prompt-btn { background: #2d2e31; border-color: #5f6368; color: #e8eaed; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn:hover,
 body[data-su-theme="dark"] .su-pro-prompt-btn:hover { background: #3c4043; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary,
+body[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary:hover,
+body[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary:hover { background: #aecbfa; border-color: #aecbfa; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn:focus-visible,
+body[data-su-theme="dark"] .su-pro-prompt-btn:focus-visible { outline-color: #8ab4f8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt { background: #202124; border-color: #5f6368; color: #e8eaed; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-note { color: #bdc1c6; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn { background: #2d2e31; border-color: #5f6368; color: #e8eaed; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn:hover { background: #3c4043; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn.su-pro-prompt-primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn.su-pro-prompt-primary:hover { background: #aecbfa; border-color: #aecbfa; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn:focus-visible { outline-color: #8ab4f8; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .su-pro-prompt { animation: su-pro-prompt-in 120ms ease-out; }
 }

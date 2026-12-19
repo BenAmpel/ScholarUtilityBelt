@@ -1169,7 +1169,7 @@ async function renderProStatus() {
     monthly: "Pro — Monthly subscription.",
     yearly: "Pro — Annual subscription.",
     "app-pass": "Pro — unlocked through your App Pass.",
-    free: "Free plan.",
+    free: "Current plan: Free.",
   };
   statusEl.textContent = entitlement.tier === "trial"
     ? `Pro — free trial, ends ${new Date(entitlement.trialEndsAt).toLocaleDateString()}.`
@@ -1185,7 +1185,7 @@ async function renderProStatus() {
     const unlockBtn = document.createElement("button");
     unlockBtn.type = "button";
     unlockBtn.className = "primary";
-    unlockBtn.textContent = "Unlock Pro";
+    unlockBtn.textContent = "See plans and prices";
     unlockBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: "openUpsellModal" }));
     actionsEl.appendChild(unlockBtn);
 
@@ -1206,9 +1206,17 @@ async function renderProStatus() {
     });
     actionsEl.appendChild(trialBtn);
   }
+  if (entitlement.tier === "monthly" || entitlement.tier === "yearly") {
+    const manageBtn = document.createElement("button");
+    manageBtn.type = "button";
+    manageBtn.textContent = "Manage or cancel subscription";
+    manageBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: "openManageSubscription" }));
+    actionsEl.appendChild(manageBtn);
+  }
   const loginBtn = document.createElement("button");
   loginBtn.type = "button";
-  loginBtn.textContent = "Already purchased on another device?";
+  loginBtn.className = "linklike";
+  loginBtn.textContent = "Already bought Pro? Restore it";
   loginBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: "openLoginPage" }));
   actionsEl.appendChild(loginBtn);
 
@@ -1262,7 +1270,7 @@ async function renderAppPass(entitlement) {
     button("Use App Pass", async () => {
       await sendBg({ action: "appPassSetOptIn", enabled: true });
       await sendBg({ action: "appPassRefresh" });
-    }, true);
+    });
     return;
   }
 

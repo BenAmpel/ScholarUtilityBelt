@@ -1,8 +1,9 @@
 /**
- * The dialog shown before anything sends a user to the payment page. A locked feature's
- * button opens this first: it says the feature is Pro, how it is unlocked, and where
- * "Unlock" leads. "Unlock Pro" opens the payment page, "Start free trial" opens the
- * ExtensionPay trial page, "Not now" closes it.
+ * The dialog shown before anything sends a user to a payment page. A locked feature's
+ * button opens this first: it names the feature, the price and how Pro is unlocked.
+ * "Start 14-day free trial" (the main button while the trial is unused) opens the
+ * ExtensionPay trial page, "See plans" opens the extension's own plans page
+ * (src/library/pro.html), "Not now" closes it.
  *
  * Plain DOM, text set with textContent only. Styling is class-based (src/common/pro-prompt.css;
  * the same rules are in content.css for Scholar pages, where a stylesheet link would depend on
@@ -10,6 +11,11 @@
  */
 
 export const TRIAL_LABEL = "Start 14-day free trial";
+export const PLANS_LABEL = "See plans";
+
+// Written out rather than imported: this module is loaded on Scholar pages from dist/ with no bundling, and an
+// import would need another web-accessible file. tests/pro-prompt.test.mjs checks it against src/common/pro-plans.js.
+export const PRICE_SUMMARY = "$3 a month, $20 a year or $40 once";
 
 export const PRO_FEATURE_LABELS = {
   compareAuthors: "Author compare",
@@ -45,9 +51,11 @@ export const PRO_FEATURE_LABELS = {
 export function proPromptCopy({ featureId = "", feature = "", trialUsed = false } = {}) {
   const label = String(feature || PRO_FEATURE_LABELS[featureId] || "This feature").trim();
   return {
-    title: "This is a Pro feature",
-    body: `${label} is part of Scholar Utility Belt Pro. It is included with the extension and unlocked with a free trial, a purchase or an App Pass.`,
-    note: trialUsed ? "You have already used your free trial." : "Unlock Pro opens the payment page in a new tab.",
+    title: "Scholar Utility Belt Pro",
+    body: trialUsed
+      ? `${label} is part of Pro. Pro is ${PRICE_SUMMARY}.`
+      : `${label} is part of Pro. Try every Pro feature free for 14 days. After that, Pro is ${PRICE_SUMMARY}.`,
+    note: trialUsed ? "You have already used your free trial." : "The trial asks only for your email. No card, and nothing is charged when it ends.",
     showTrial: !trialUsed,
   };
 }
@@ -113,14 +121,12 @@ export function showProPrompt(opts = {}, doc = globalThis.document) {
   const actions = doc.createElement("div");
   actions.className = "su-pro-prompt-actions";
 
-  const unlock = doc.createElement("button");
-  unlock.type = "button";
-  unlock.className = "su-pro-prompt-btn su-pro-prompt-primary";
-  unlock.textContent = "Unlock Pro";
   const trial = doc.createElement("button");
   trial.type = "button";
-  trial.className = "su-pro-prompt-btn";
   trial.textContent = TRIAL_LABEL;
+  const unlock = doc.createElement("button");
+  unlock.type = "button";
+  unlock.textContent = PLANS_LABEL;
   const later = doc.createElement("button");
   later.type = "button";
   later.className = "su-pro-prompt-btn";
@@ -131,6 +137,9 @@ export function showProPrompt(opts = {}, doc = globalThis.document) {
     body.textContent = copy.body;
     note.textContent = copy.note;
     trial.hidden = !copy.showTrial;
+    // The main button is the trial while it can be used, then the plans page.
+    trial.className = "su-pro-prompt-btn su-pro-prompt-primary";
+    unlock.className = copy.showTrial ? "su-pro-prompt-btn" : "su-pro-prompt-btn su-pro-prompt-primary";
   };
   render();
 
@@ -144,7 +153,7 @@ export function showProPrompt(opts = {}, doc = globalThis.document) {
   }
 
   unlock.addEventListener("click", async () => {
-    await sendBg({ action: "openUpsellModal" });
+    await sendBg(opts.featureId ? { action: "openUpsellModal", featureId: String(opts.featureId) } : { action: "openUpsellModal" });
     close();
   });
   trial.addEventListener("click", async () => {
@@ -155,6 +164,7 @@ export function showProPrompt(opts = {}, doc = globalThis.document) {
     if (res.reason === "already_used") {
       copy = proPromptCopy({ ...opts, trialUsed: true });
       render();
+      try { unlock.focus(); } catch { /* not focusable in this context */ }
     } else {
       note.textContent = "Couldn't open the trial page. Check your connection and try again.";
     }
@@ -162,11 +172,11 @@ export function showProPrompt(opts = {}, doc = globalThis.document) {
   later.addEventListener("click", close);
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
 
-  actions.append(unlock, trial, later);
+  actions.append(trial, unlock, later);
   dialog.append(title, body, note, actions);
   backdrop.appendChild(dialog);
   doc.body.appendChild(backdrop);
   doc.addEventListener("keydown", onKey, true);
-  try { unlock.focus(); } catch { /* not focusable in this context */ }
+  try { (copy.showTrial ? trial : unlock).focus(); } catch { /* not focusable in this context */ }
   return { close };
 }
