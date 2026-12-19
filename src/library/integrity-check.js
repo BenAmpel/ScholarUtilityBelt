@@ -41,6 +41,7 @@ const el = (id) => document.getElementById(id);
 const LOCK_NAME = "su-integrity-check";
 
 let cancelRequested = false;
+let libraryEmpty = false;
 let reports = [];
 let shownId = "";
 
@@ -105,8 +106,15 @@ async function plan() {
   const [papers, cache] = await Promise.all([getSavedPapers(), loadCache()]);
   const sel = selectPapersToCheck(papers, cache, Date.now());
   const n = sel.papers;
+  libraryEmpty = !n;
   if (!n) {
-    el("plan").textContent = "Your library has no saved papers yet.";
+    const planEl = el("plan");
+    planEl.textContent = "Your library has no saved papers yet. ";
+    const back = document.createElement("a");
+    back.href = "library.html";
+    back.textContent = "Go to the Library";
+    planEl.appendChild(back);
+    planEl.appendChild(document.createTextNode(", or save papers from a Google Scholar page first."));
     el("runCheck").disabled = true;
     return;
   }
@@ -286,9 +294,9 @@ async function doRun() {
   } catch (e) {
     status.textContent = `The check could not finish: ${e && e.message ? e.message : e}`;
   } finally {
-    el("runCheck").disabled = false;
+    el("runCheck").disabled = libraryEmpty;
     el("cancelCheck").hidden = true;
-    el("runCheck").focus();
+    if (!libraryEmpty) el("runCheck").focus();
   }
 }
 

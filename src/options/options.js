@@ -1169,7 +1169,7 @@ async function renderProStatus() {
     monthly: "Pro — Monthly subscription.",
     yearly: "Pro — Annual subscription.",
     "app-pass": "Pro — unlocked through your App Pass.",
-    free: "Free plan — compare authors, citation lineage, narrative CV, the review workspace, the citation graph, and the Publish-or-Perish report are part of Pro.",
+    free: "Free plan.",
   };
   statusEl.textContent = entitlement.tier === "trial"
     ? `Pro — free trial, ends ${new Date(entitlement.trialEndsAt).toLocaleDateString()}.`
