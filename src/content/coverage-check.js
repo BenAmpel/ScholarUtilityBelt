@@ -449,6 +449,13 @@ function closePanel() {
   if (button) { button.setAttribute("aria-expanded", "false"); button.focus(); }
 }
 
+/** Closes the panel without moving focus, for when another panel opens in its place. */
+export function hidePanel() {
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  if (button) button.setAttribute("aria-expanded", "false");
+}
+
 /** Opens or closes the panel. */
 export async function togglePanel() {
   if (!panel) return;

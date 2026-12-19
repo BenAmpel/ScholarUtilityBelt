@@ -286,8 +286,9 @@ export async function initTrendPanel(resultsContainer, query, settings) {
   toggle.id = "su-trend-toggle";
   toggle.type = "button";
   toggle.className = "su-trend-toggle-btn";
-  toggle.title = "Toggle trend tracker";
-  toggle.innerHTML = '<span class="su-trend-toggle-icon">\u{1F4C8}</span>';
+  toggle.title = "Show or hide the trend tracker";
+  toggle.setAttribute("aria-controls", "su-trend-panel");
+  toggle.textContent = "Trends";
   toggle.addEventListener("click", async () => {
     const isCollapsed = panel.classList.toggle("su-trend-collapsed");
     await savePanelCollapsed(isCollapsed);
