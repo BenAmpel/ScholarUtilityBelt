@@ -165,8 +165,8 @@ try {
   const covHitsBefore = scholarHits.length;
   const cv = await ctx.newPage();
   await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
-  await cv.waitForSelector("button.su-coverage-open", { timeout: 20000 }).catch(() => {});
-  await cv.locator("button.su-coverage-open").click().catch(() => {});
+  await cv.waitForSelector("button.su-coverage-open", { timeout: 20000, state: "attached" }).catch(() => {});
+  await cv.locator("button.su-tools-toggle").click().catch(() => {}); await cv.locator("button.su-coverage-open").click().catch(() => {});
   await cv.locator("#su-coverage-list").fill("10.1038/nature14539\nDecision support systems in practice\nWorking memory results that only page two has\n").catch(() => {});
   await cv.locator("#su-coverage button", { hasText: /^Start check/ }).click().catch(() => {});
   await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
@@ -193,7 +193,7 @@ try {
   // Page 2: Scholar's data-rp already counts from the top of the search, so the page-2 paper is rank 14 on page 2.
   await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory&start=10");
   await cv.waitForSelector(".su-known-badge", { timeout: 15000 }).catch(() => {});
-  await cv.locator("button.su-coverage-open").click().catch(() => {});
+  await cv.locator("button.su-tools-toggle").click().catch(() => {}); await cv.locator("button.su-coverage-open").click().catch(() => {});
   await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
   const covHead2 = ((await cv.locator(".su-coverage-headline").first().textContent().catch(() => "")) || "").trim();
   const covHit2 = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return (coverageChecks?.checks?.[0]?.hits || []).filter((h) => h.page === 2).map((h) => [h.page, h.rank]); });
