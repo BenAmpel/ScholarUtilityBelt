@@ -6293,3 +6293,425 @@ body[data-su-theme="dark"] .su-known-badge-possible {
   background: #3a2f12;
   color: #f2cd6b;
 }
+
+/* ==========================================================================
+   Results row and toolbar (1.6): one action column per row, at most two
+   neutral ranking badges plus "+N", figures as plain text, quiet links.
+   Scoped to Scholar search rows (.gs_r with .gs_ri); profile rows are unchanged.
+   ========================================================================== */
+.su-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The action column takes the slot of Scholar's file column (whose PDF links it replaces, and whose Quick read
+   link moves to the footer line), so it is in the same place on every row. */
+.gs_r.su-has-actions > .gs_ggs {
+  display: none !important;
+}
+.gs_r > .su-search-action-grid {
+  float: right;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  align-items: center;
+  gap: 6px 4px;
+  width: 252px;
+  max-width: none;
+  margin: 1px 0 6px 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+  z-index: 1;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid {
+  border: 0;
+  background: transparent;
+}
+.gs_r > .su-search-action-grid .su-btn,
+.gs_r > .su-search-action-grid .su-abstract-toggle {
+  width: auto;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.01em;
+  border-radius: 6px;
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #3c4043;
+  overflow: visible;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.gs_r > .su-search-action-grid .su-btn:hover,
+.gs_r > .su-search-action-grid .su-abstract-toggle:hover {
+  background: #f1f3f4;
+  border-color: #bdc1c6;
+  color: #202124;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-btn,
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-abstract-toggle {
+  background: #2a2b2e !important;
+  border-color: #5f6368 !important;
+  color: #e8eaed !important;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-btn:hover,
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-abstract-toggle:hover {
+  background: #3c4043 !important;
+}
+/* Figures under the buttons: plain secondary text, not boxes that look clickable. */
+.gs_r > .su-search-action-grid > .su-row-metrics {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #5f6368;
+}
+.gs_r > .su-search-action-grid > .su-row-metrics:empty {
+  display: none;
+}
+body .gs_r > .su-search-action-grid .su-row-metrics > .su-row-metric {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: inherit;
+  white-space: nowrap;
+  overflow: visible;
+  text-align: left;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid > .su-row-metrics {
+  color: #bdc1c6;
+}
+body .gs_r > .su-search-action-grid .su-row-metrics > .su-row-metric {
+  cursor: help;
+}
+.gs_r .su-row-metrics .su-velocity-accel-up { color: #137333; }
+.gs_r .su-row-metrics .su-velocity-accel-down { color: #c5221f; }
+body[data-su-theme="dark"] .gs_r .su-row-metrics .su-velocity-accel-up { color: #81c995; }
+body[data-su-theme="dark"] .gs_r .su-row-metrics .su-velocity-accel-down { color: #f28b82; }
+/* Phones and narrow tablets: the column goes under the result, full width, instead of beside it. */
+.gs_el_ph .gs_r.su-has-actions,
+.gs_el_ta .gs_r.su-has-actions {
+  display: flex;
+  flex-direction: column;
+}
+.gs_el_ph .gs_r > .su-search-action-grid,
+.gs_el_ta .gs_r > .su-search-action-grid {
+  order: 2;
+  float: none;
+  width: auto;
+  margin: 6px 0 0;
+}
+@media (max-width: 760px) {
+  .gs_r > .su-search-action-grid {
+    float: none;
+    width: auto;
+    margin: 0 0 6px;
+  }
+}
+
+/* Ranking badges: one quiet neutral style; one accent, kept for the top grade of a top list. The Bold and
+   Colorblind palettes in Options are a reader's own choice and keep their colours. */
+.gs_r .su-quality {
+  min-height: 19px;
+}
+body:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge:not(.su-add-to-list-btn) {
+  background: transparent;
+  border-color: #dadce0;
+  color: #3c4043;
+  font-weight: 500;
+}
+body:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge.su-badge-top,
+body:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .su-rankings-popover .su-badge.su-badge-top {
+  background: #fef7e0;
+  border-color: #e3b341;
+  color: #6b4a00;
+  font-weight: 600;
+}
+body[data-su-theme="dark"]:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge:not(.su-add-to-list-btn) {
+  background: transparent;
+  border-color: #5f6368;
+  color: #e8eaed;
+}
+body[data-su-theme="dark"]:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge.su-badge-top,
+body[data-su-theme="dark"]:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .su-rankings-popover .su-badge.su-badge-top {
+  background: rgba(253, 214, 99, 0.12);
+  border-color: #a8862a;
+  color: #fdd663;
+}
+/* "+N": the rest of the rankings, behind one quiet control. */
+.gs_r .su-quality button.su-badge-more {
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #dadce0;
+  background: transparent;
+  color: #3c4043;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.gs_r .su-quality button.su-badge-more:hover,
+.gs_r .su-quality button.su-badge-more[aria-expanded="true"] {
+  background: #f1f3f4;
+  border-color: #bdc1c6;
+}
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more {
+  background: transparent !important;
+  border-color: #5f6368 !important;
+  color: #e8eaed !important;
+}
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more:hover,
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more[aria-expanded="true"] {
+  background: #35363a !important;
+}
+.su-rankings-popover {
+  position: fixed;
+  z-index: 10004;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 8px 10px 10px;
+  background: #fff;
+  color: #202124;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+.su-rankings-popover[hidden] {
+  display: none;
+}
+.su-rankings-popover:not([hidden]) {
+  animation: su-popover-in 140ms ease-out;
+}
+@keyframes su-popover-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+.su-rankings-popover-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: #3c4043;
+}
+.su-rankings-popover-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.su-rankings-popover-list li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+.su-rankings-popover .su-badge {
+  background: transparent;
+  border-color: #dadce0;
+  color: #3c4043;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.su-rankings-popover-source {
+  color: #5f6368;
+}
+body[data-su-theme="dark"] .su-rankings-popover {
+  background: #292a2d;
+  color: #e8eaed;
+  border-color: #5f6368;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+body[data-su-theme="dark"] .su-rankings-popover-title { color: #e8eaed; }
+body[data-su-theme="dark"] .su-rankings-popover .su-badge { background: transparent; border-color: #5f6368; color: #e8eaed; }
+body[data-su-theme="dark"] .su-rankings-popover-source { color: #bdc1c6; }
+
+/* Unranked rows: "Find ranking" is a text link in the badge slot, the weight of Save and Cite. */
+.gs_r .su-quality button.su-venue-lookup-btn {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.24;
+  color: #1a0dab;
+  cursor: pointer;
+}
+.gs_r .su-quality button.su-venue-lookup-btn:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+  color: #1a0dab;
+}
+body[data-su-theme="dark"] .gs_r .su-quality button.su-venue-lookup-btn {
+  background: none !important;
+  border: 0 !important;
+  color: #8ab4f8 !important;
+}
+
+/* Code and Quick read: small links at the end of the footer line, styled by Scholar's own .gs_fl rules. */
+.gs_fl .su-row-links {
+  display: inline;
+}
+.gs_fl .su-row-links > .su-row-link {
+  display: inline;
+  margin: 0 12px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+.gs_fl .su-row-links > span.su-row-link {
+  margin-right: 12px;
+  color: #5f6368;
+  cursor: help;
+}
+body[data-su-theme="dark"] .gs_fl .su-row-links > span.su-row-link {
+  color: #bdc1c6;
+}
+
+/* Toolbar: Filter and Review workspace lead; the occasional tools share one menu. */
+.su-tools {
+  position: relative;
+  display: inline-block;
+}
+.su-tools[hidden] {
+  display: none;
+}
+.su-tools-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10003;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  transform-origin: top left;
+}
+.su-tools-menu[hidden] {
+  display: none;
+}
+.su-tools-menu:not([hidden]) {
+  animation: su-popover-in 140ms ease-out;
+}
+.su-within-results-filter .su-tools-menu button.su-tools-item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #202124;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.su-within-results-filter .su-tools-menu button.su-tools-item:hover,
+.su-within-results-filter .su-tools-menu button.su-tools-item:focus-visible {
+  background: #f1f3f4;
+}
+.su-within-results-filter .su-tools-menu button.su-tools-item[hidden] {
+  display: none;
+}
+body[data-su-theme="dark"] .su-tools-menu {
+  background: #292a2d;
+  border-color: #5f6368;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+body[data-su-theme="dark"] .su-within-results-filter .su-tools-menu button.su-tools-item {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #e8eaed !important;
+}
+body[data-su-theme="dark"] .su-within-results-filter .su-tools-menu button.su-tools-item:hover,
+body[data-su-theme="dark"] .su-within-results-filter .su-tools-menu button.su-tools-item:focus-visible {
+  background: #3c4043 !important;
+}
+
+/* Visible focus on everything above. */
+.gs_r > .su-search-action-grid .su-btn:focus-visible,
+.gs_r > .su-search-action-grid .su-abstract-toggle:focus-visible,
+.gs_r .su-quality button.su-badge-more:focus-visible,
+.gs_r .su-quality button.su-venue-lookup-btn:focus-visible,
+.gs_fl .su-row-links a:focus-visible,
+.su-tools-toggle:focus-visible,
+.su-tools-menu button.su-tools-item:focus-visible,
+.su-rankings-popover:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-btn:focus-visible,
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-abstract-toggle:focus-visible,
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more:focus-visible,
+body[data-su-theme="dark"] .gs_r .su-quality button.su-venue-lookup-btn:focus-visible,
+body[data-su-theme="dark"] .gs_fl .su-row-links a:focus-visible,
+body[data-su-theme="dark"] .su-tools-toggle:focus-visible,
+body[data-su-theme="dark"] .su-tools-menu button.su-tools-item:focus-visible,
+body[data-su-theme="dark"] .su-rankings-popover:focus-visible {
+  outline-color: #8ab4f8;
+}
+
+/* Contrast fixes in the dark theme: Scholar's green author links and its [HTML]/[PDF]/[BOOK] tags were drawn in
+   their light-theme colours on the dark page (about 2.4:1). */
+body[data-su-theme="dark"] .gs_a a,
+body[data-su-theme="dark"] .gs_a a:link,
+body[data-su-theme="dark"] .gs_a a:visited {
+  color: #81c995 !important;
+}
+body[data-su-theme="dark"] .gs_ctg2,
+body[data-su-theme="dark"] .gs_ct1,
+body[data-su-theme="dark"] .gs_ct2,
+body[data-su-theme="dark"] .gs_ctc,
+body[data-su-theme="dark"] .gs_ctu {
+  color: #bdc1c6 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs_r > .su-search-action-grid .su-btn,
+  .gs_r > .su-search-action-grid .su-abstract-toggle,
+  .gs_r .su-quality button.su-badge-more,
+  .su-rankings-popover:not([hidden]),
+  .su-tools-menu:not([hidden]) {
+    transition: none;
+    animation: none;
+  }
+}

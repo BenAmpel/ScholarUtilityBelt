@@ -34,7 +34,7 @@ for (const scheme of ["light", "dark"]) {
     papers: [{ id: "p1", title: "Deep learning", doi: "10.1038/nature14539", year: "" }, { id: "p2", title: "Sleep deprivation effects on basic cognitive process", doi: "", year: "" }, { id: "p3", title: "Not on this page at all, a long title for a missing paper", doi: "", year: "" }],
     queries: [{ key: "x", q: "x", pages: [1] }, { key: "y", q: "y", pages: [1, 2] }],
     hits: [{ paperId: "p1", queryKey: "y", kind: "exact", via: "doi", page: 1, rank: 5, resultTitle: "Deep learning" }] }] } }));
-  await audit("https://scholar.google.com/scholar?hl=en&q=x", "results with coverage check open", true, scheme, async (pg) => { await pg.locator("button.su-coverage-open").click(); await pg.waitForTimeout(600); });
+  await audit("https://scholar.google.com/scholar?hl=en&q=x", "results with coverage check open", true, scheme, async (pg) => { await pg.locator("button.su-tools-toggle").click(); await pg.locator("button.su-coverage-open").click(); await pg.waitForTimeout(600); });
   await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
   await audit("https://scholar.google.com/citations?user=FIXTURE&hl=en", "profile", true, scheme);
   await audit("https://scholar.google.com/citations?view_op=view_citation&hl=en&user=eEcALuEAAAAJ&citation_for_view=eEcALuEAAAAJ:0EnyYjriUFMC", "article", true, scheme);

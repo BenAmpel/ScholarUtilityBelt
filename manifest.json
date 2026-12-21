@@ -173,7 +173,8 @@
         "dist/content/content.js"
       ],
       "css": [
-        "dist/content/content.css"
+        "dist/content/content.css",
+        "dist/content/new-since.css"
       ],
       "run_at": "document_idle"
     },
@@ -191,6 +192,7 @@
     {
       "resources": [
         "dist/common/article-page.js",
+        "dist/common/badge-prefs.js",
         "dist/common/bibtex.js",
         "dist/common/claim-signals.js",
         "dist/common/coverage-check.js",
@@ -204,9 +206,10 @@
         "dist/common/openalex-match.js",
         "dist/common/pro-prompt.js",
         "dist/common/quality.js",
+        "dist/common/query-memory.js",
+        "dist/common/rating-prompt.js",
         "dist/common/reading-order.js",
         "dist/common/reference-import.js",
-        "dist/common/rating-prompt.js",
         "dist/common/reload-banner.js",
         "dist/common/repro-signals.js",
         "dist/common/review-snapshots.js",
@@ -224,6 +227,7 @@
         "dist/content/data-loader.js",
         "dist/content/dom-cache.js",
         "dist/content/genealogy-lineage.js",
+        "dist/content/new-since.js",
         "dist/content/review-workspace.js",
         "dist/content/signals-ui.js",
         "dist/content/top2pct-core.js",
