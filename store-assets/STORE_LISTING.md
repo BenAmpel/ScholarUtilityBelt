@@ -162,6 +162,16 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 
 ---
 
+## Release notes for 1.6.0 (paste into the dashboard's "What's new")
+
+A calmer results page. Each result now shows at most two ranking badges, from the lists you pick in Options ("Ranking lists shown on each result"). The rest sit behind a +N button that lists every ranking with its source and year. PDF, Copy Bib, Abstract and More sit in one column at the same place on every row, and citations per year are plain text under them. Related, Coverage check and Dim opened results moved into a Tools menu.
+
+New, all free: results you have not seen before on a search you ran earlier are marked "New" (kept on this device only, with a Hide button). The Review workspace opens where you left off and shows your progress, for example "Screened 18 of 42".
+
+Clearer labels: "Emerging" now reads "Cited more than peers" or "Cited less than peers", compared with the median paper from the same venue and year, and is hidden when the gap is under 10%. In the dark theme, Scholar's author links and [HTML] tags are easier to read.
+
+Pro: the popup shows the plans and a buy button, trials get a reminder 4 days before they end, and installs from before 24 September keep their early features free forever. No permission changed.
+
 ## Release notes for 1.5.0 (paste into the dashboard's "What's new")
 
 Pro: the tenure packet is now the Profile report. Page 1 shows key figures, citations and publications per year, and a draft summary you can edit. Set a review period (for example, the year of your appointment) to add figures and tables for those years. Leave out duplicates or items your department would not count, and every computed figure updates. An optional checklist lists every publication to tick off against your CV. The Word download includes the charts and page numbers.

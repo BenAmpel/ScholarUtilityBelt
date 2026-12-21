@@ -1,7 +1,8 @@
 # Trial reminders, popup Pro card, rating trigger: release steps
 
-Merged to `main` while the 1.5.0 paywall is measured. **Not released.** `release-hold.json` makes
-`scripts/publish_stores.mjs` refuse any upload before 2027-01-19.
+**Released early in 1.6.0 (submitted 2026-12-21), by Ben's decision to drop the 1.5.0 baseline measurement.**
+`release-hold.json` was deleted in the 1.6.0 release PR. The 1.5.0 funnel read on 18 January covers only
+2026-12-19 to the day 1.6.0 went live, so treat it as a short, partial baseline. The text below is kept as history.
 
 ## Why the wait
 
