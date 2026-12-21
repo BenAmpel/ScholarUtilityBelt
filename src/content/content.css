@@ -5357,6 +5357,12 @@ body[data-su-badge-palette="signal"] .su-badge {
   font-size: 13px;
   transition: transform 0.25s ease-out;
 }
+/* The collapsed Trends tab is fixed to the right edge (62 px with its gap). Below about 1280 px the results
+   column reaches that strip, and the action column's More button would scroll under the tab, so the results
+   column keeps clear of it whenever the panel follows it. Above that width Scholar's 974 px cap leaves room anyway. */
+#gs_res_ccl:has(+ #su-trend-panel) {
+  margin-right: 52px;
+}
 #su-trend-panel.su-trend-collapsed {
   transform: translateX(280px);
 }
