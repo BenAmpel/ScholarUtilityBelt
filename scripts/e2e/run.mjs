@@ -154,7 +154,17 @@ try {
   await p.keyboard.press("Escape");
   const toolsAfter = await p.evaluate(() => ({ hidden: document.querySelector(".su-tools-menu")?.hidden, focus: document.activeElement?.classList.contains("su-tools-toggle") }));
   const toolbar = await p.evaluate(() => [...document.querySelectorAll(".su-filter-trigger-row > button, .su-filter-trigger-row > .su-tools > button")].filter((b) => !b.hidden).map((b) => b.textContent.trim().replace(/\s+/g, " ")));
-  check("toolbar leads with Filter and Review workspace; Related and Coverage check sit in Tools; Esc closes Tools", /^Filter/.test(toolbar[0]) && toolbar[1] === "Review workspace" && toolItemsOk(toolsItems) && toolsAfter.hidden && toolsAfter.focus, JSON.stringify({ toolbar, toolsItems, toolsAfter }));
+  check("toolbar leads with Filter and Review workspace; Related and Coverage check sit in Tools; Esc closes Tools", /^Filter/.test(toolbar[0]) && /^Review workspace/.test(toolbar[1]) && toolItemsOk(toolsItems) && toolsAfter.hidden && toolsAfter.focus, JSON.stringify({ toolbar, toolsItems, toolsAfter }));
+  // Review workspace shows how far the review has got, read from local storage only.
+  await sw.evaluate(() => chrome.storage.local.set({ reviewProjects: { fxreview: { id: "fxreview", name: "Fixture review", papers: { a: { title: "A" }, b: { title: "B" }, c: { title: "C" } }, decisions: { a: { status: "include", votes: [{ reviewerId: "you", status: "include", at: Date.now() }] } } } } }));
+  const rv = await ctx.newPage();
+  await rv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
+  await rv.waitForSelector("button.su-review-workspace", { timeout: 20000 }).catch(() => {});
+  await rv.waitForTimeout(800);
+  const rvLabel = ((await rv.locator("button.su-review-workspace").first().textContent().catch(() => "")) || "").trim();
+  await rv.close();
+  await sw.evaluate(() => chrome.storage.local.remove("reviewProjects"));
+  check("Review workspace shows the review's progress", rvLabel === "Review workspace (1/3)", `"${rvLabel}"`);
   function toolItemsOk(items) { return items.includes("Related (OpenAlex)") && items.some((t) => /^Coverage check/.test(t)); }
   // Opened marker: a click on a title link is remembered, shown as text, and stored locally. Navigation is cancelled so the page stays.
   await p.evaluate(() => document.addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); }));

@@ -15048,6 +15048,7 @@
       }
       openReviewOverlay();
     });
+    showReviewProgressOnButton(reviewBtn);
     const readFilterValues = () => ({
       yearMin: yearMinEl.value.trim(),
       yearMax: yearMaxEl.value.trim(),
@@ -15588,6 +15589,23 @@
     } else {
       bar.classList.add("su-within-results-filter-floating");
       document.body.appendChild(bar);
+    }
+  }
+  /**
+   * "Review workspace (18/42)": how far the review the workspace opens on (its first project) has got. Read from local
+   * storage only; nothing shows before a review has papers.
+   */
+  async function showReviewProgressOnButton(btn) {
+    try {
+      if (!seenMod?.reviewProgress || !getStorageMap) return;
+      const projects = await getStorageMap("reviewProjects");
+      const first = projects && Object.values(projects)[0];
+      const progress = seenMod.reviewProgress(first);
+      if (!progress.total || !btn.isConnected) return;
+      btn.textContent = `Review workspace (${progress.screened}/${progress.total})`;
+      btn.title = `${seenMod.reviewProgressLine(progress)}. Open the systematic review workspace for screening and extraction.`;
+    } catch {
+      // The plain label stays.
     }
   }
   /**
