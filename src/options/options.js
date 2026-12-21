@@ -22,6 +22,7 @@ import {
   setSettings
 } from "../common/storage.js";
 import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, normalizeVenueName } from "../common/quality.js";
+import { RANKING_PREFS_KEY, normalizePrefs, rankingPrefChoices } from "../common/badge-prefs.js";
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
 import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames, PRO_NOTICES_SINCE_KEY, BASELINE_FOLLOW_DAYS } from "../common/entitlement.js";
@@ -193,6 +194,45 @@ function initBadgePaletteDropdown() {
   });
 }
 
+// "Ranking lists shown on each result": two ordered pickers, so the two-list cap needs no error message. The second
+// can be "None"; the list picked first is not offered again second.
+function rankingOption(label, value) {
+  const opt = document.createElement("option");
+  opt.value = value;
+  opt.textContent = label;
+  return opt;
+}
+
+function fillRankingSelect(select, choices, withNone) {
+  if (!select || select.options.length) return;
+  if (withNone) select.appendChild(rankingOption("None", ""));
+  for (const c of choices) select.appendChild(rankingOption(c.label, c.value));
+}
+
+function syncPrimaryRankingSelects() {
+  const first = el("primaryRanking1");
+  const second = el("primaryRanking2");
+  if (!first || !second) return;
+  for (const opt of second.options) opt.disabled = !!opt.value && opt.value === first.value;
+  if (second.value && second.value === first.value) second.value = "";
+}
+
+function setPrimaryRankingsUI(stored) {
+  const choices = rankingPrefChoices();
+  fillRankingSelect(el("primaryRanking1"), choices, false);
+  fillRankingSelect(el("primaryRanking2"), choices, true);
+  const [a, b] = normalizePrefs(stored);
+  if (el("primaryRanking1")) el("primaryRanking1").value = a;
+  if (el("primaryRanking2")) el("primaryRanking2").value = b || "";
+  syncPrimaryRankingSelects();
+}
+
+function readPrimaryRankingsUI() {
+  return normalizePrefs([el("primaryRanking1")?.value, el("primaryRanking2")?.value].filter(Boolean));
+}
+
+el("primaryRanking1")?.addEventListener("change", syncPrimaryRankingSelects);
+
 async function load() {
   const s = await getSettings();
   themeChoice = normalizeThemeChoice(s.theme);
@@ -205,6 +245,7 @@ async function load() {
     const input = el(id);
     if (input) input.checked = qb[kind] !== false;
   }
+  setPrimaryRankingsUI(s[RANKING_PREFS_KEY]);
   const asv = s.authorStatsVisible || {};
   for (const [kind, id] of Object.entries(AUTHOR_STATS_IDS)) {
     const input = el(id);
@@ -696,6 +737,7 @@ async function handleSave() {
     badgePalette: el("badgePalette").value || "soft",
     viewMode: el("viewMode").value || "detailed",
     qualityBadgeKinds,
+    [RANKING_PREFS_KEY]: readPrimaryRankingsUI(),
     authorStatsVisible,
     showNewSinceLastVisit: el("showNewSinceLastVisit").checked,
     autoLoadAuthorPapers: el("autoLoadAuthorPapers").checked,

@@ -101,6 +101,11 @@ const TARGETS = [
     args: ['src/common/seen-markers.js', '--bundle=false', '--minify', '--outfile=dist/common/seen-markers.js', '--log-level=warning'],
   },
   {
+    // Imported by content.js: which ranking badges a result row shows inline and which go in its popover.
+    label: 'common/badge-prefs.js',
+    args: ['src/common/badge-prefs.js', '--bundle=false', '--minify', '--outfile=dist/common/badge-prefs.js', '--log-level=warning'],
+  },
+  {
     // Imported by content.js: OpenAlex title matching and the FWCI summary.
     label: 'common/openalex-match.js',
     args: ['src/common/openalex-match.js', '--bundle=false', '--minify', '--outfile=dist/common/openalex-match.js', '--log-level=warning'],

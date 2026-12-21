@@ -134,6 +134,9 @@ export const DEFAULT_SETTINGS = {
     h5: true,
     findings: true
   },
+  // Ranking lists shown inline on each result, in order (at most two; badge-prefs.js). The rest go in the row's
+  // popover. "business" means the first of ABS, ABDC, VHB, FNEGE, FT50, UTD24 that lists the venue.
+  primaryRankings: ["quartile", "business"],
 
   // Quality index: user-pasted lists. Newline separated for lists, CSV for ranks.
   showQualityBadges: true,
