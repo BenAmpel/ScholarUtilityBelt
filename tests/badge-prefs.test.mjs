@@ -203,13 +203,13 @@ describe("emergingText", () => {
   it("replaces 'Emerging ~-29%' with a peer comparison, not a trend", () => {
     const t = emergingText(-29);
     assert.equal(t.short, "Cited less than peers");
-    assert.equal(t.explain, "This paper has 29% fewer citations than the median paper from the same venue and year.");
+    assert.equal(t.explain, "This paper has 29% fewer citations than the median of the papers from the same venue and year seen on Scholar pages.");
     assert.doesNotMatch(t.short + t.explain, /slow|rising|trend|emerging/i);
   });
   it("above peers, and large gaps as a multiple", () => {
     assert.equal(emergingText(45).short, "Cited more than peers");
-    assert.equal(emergingText(240).explain, "This paper has about 3.4 times as many citations as the median paper from the same venue and year.");
-    assert.equal(emergingText(100).explain, "This paper has about 2 times as many citations as the median paper from the same venue and year.");
+    assert.equal(emergingText(240).explain, "This paper has about 3.4 times as many citations as the median of the papers from the same venue and year seen on Scholar pages.");
+    assert.equal(emergingText(100).explain, "This paper has about 2 times as many citations as the median of the papers from the same venue and year seen on Scholar pages.");
   });
   it("hides weak or missing signals", () => {
     assert.equal(emergingText(EMERGING_MIN_PCT - 0.1).short, null);
@@ -221,12 +221,21 @@ describe("emergingText", () => {
   });
   it("says when the comparison is a yearly rate or a small sample", () => {
     assert.equal(emergingText({ pct: -40, basis: "rate" }).explain,
-      "This paper gains citations 40% slower per year than the median paper from the same venue and year.");
+      "This paper gains citations 40% slower per year than the median of the papers from the same venue and year seen on Scholar pages.");
     assert.equal(emergingText({ pct: 30, lowConfidence: true }).explain,
-      "This paper has 30% more citations than the median paper from the same venue and year, among only a few papers seen so far.");
+      "This paper has 30% more citations than the median of the papers from the same venue and year seen on Scholar pages, and only a few such papers have been seen so far.");
+  });
+  it("names OpenAlex when that is the comparison group", () => {
+    assert.equal(emergingText({ pct: -29, source: "openalex" }).explain,
+      "This paper has 29% fewer citations than the median paper OpenAlex lists for the same venue and year.");
+  });
+  it("says 'no citations yet' at -100%", () => {
+    const t = emergingText(-100);
+    assert.equal(t.short, "Cited less than peers");
+    assert.equal(t.explain, "This paper has no citations yet, while the median of the papers from the same venue and year seen on Scholar pages has some.");
   });
   it("every explanation is one sentence", () => {
-    for (const v of [-80, -29, 15, 99.6, 300, { pct: 500, basis: "rate", lowConfidence: true }]) {
+    for (const v of [-100, -80, -29, 15, 99.6, 300, { pct: 500, basis: "rate", lowConfidence: true }]) {
       const e = emergingText(v).explain;
       assert.equal((e.match(/\.(\s|$)/g) || []).length, 1, e);
     }

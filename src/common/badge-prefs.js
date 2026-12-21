@@ -261,7 +261,9 @@ export const EMERGING_MIN_PCT = 10;
  * compares this paper's citations with the median paper from the same venue and year (content.js getEmergingMetrics:
  * (citations - expected) / expected; when only a yearly rate is known, citations per year against the median rate).
  *
- * `value` is the percent (-29), or { pct, basis: "total" | "rate", lowConfidence }.
+ * `value` is the percent (-29), or { pct, basis: "total" | "rate", source: "local" | "openalex", lowConfidence }.
+ * The comparison group is papers seen on Scholar pages (local, the default) or OpenAlex's venue-year set; the wording
+ * names which, since a local median can rest on a handful of papers.
  * Returns { short, explain }. `short` is null when the difference is under EMERGING_MIN_PCT or not a number.
  */
 export function emergingText(value) {
@@ -271,10 +273,14 @@ export function emergingText(value) {
   const rate = v.basis === "rate";
   const above = pct > 0;
   const size = Math.abs(pct);
-  const peers = "the median paper from the same venue and year";
-  const small = v.lowConfidence ? ", among only a few papers seen so far" : "";
+  const peers = v.source === "openalex"
+    ? "the median paper OpenAlex lists for the same venue and year"
+    : "the median of the papers from the same venue and year seen on Scholar pages";
+  const small = v.lowConfidence ? ", and only a few such papers have been seen so far" : "";
   let explain;
-  if (above && size >= 100) {
+  if (pct <= -100 && !rate) {
+    explain = `This paper has no citations yet, while ${peers} has some${small}.`;
+  } else if (above && size >= 100) {
     const times = (1 + pct / 100).toFixed(1).replace(/\.0$/, "");
     explain = rate
       ? `This paper gains citations about ${times} times as fast per year as ${peers}${small}.`
