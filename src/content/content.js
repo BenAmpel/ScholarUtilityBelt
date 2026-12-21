@@ -6116,6 +6116,7 @@
             const found = await findBibTeXForPaper(p, container);
             await navigator.clipboard.writeText(found.bib);
             btn.textContent = "Copied!";
+            importModuleWithRetry("dist/common/rating-prompt.js").then((m) => m.recordWin()).catch(() => {});
             // Scholar's entry (or one built from the row) can drop an author or cut a surname to one letter.
             // With a DOI, ask Crossref for the author list now, on this click only, and offer a fix.
             clearBibAuthorNotice(fl);
@@ -6362,6 +6363,7 @@
         } else if (act === "article-bib") {
           await navigator.clipboard.writeText(A.articleBibTeX(article, doi || ""));
           say("BibTeX copied.");
+          importModuleWithRetry("dist/common/rating-prompt.js").then((m) => m.recordWin()).catch(() => {});
         } else if (act === "article-ris") {
           await navigator.clipboard.writeText(A.articleRis(article, doi || ""));
           say("RIS copied.");

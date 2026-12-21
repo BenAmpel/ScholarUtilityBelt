@@ -178,6 +178,7 @@ module.exports = [
       "src/library/tenure-packet.js",
       "src/options/options.js",
       "src/popup/popup.js",
+      "src/popup/pro-card.js",
     ],
     languageOptions: {
       sourceType: "module",

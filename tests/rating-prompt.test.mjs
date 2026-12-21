@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   REVIEW_URL, STATE_KEY, MIN_ACTIVE_DAYS, MIN_DAYS_SINCE_FIRST, SNOOZE_DAYS,
   localDay, nextActiveState, recordActiveDay, shouldShowRatingPrompt, initRatingPrompt,
+  RECENT_WIN_DAYS, nextWinState, recordWin, hasRecentWin,
 } from "../src/common/rating-prompt.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -117,6 +118,42 @@ describe("initRatingPrompt", () => {
     const d = fakeDoc();
     await initRatingPrompt({ doc: d.doc, storage: fakeStorage({ [STATE_KEY]: ready() }, { failSet: true }), now });
     await d.click("ratingNever");
+    assert.equal(d.els.ratingCard.hidden, true);
+  });
+});
+
+describe("the popup asks right after a success", () => {
+  const now = T0 + MIN_DAYS_SINCE_FIRST * DAY;
+  it("records a success locally and counts it", async () => {
+    const s = fakeStorage({ [STATE_KEY]: ready() });
+    assert.equal(await recordWin({ storage: s, now }), true);
+    assert.equal(s.data[STATE_KEY].lastWinAt, now);
+    assert.equal(s.data[STATE_KEY].wins, 1);
+    assert.equal(s.data[STATE_KEY].activeDays, MIN_ACTIVE_DAYS, "keeps the days-of-use count");
+    assert.equal(nextWinState(s.data[STATE_KEY], now + 1).wins, 2);
+    assert.equal(await recordWin({ storage: fakeStorage({}, { failSet: true }), now }), false);
+  });
+  it("a recent success is one within RECENT_WIN_DAYS, never in the future", () => {
+    assert.equal(hasRecentWin({ lastWinAt: now }, now), true);
+    assert.equal(hasRecentWin({ lastWinAt: now - RECENT_WIN_DAYS * DAY + 1 }, now), true);
+    assert.equal(hasRecentWin({ lastWinAt: now - RECENT_WIN_DAYS * DAY }, now), false);
+    assert.equal(hasRecentWin({ lastWinAt: now + DAY }, now), false);
+    assert.equal(hasRecentWin({}, now), false);
+  });
+  it("with requireRecentWin the usual rule still applies, plus a recent success", () => {
+    assert.equal(shouldShowRatingPrompt(ready(), now, { requireRecentWin: true }), false);
+    assert.equal(shouldShowRatingPrompt({ ...ready(), lastWinAt: now - DAY }, now, { requireRecentWin: true }), true);
+    assert.equal(shouldShowRatingPrompt({ ...ready(), activeDays: 1, lastWinAt: now }, now, { requireRecentWin: true }), false);
+    assert.equal(shouldShowRatingPrompt({ ...ready(), done: true, lastWinAt: now }, now, { requireRecentWin: true }), false);
+    // Options and Library (no option) keep the plain rule.
+    assert.equal(shouldShowRatingPrompt(ready(), now), true);
+  });
+  it("initRatingPrompt honours requireRecentWin and stays hidden when a trial reminder has the popup", async () => {
+    const won = { ...ready(), lastWinAt: now };
+    assert.equal(await initRatingPrompt({ doc: fakeDoc().doc, storage: fakeStorage({ [STATE_KEY]: ready() }), now, requireRecentWin: true }), false);
+    assert.equal(await initRatingPrompt({ doc: fakeDoc().doc, storage: fakeStorage({ [STATE_KEY]: won }), now, requireRecentWin: true }), true);
+    const d = fakeDoc();
+    assert.equal(await initRatingPrompt({ doc: d.doc, storage: fakeStorage({ [STATE_KEY]: won }), now, requireRecentWin: true, blocked: true }), false);
     assert.equal(d.els.ratingCard.hidden, true);
   });
 });

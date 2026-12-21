@@ -14,7 +14,8 @@ p{position:absolute;left:60px;top:104px;width:1040px;font-size:20px;line-height:
 .tag{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:#C474F9;color:#12001E;font:700 15px Jakarta,sans-serif;vertical-align:6px}
 .shot{position:absolute;left:60px;top:196px;width:1160px;height:604px;border-radius:14px 14px 0 0;overflow:hidden;box-shadow:0 -6px 40px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);border-bottom:0}
 .shot img{width:1160px;display:block}`;
-const specs = JSON.parse(fs.readFileSync(path.join(dir, "specs.json"), "utf8"));
+// Optional second argument: another specs file in the same folder (specs-pro.json for the Pro screenshots).
+const specs = JSON.parse(fs.readFileSync(path.join(dir, process.argv[3] || "specs.json"), "utf8"));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 for (const s of specs) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });

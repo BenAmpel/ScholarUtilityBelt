@@ -269,6 +269,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // caller is gating a "new" Pro feature and needs to know if they truly purchased.
       if (grandfathered && msg.needPurchased !== true) {
         sendResponse(describeEntitlement({ grandfathered: true, extpayUser: null }));
+        refreshTrialBadge();
         return;
       }
       try {
@@ -283,6 +284,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         // ExtensionPay unreachable: fall back to what we know offline rather than hang the caller.
         sendResponse(describeEntitlement({ grandfathered: !!grandfathered, extpayUser: null }));
       }
+      // Scholar pages ask for this on load, so the toolbar label follows the trial without an alarm.
+      refreshTrialBadge();
     })();
     return true;
   }
@@ -638,6 +641,46 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     await chrome.storage.local.set({ grandfathered: decided });
   }
 });
+
+// Trial reminders (src/common/entitlement.js, trialNotice). The first run of a version that has them records when it
+// started; only trials that start after that get reminders, so trials started under 1.5.0 stay the funnel's
+// comparison group. Never overwritten once set.
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    const key = SUEntitlement.PRO_NOTICES_SINCE_KEY;
+    const stored = await chrome.storage.local.get(key);
+    if (!Number.isFinite(stored[key])) await chrome.storage.local.set({ [key]: Date.now() });
+  } catch {
+    // Without the marker no reminder shows, which is the safe side.
+  }
+  refreshTrialBadge();
+});
+chrome.runtime.onStartup?.addListener?.(() => refreshTrialBadge());
+
+// The toolbar icon carries a short label ("4d" left, or "1" once the trial has ended) while a trial reminder is
+// waiting in the popup. Read from storage only: ExtPay's cached user, the marker above and the dismissed state.
+// No request to ExtensionPay, no "notifications" permission. The popup clears the label when the reminder is
+// dismissed or seen. Never throws.
+async function refreshTrialBadge() {
+  try {
+    if (!chrome.action?.setBadgeText) return;
+    const E = SUEntitlement;
+    const [sync, local] = await Promise.all([
+      chrome.storage.sync.get("extensionpay_user").catch(() => ({})),
+      chrome.storage.local.get(["extensionpay_user", "appPassCache", E.PRO_NOTICES_SINCE_KEY, E.PRO_NOTICES_STATE_KEY]).catch(() => ({})),
+    ]);
+    const user = E.offlineExtpayUser(sync.extensionpay_user || local.extensionpay_user || null, null);
+    const notice = E.trialNotice(user, {
+      since: local[E.PRO_NOTICES_SINCE_KEY],
+      state: local[E.PRO_NOTICES_STATE_KEY],
+      appPassOk: local.appPassCache?.status === "ok",
+    });
+    await chrome.action.setBadgeText({ text: notice ? notice.badge : "" });
+    if (notice) await chrome.action.setBadgeBackgroundColor({ color: "#5b21b6" });
+  } catch {
+    // A missing label is harmless.
+  }
+}
 
 // What's-new page: a local extension page (src/whatsnew/whatsnew.html) opened
 // at most once, and only when an update lands on WHATS_NEW_VERSION. It never

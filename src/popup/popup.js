@@ -3,6 +3,7 @@ import { importLibraryPayload, parseLibraryFileText } from "../common/library-im
 import { describeImportSummary } from "../common/library-merge.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { normalizeThemeChoice, watchPageTheme } from "../common/theme.js";
+import { initProCard } from "./pro-card.js";
 
 function downloadText(filename, text) {
   const blob = new Blob([text], { type: "application/json" });
@@ -95,4 +96,8 @@ async function initToggles() {
 refresh();
 initToggles();
 
-initRatingPrompt();
+// One ask at a time: a trial reminder, when there is one, keeps the rating card away. The rating card also waits for
+// a recent success (a paper saved, a BibTeX entry copied) here; Options and Library keep the plain rule.
+initProCard()
+  .catch(() => false)
+  .then((noticeShown) => initRatingPrompt({ requireRecentWin: true, blocked: noticeShown }));
