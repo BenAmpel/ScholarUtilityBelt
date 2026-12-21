@@ -237,6 +237,20 @@ const TARGETS = [
     args: ['src/content/review-workspace.js', '--bundle=false', '--minify', '--outfile=dist/content/review-workspace.js', '--log-level=warning'],
   },
   {
+    // "New since your last visit" markers on result rows; content.js imports it with seen-markers.js.
+    label: 'content/new-since.js',
+    args: ['src/content/new-since.js', '--bundle=false', '--minify', '--outfile=dist/content/new-since.js', '--log-level=warning'],
+  },
+  {
+    label: 'content/new-since.css',
+    args: ['src/content/new-since.css', '--bundle=false', '--minify', '--outfile=dist/content/new-since.css', '--log-level=warning'],
+  },
+  {
+    // Imported by content/new-since.js: the per-search memory and its rules.
+    label: 'common/query-memory.js',
+    args: ['src/common/query-memory.js', '--bundle=false', '--minify', '--outfile=dist/common/query-memory.js', '--log-level=warning'],
+  },
+  {
     label: 'content/signals-ui.js',
     args: ['src/content/signals-ui.js', '--bundle=false', '--minify', '--outfile=dist/content/signals-ui.js', '--log-level=warning'],
   },

@@ -197,3 +197,64 @@ export function selectMarkers({ seenEntry, saved, screenedStatus } = {}) {
 export function isOpened(seenEntry) {
   return !!seenEntry;
 }
+
+// --- Review progress, for resuming a review where it was left ---
+
+function voteTime(v) {
+  const t = Date.parse(v?.updatedAt || v?.createdAt || "");
+  return Number.isFinite(t) ? t : 0;
+}
+
+/**
+ * Quiet progress for one review project: { screened, total, included, lastKey }.
+ *
+ * total counts the project's papers; screened is every paper that is no longer unscreened (a reviewer
+ * conflict counts as screened), the same numbers the workspace overview shows. lastKey is the paper with
+ * the most recent timestamped vote, or null when no vote carries a time (overrides and decisions saved by
+ * old versions have none).
+ *
+ * While the project is in blind mode only the active reviewer's own votes are counted, so the numbers
+ * cannot reveal how the other reviewers voted.
+ */
+export function reviewProgress(project) {
+  const out = { screened: 0, total: 0, included: 0, lastKey: null };
+  if (!project || typeof project !== "object") return out;
+  const papers = project.papers && typeof project.papers === "object" ? project.papers : {};
+  const decisions = project.decisions && typeof project.decisions === "object" ? project.decisions : {};
+  const blind = !!project.blindMode;
+  const reviewerId = project.activeReviewerId || (Array.isArray(project.reviewers) && project.reviewers[0]?.id) || "you";
+  let lastTime = 0;
+  for (const id of Object.keys(papers)) {
+    out.total += 1;
+    const decision = decisions[id];
+    const votes = Array.isArray(decision?.votes) ? decision.votes : [];
+    let status;
+    if (blind) {
+      const own = votes.find((v) => v && v.reviewerId === reviewerId);
+      status = own && SCREEN_STATUSES.includes(own.status) ? own.status : "unscreened";
+    } else {
+      status = decisionStatus(decision);
+    }
+    if (status === "unscreened" || (status !== "conflict" && !SCREEN_STATUSES.includes(status))) continue;
+    out.screened += 1;
+    if (status === "include") out.included += 1;
+    for (const v of votes) {
+      if (!v || (blind && v.reviewerId !== reviewerId) || !SCREEN_STATUSES.includes(v.status)) continue;
+      const t = voteTime(v);
+      if (t > lastTime) { lastTime = t; out.lastKey = id; }
+    }
+  }
+  return out;
+}
+
+/** "Screened 18 of 42 · 5 included"; "" for an empty project. */
+export function reviewProgressLine(progress) {
+  const p = progress || {};
+  if (!p.total) return "";
+  return `Screened ${p.screened || 0} of ${p.total} · ${p.included || 0} included`;
+}
+
+/** True when the workspace should open at the last screened paper: some papers are still unscreened. */
+export function shouldResumeReview(progress) {
+  return !!progress && !!progress.lastKey && progress.screened < progress.total;
+}

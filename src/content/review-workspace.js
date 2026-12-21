@@ -43,6 +43,10 @@ import {
   MAX_SNAPSHOTS, MAX_LOG_ENTRIES, OVERRIDE_REVIEWER, takeSnapshot, addSnapshot, deleteSnapshot, restoreSnapshot,
   appendLog, logToCsv, approxBytes
 } from "../common/review-snapshots.js";
+import { reviewProgress, reviewProgressLine, shouldResumeReview } from "../common/seen-markers.js";
+
+// The toolbar can show the count without loading this module: content.js already has seen-markers.js.
+export { reviewProgress, reviewProgressLine };
 
 export const BLIND_CONFLICTS_NOTE = "Blind screening is on, so individual votes are hidden. Turn blind mode off to list and resolve disagreements.";
 
@@ -1373,7 +1377,15 @@ export function createReviewWorkspace(deps) {
         rows.sort((a, b) => b.score - a.score);
       }
       const limited = rows.slice(0, 80);
+      // Opened to resume: keep the last screened paper in the list even when it sorts past the first 80.
+      const resumeKey = state.lastScreenedKey || "";
+      if (resumeKey && !limited.some((r) => r.id === resumeKey)) {
+        const hit = rows.find((r) => r.id === resumeKey);
+        if (hit) limited.push(hit);
+      }
+      const progressLine = reviewProgressLine(reviewProgress(project));
       content.innerHTML = `
+        ${progressLine ? `<div class="su-review-progress-meta" data-review-progress-line>${escapeHtml(progressLine)}</div>` : ""}
         <div class="su-review-filters">
           <select id="su-review-filter-status">
             <option value="all">All</option>
@@ -1415,6 +1427,7 @@ export function createReviewWorkspace(deps) {
                     ${safeHref(r.p.url) ? `<a href="${escapeHtml(safeHref(r.p.url))}" target="_blank" rel="noopener">${escapeHtml(r.p.title || "Untitled")}</a>` : escapeHtml(r.p.title || "Untitled")}
                   </span>
                   <span class="su-review-meta">${r.p.year || "—"} · ${r.p.citations || 0} cites · score ${r.score}</span>
+                  ${r.id === resumeKey ? '<span class="su-review-muted" data-review-last-screened>Last screened</span>' : ""}
                   <span class="su-review-badges">
                     <span class="su-review-status ${statusClass}">${r.status}</span>
                     ${suggestion ? `<span class="su-review-suggest su-review-suggest-${suggestion}">AI: ${suggestion}</span>` : ""}
@@ -2324,7 +2337,23 @@ export function createReviewWorkspace(deps) {
     if (blindToggle) blindToggle.checked = !!project?.blindMode;
     overlay.classList.add("su-visible");
     await refreshProFeatures(state);
+    // Resume: with papers still unscreened, open the screening list at the last paper screened.
+    const progress = reviewProgress(project);
+    state.lastScreenedKey = shouldResumeReview(progress) ? progress.lastKey : "";
+    if (state.lastScreenedKey) state.tab = "screening";
     renderReviewOverlay(getActiveReviewProject());
+    if (state.lastScreenedKey) scrollToReviewRow(overlay, state.lastScreenedKey);
+  }
+  // Brings one screening row into view and moves focus to it. Ids hold ":" and title text, so the row is
+  // found by comparing data-review-id, not by building a selector. No smooth scrolling, so nothing moves
+  // for people who asked for reduced motion.
+  function scrollToReviewRow(overlay, id) {
+    const row = Array.from(overlay.querySelectorAll("[data-review-id]")).find((el) => el.dataset.reviewId === id);
+    if (!row) return false;
+    if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
+    const summary = row.querySelector("summary");
+    if (summary && typeof summary.focus === "function") summary.focus({ preventScroll: true });
+    return true;
   }
 
   return { open: openReviewOverlay };
