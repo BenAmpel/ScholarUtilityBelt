@@ -24,7 +24,7 @@ import {
 import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, normalizeVenueName } from "../common/quality.js";
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
-import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames } from "../common/entitlement.js";
+import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames, PRO_NOTICES_SINCE_KEY, BASELINE_FOLLOW_DAYS } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { initAskSettings } from "./ask-settings.js";
@@ -1183,7 +1183,12 @@ async function renderProStatus() {
     foreverEl.hidden = entitlement.tier !== "grandfathered";
   }
   if (!entitlement.purchased && entitlement.trialEndedAt) {
-    statusEl.textContent += ` Your free trial ended on ${new Date(entitlement.trialEndedAt).toLocaleDateString()}.`;
+    // Not for a 1.5.0-era trial still in its funnel follow-up (see inBaselineFollowUp): it sees what 1.5.0 showed.
+    const stored = await chrome.storage.local.get(PRO_NOTICES_SINCE_KEY).catch(() => ({}));
+    const since = Number(stored?.[PRO_NOTICES_SINCE_KEY]);
+    const startedAt = entitlement.trialEndedAt - TRIAL_DAYS * 24 * 60 * 60 * 1000;
+    const baseline = !(Number.isFinite(since) && startedAt >= since) && Date.now() < startedAt + BASELINE_FOLLOW_DAYS * 24 * 60 * 60 * 1000;
+    if (!baseline) statusEl.textContent += ` Your free trial ended on ${new Date(entitlement.trialEndedAt).toLocaleDateString()}.`;
   }
   if (entitlement.tier === "grandfathered") {
     statusEl.textContent += entitlement.purchased

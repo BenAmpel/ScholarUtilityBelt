@@ -6,6 +6,7 @@ import {
   describeEntitlement,
   dismissTrialNotice,
   foreverFeatureNames,
+  inBaselineFollowUp,
   offlineExtpayUser,
   trialNotice,
   trialPhase,
@@ -32,7 +33,9 @@ export function yearlyAnchor() {
  * the card is null so the popup never repeats itself. Each has title, body, an optional list, the primary button's
  * label and, for a notice, the dismiss label.
  */
-export function proCardModel({ entitlement, extpayUser, notice, now = Date.now() }) {
+export function proCardModel({ entitlement, extpayUser, notice, since, now = Date.now() }) {
+  // A trial from the 1.5.0 measurement window sees what 1.5.0 showed in the popup: nothing about Pro.
+  if (!notice && inBaselineFollowUp(extpayUser, since, now)) return { notice: null, card: null };
   const plans = "See plans";
   const plansAndTrial = "See plans and the free trial";
   if (notice?.kind === "ending") {
@@ -193,7 +196,7 @@ export async function initProCard({ doc = document, local = chrome.storage.local
   }
   const entitlement = describeEntitlement({ grandfathered: st.grandfathered, extpayUser: st.extpayUser, appPass: st.appPass, now });
   const notice = trialNotice(st.extpayUser, { since: st.since, state: st.noticeState, appPassOk: !!st.appPass, now });
-  const model = proCardModel({ entitlement, extpayUser: st.extpayUser, notice, now });
+  const model = proCardModel({ entitlement, extpayUser: st.extpayUser, notice, since: st.since, now });
   const openPlans = () => {
     try { runtime.sendMessage({ action: "openUpsellModal" }); } catch { /* the popup closes either way */ }
     closeWindow();

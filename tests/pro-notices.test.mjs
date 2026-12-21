@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import {
   PRO_FEATURES, LEGACY_FEATURE_NAMES, TRIAL_DAYS, TRIAL_ENDING_DAYS, PRO_NOTICES_SINCE_KEY, PRO_NOTICES_STATE_KEY,
   trialPhase, trialNotice, dismissTrialNotice, foreverFeatureNames, describeEntitlement, offlineExtpayUser,
+  inBaselineFollowUp, BASELINE_FOLLOW_DAYS,
 } from "../src/common/entitlement.js";
 import { proCardModel, readProState, yearlyAnchor } from "../src/popup/pro-card.js";
 
@@ -100,7 +101,7 @@ describe("describeEntitlement says when a trial ended", () => {
 });
 
 describe("the popup's Pro card", () => {
-  const model = (o) => proCardModel({ now: START + DAY, ...o });
+  const model = (o) => proCardModel({ now: START + DAY, since: RELEASE, ...o });
   it("a reminder replaces the card, with a dismiss button", () => {
     const n = trialNotice(user(), { since: RELEASE, now: START + 11 * DAY });
     const m = model({ entitlement: { tier: "trial", purchased: true }, extpayUser: user(), notice: n, now: START + 11 * DAY });
@@ -179,5 +180,71 @@ describe("no new reach", () => {
     const body = sw.slice(sw.indexOf("async function refreshTrialBadge"), sw.indexOf("// What's-new page"));
     assert.ok(body.length > 100);
     assert.doesNotMatch(body, /\bfetch\(|ExtPay\(|getUser\(/);
+  });
+});
+
+describe("1.5.0-era trials stay the comparison group", () => {
+  const early = user({ trialStartedAt: new Date(RELEASE - 5 * DAY) });
+  const startedEarly = RELEASE - 5 * DAY;
+  it("inBaselineFollowUp covers trials before the marker for BASELINE_FOLLOW_DAYS, nothing else", () => {
+    assert.equal(BASELINE_FOLLOW_DAYS, 21);
+    assert.equal(inBaselineFollowUp(early, RELEASE, RELEASE + DAY), true);
+    assert.equal(inBaselineFollowUp(early, RELEASE, startedEarly + 21 * DAY - 1), true);
+    assert.equal(inBaselineFollowUp(early, RELEASE, startedEarly + 21 * DAY), false);
+    assert.equal(inBaselineFollowUp(early, undefined, RELEASE + DAY), true, "no marker: treat as baseline");
+    assert.equal(inBaselineFollowUp(user(), RELEASE, START + DAY), false, "a new trial is not baseline");
+    assert.equal(inBaselineFollowUp(user({ trialStartedAt: new Date(startedEarly), paid: true, paidAt: new Date(RELEASE) }), RELEASE, RELEASE + DAY), false);
+    assert.equal(inBaselineFollowUp({ paid: false, trialStartedAt: null }, RELEASE, RELEASE), false);
+  });
+  it("the popup shows nothing about Pro to them during the follow-up, mid-trial or after it ended", () => {
+    const mid = proCardModel({ entitlement: { tier: "trial", purchased: true }, extpayUser: early, since: RELEASE, now: RELEASE + DAY });
+    assert.deepEqual(mid, { notice: null, card: null });
+    const ended = proCardModel({ entitlement: { tier: "free", purchased: false }, extpayUser: early, since: RELEASE, now: startedEarly + 15 * DAY });
+    assert.deepEqual(ended, { notice: null, card: null });
+    const gf = proCardModel({ entitlement: { tier: "grandfathered", purchased: true }, extpayUser: early, since: RELEASE, now: RELEASE + DAY });
+    assert.deepEqual(gf, { notice: null, card: null });
+    assert.equal(trialNotice(early, { since: RELEASE, now: startedEarly + 15 * DAY }), null);
+  });
+  it("after the follow-up they get the normal card", () => {
+    const later = proCardModel({ entitlement: { tier: "free", purchased: false }, extpayUser: early, since: RELEASE, now: startedEarly + 30 * DAY });
+    assert.equal(later.card.kind, "free");
+  });
+});
+
+describe("successes are recorded where papers are saved and BibTeX is copied", () => {
+  const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  it("upsertPaper records a win for a newly saved paper only (every save path goes through it)", () => {
+    const storage = src("../src/common/storage.js");
+    assert.match(storage, /import \{ recordWin \} from "\.\/rating-prompt\.js";/);
+    assert.match(storage, /if \(!existing\) recordWin\(\)/);
+  });
+  it("both BibTeX copy buttons record a win", () => {
+    const content = src("../src/content/content.js");
+    const n = (content.match(/m\.recordWin\(\)/g) || []).length;
+    assert.equal(n, 2);
+  });
+});
+
+describe("upsertPaper sets the win in storage", () => {
+  it("a new paper sets ratingPrompt.lastWinAt; an edit to a saved paper does not", async () => {
+    const store = {};
+    globalThis.chrome = { storage: { local: {
+      get: async (k) => {
+        if (typeof k === "string") return { [k]: store[k] };
+        if (Array.isArray(k)) return Object.fromEntries(k.map((x) => [x, store[x]]));
+        const out = {}; for (const [x, d] of Object.entries(k || {})) out[x] = x in store ? store[x] : d; return out;
+      },
+      set: async (o) => { Object.assign(store, JSON.parse(JSON.stringify(o))); },
+    } } };
+    const { upsertPaper } = await import("../src/common/storage.js");
+    await upsertPaper({ key: "p1", title: "A" });
+    await new Promise((r) => setTimeout(r, 20));
+    const first = store.ratingPrompt?.lastWinAt;
+    assert.ok(Number.isFinite(first));
+    assert.equal(store.ratingPrompt.wins, 1);
+    await upsertPaper({ key: "p1", title: "A", tags: ["x"] });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(store.ratingPrompt.wins, 1);
+    delete globalThis.chrome;
   });
 });

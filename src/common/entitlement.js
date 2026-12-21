@@ -243,6 +243,23 @@ export function trialNotice(extpayUser, { since, state, appPassOk = false, now =
   return { kind: "ended", trialId: id, endsAt: t.endsAt, badge: "1" };
 }
 
+/** Days a 1.5.0-era trial is followed for the funnel read (trial start to paid). */
+export const BASELINE_FOLLOW_DAYS = 21;
+
+/**
+ * True while a trial that started before PRO_NOTICES_SINCE_KEY (or with the marker missing) is still inside its
+ * BASELINE_FOLLOW_DAYS follow-up. Such a trial is in the comparison group, so it sees nothing new: no trial card,
+ * no "trial ended" line, no reminder. After the window, or for later trials, this is false.
+ */
+export function inBaselineFollowUp(extpayUser, since, now = Date.now()) {
+  if (toMs(extpayUser?.paidAt) !== null || extpayUser?.paid) return false;
+  const started = toMs(extpayUser?.trialStartedAt);
+  if (started === null) return false;
+  const sinceMs = toMs(since);
+  if (sinceMs !== null && started >= sinceMs) return false;
+  return now < started + BASELINE_FOLLOW_DAYS * DAY_MS;
+}
+
 /** The state after a reminder was dismissed ("ending": until the trial ends; "ended": for good). */
 export function dismissTrialNotice(state, notice) {
   const s = state && typeof state === "object" ? { ...state } : {};

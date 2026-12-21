@@ -51,6 +51,36 @@ await p.evaluate(async () => {
 await p.goto(url("src/popup/popup.html")); await p.waitForTimeout(1200);
 await p.screenshot({ path: path.join(OUT, "popup-trial-ending.png"), fullPage: true });
 
+// Checks, not store images: the toolbar label for that reminder, the expiry reminder, and a 1.5.0-era trial
+// (started before the marker), which must see no Pro card at all.
+const badge = async () => p.evaluate(async () => {
+  await new Promise((r) => chrome.runtime.sendMessage({ action: "getEntitlementStatus" }, r));
+  await new Promise((r) => setTimeout(r, 300));
+  return chrome.action.getBadgeText({});
+});
+const fake = async (sinceDaysAgo, trialDaysAgo, noticeState = undefined) => p.evaluate(async ([a, b, st]) => {
+  const day = 24 * 60 * 60 * 1000;
+  await chrome.storage.local.set({ proNoticesSince: Date.now() - a * day, proNotices: st || {} });
+  await chrome.storage.sync.set({ extensionpay_user: { paid: false, paidAt: null, trialStartedAt: new Date(Date.now() - b * day).toISOString() } });
+}, [sinceDaysAgo, trialDaysAgo, noticeState]);
+const checks = {};
+checks.endingBadge = await badge();
+await fake(30, 15);
+checks.endedBadge = await badge();
+await p.goto(url("src/popup/popup.html")); await p.waitForTimeout(1200);
+checks.endedTitle = await p.locator("#proNotice .pro-title").textContent().catch(() => null);
+await p.screenshot({ path: path.join(OUT, "popup-trial-ended.png"), fullPage: true });
+await p.goto(url("src/popup/popup.html")); await p.waitForTimeout(1200);
+checks.endedShownTwice = !(await p.locator("#proNotice").isHidden());
+checks.badgeAfterSeen = await p.evaluate(() => chrome.action.getBadgeText({}));
+await fake(1, 5);
+await p.goto(url("src/popup/popup.html")); await p.waitForTimeout(1200);
+checks.baselineCardHidden = await p.locator("#proCard").isHidden();
+checks.baselineNoticeHidden = await p.locator("#proNotice").isHidden();
+checks.baselineBadge = await badge();
+fs.writeFileSync(path.join(OUT, "checks.json"), JSON.stringify(checks, null, 1));
+console.log(JSON.stringify(checks));
+
 await ctx.close();
 fs.rmSync(prof, { recursive: true, force: true });
 console.log("ok", id);

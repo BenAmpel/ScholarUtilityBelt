@@ -25,9 +25,14 @@ A crash, install or security fix that cannot wait should be built from the 1.5.0
 - **"Yours free forever" list.** Installs from before Pro launched (24 September 2026) see the seven original Pro
   tools by name in the popup and on the Options Pro card, plus a plain line about which newer tools need a plan.
   The career citation rank (top-2% data) is free for everyone and is not on any Pro list.
+- **1.5.0-era trials see nothing new.** A trial that started before the new version first ran gets no reminder,
+  no trial card and no "trial ended" line for 21 days from its start (`inBaselineFollowUp`), the funnel's
+  follow-up window.
 - **Rating ask after a success.** The popup's rating card has been there since 1.0.1. It now also waits for a
   success in the last 3 days: a paper saved for the first time, or a BibTeX entry copied. It never shares the
-  popup with a trial reminder. Options and Library keep the old rule.
+  popup with a trial reminder. Options and Library keep the old rule. This can only lower how often the popup
+  asks, and people who only use the badges never qualify there. If ratings stay flat after the release, widen
+  the trigger (for example, a run of active days).
 
 ## Release day (on or after 2027-01-19, after the funnel read on 18 January)
 
@@ -42,7 +47,9 @@ A crash, install or security fix that cannot wait should be built from the 1.5.0
    python3 ~/.purplelink/insights/changelog/log_change.py add --date YYYY-MM-DD --area extension --what 'Scholar Utility Belt: trial day-10 and expiry notices, Pro status card in the popup, permanent-access list for early users' --affected 'users whose trial starts on or after the release' --comparison 'trials started 2026-12-21 to the release (no notices); prices, listing, permissions, free tier unchanged' --metric 'trial-to-paid (ExtensionPay); guardrails uninstalls/day, new 1-2 star ratings'
    ```
 
-5. Guardrails for the following weeks: stop if uninstalls go above 5 a day for a week, or any new 1-2 star review
+5. Read two numbers, not one: trial-to-paid, and payers per weekly user. The popup card will bring in more,
+   lower-intent trials, so trial-to-paid can fall even when the reminders work.
+6. Guardrails for the following weeks: stop if uninstalls go above 5 a day for a week, or any new 1-2 star review
    mentions the reminders.
 
 ## Store screenshots (Ben uploads; not part of the release)
