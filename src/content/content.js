@@ -5437,8 +5437,8 @@
     if (!links) {
       links = document.createElement("span");
       links.className = "su-row-links";
-      // Before the action buttons' hidden bar, which getOrCreateSearchActionGrid moves out of the footer.
-      footer.appendChild(links);
+      // Scholar separates its footer links with a space; do the same so "Related articles" and "Code" do not touch.
+      footer.append(" ", links);
     }
     return links;
   }
@@ -5469,7 +5469,10 @@
       });
       placeRowLink(links, a, 2);
     }
-    if (!links.childElementCount) links.remove();
+    if (!links.childElementCount) {
+      if (links.previousSibling?.nodeType === Node.TEXT_NODE && links.previousSibling.textContent === " ") links.previousSibling.remove();
+      links.remove();
+    }
   }
   /** The first link in the row that points at a code host (GitHub, GitLab, ...), or "". */
   function findCodeUrl(container) {
