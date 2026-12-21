@@ -94,6 +94,7 @@
   let reproSignalsMod = null;
   let signalsAllowed = {};
   let triageMod = null; // dist/common/triage-verify.js, loaded on first use
+  let newSinceMod = null; // dist/content/new-since.js: "New since your last visit" markers
   let seenMod = null; // dist/common/seen-markers.js, loaded with the other shared modules
   // dist/common/badge-prefs.js: which ranking lists show on a row, badge source lines and the Emerging wording.
   // null if it failed to load; rows then show every badge and leave Emerging out.
@@ -158,7 +159,7 @@
   async function ensureModulesLoaded() {
     if (modulesLoaded) return;
     // Load all three modules in parallel instead of sequentially (Option C)
-    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers] = await Promise.all([
+    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers, newSince] = await Promise.all([
       importModuleWithRetry("dist/common/storage.js"),
       importModuleWithRetry("dist/common/quality.js"),
       importModuleWithRetry("dist/content/dom-cache.js"),
@@ -171,8 +172,10 @@
       importModuleWithRetry("dist/common/openalex-match.js"),
       importModuleWithRetry("dist/common/genealogy-search.js"),
       importModuleWithRetry("dist/common/seen-markers.js"),
+      importModuleWithRetry("dist/content/new-since.js"),
     ]);
     seenMod = seenMarkers;
+    newSinceMod = newSince;
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
     ({ pickOpenAlexWork, summarizeFwci } = openalexMatch);
     ({ buildNameSearch, findNameIndices } = genealogySearch);
@@ -16183,6 +16186,15 @@
         }
       }
       state.criticalRenderUntil = performance.now() + 400;
+      // "New since your last visit": every row of the page, rendered or not, so the visit is recorded whole.
+      if (newSinceMod && !isAuthorProfile && state.settings?.showSeenMarkers !== false) {
+        const rows = [];
+        for (const r of results) {
+          const paper = getCachedPaperFast(r);
+          if (paper) rows.push({ el: r, ...seenRowInfo(paper) });
+        }
+        newSinceMod.applyNewSinceMarkers(rows, getScholarSearchQuery()).catch(() => {});
+      }
       if (initialRowsForPrefetch.length > 0) {
         scheduleEmergingPrefetch(initialRowsForPrefetch, state, isAuthorProfile);
       }
