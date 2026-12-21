@@ -4025,6 +4025,7 @@
       for (const btn of bar.querySelectorAll(".su-btn[data-act]")) {
         placeInSearchActionGrid(grid, btn, btn.dataset.act || "");
       }
+      keepAbstractBeforeMore(grid);
     }
     return grid;
   }
@@ -4168,6 +4169,16 @@
     if (el.parentElement !== grid && !grid.contains(el)) {
       grid.appendChild(el);
     }
+    if (slotName === "abstract" || slotName === "more") keepAbstractBeforeMore(grid);
+  }
+  // The grid places the buttons visually; keyboard order follows the DOM, so keep Abstract just before More there too.
+  function keepAbstractBeforeMore(grid) {
+    const bar = grid.querySelector(":scope > .su-btnbar");
+    const abstract = grid.querySelector(".su-abstract-toggle");
+    if (!bar || !abstract) return;
+    const more = bar.querySelector(":scope > .su-action-more");
+    if (abstract.parentElement === bar && abstract.nextElementSibling === more) return;
+    bar.insertBefore(abstract, more);
   }
   function resolveScholarRedirectUrl(url) {
     try {
@@ -4293,33 +4304,41 @@
       }
     }
   }
-  // The lists whose top grade earns the one accent colour on a row; every other badge stays neutral.
-  const TOP_TIER_BADGES = new Set(["FT50", "UTD24", "ABS 4*", "VHB A+", "ABDC A*", "CORE A*", "CCF A"]);
+  // The one accent colour on a row is kept for the top grade of a list (ABS 4*, ABDC A*, VHB A+, FT50, ...): strength 1
+  // in badge-prefs.js. Every other badge stays neutral.
   function isTopTierBadge(b) {
-    return TOP_TIER_BADGES.has(String(b?.text || "").trim());
-  }
-  /** Source and year of a ranking ("VHB JOURQUAL 2024 ..."), from badge-prefs.js; "" when it is not loaded. */
-  function rankingSourceLine(b) {
     try {
-      return badgePrefsMod?.badgeTooltip ? String(badgePrefsMod.badgeTooltip(b) || "") : "";
+      return !!badgePrefsMod?.badgeStrength && badgePrefsMod.badgeStrength(b) >= 1;
+    } catch {
+      return false;
+    }
+  }
+  /** Source and year of a ranking ("ABDC Journal Quality List 2022: rank A*"), from badge-prefs.js; "" if not loaded. */
+  function rankingSourceLine(b, state) {
+    try {
+      const meta = { quartilesMeta: state?.quartilesMeta, jcrMeta: state?.jcrMeta };
+      return badgePrefsMod?.badgeTooltip ? String(badgePrefsMod.badgeTooltip(b, meta) || "") : "";
     } catch {
       return "";
     }
   }
-  /** At most two badges on the row, from the reader's preferred lists; the rest go behind "+N". */
+  /**
+   * At most two ranking badges on the row, from the reader's preferred lists; the rest go behind "+N". Pre-print and
+   * ACL Findings labels are facts about the paper, not rankings: they stay on the row, outside the two.
+   */
   function splitRowBadges(list, state) {
-    if (!badgePrefsMod?.splitBadges || list.length <= 2) return { primary: list, rest: [] };
+    if (!badgePrefsMod?.splitBadges) return { primary: list, rest: [] };
     try {
       const key = badgePrefsMod.RANKING_PREFS_KEY || "primaryRankings";
       const prefs = state?.settings?.[key] ?? badgePrefsMod.DEFAULT_PRIMARY;
       const out = badgePrefsMod.splitBadges(list, prefs) || {};
       if (!Array.isArray(out.primary) || !Array.isArray(out.rest)) return { primary: list, rest: [] };
-      return { primary: out.primary.slice(0, 2), rest: out.primary.slice(2).concat(out.rest) };
+      return { primary: out.primary.concat(out.status || []), rest: out.rest };
     } catch {
       return { primary: list, rest: [] };
     }
   }
-  function buildMoreBadgesControl(rest, hasPrimary) {
+  function buildMoreBadgesControl(rest, hasPrimary, state) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "su-badge su-badge-more";
@@ -4329,11 +4348,12 @@
     btn.setAttribute("aria-label", `${hasPrimary ? `${n} more` : n} ranking${n === 1 ? "" : "s"}: ${rest.map((b) => b.text).join(", ")}`);
     btn.setAttribute("aria-haspopup", "dialog");
     btn.setAttribute("aria-expanded", "false");
+    btn.dataset.kinds = rest.map((b) => b.kind).join(" ");
     btn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (openBadgePopover?.trigger === btn) closeBadgePopover({ focusTrigger: true });
-      else openRankingsPopover(btn, rest);
+      else openRankingsPopover(btn, rest, state);
     });
     return btn;
   }
@@ -4350,7 +4370,7 @@
     if (focusTrigger && p.trigger.isConnected) p.trigger.focus();
   }
   /** The full ranking list for one row, anchored under its "+N" button. One panel serves every row. */
-  function openRankingsPopover(trigger, badgesList) {
+  function openRankingsPopover(trigger, badgesList, state) {
     closeBadgePopover();
     closeActionMenu();
     let panel = document.getElementById("su-rankings-popover");
@@ -4378,7 +4398,7 @@
       tag.textContent = b.text;
       const src = document.createElement("span");
       src.className = "su-rankings-popover-source";
-      src.textContent = rankingSourceLine(b) || b.metadata?.system || "";
+      src.textContent = rankingSourceLine(b, state) || b.metadata?.system || "";
       li.append(tag, src);
       list.appendChild(li);
     }
@@ -4660,9 +4680,10 @@
         span.className = `su-badge su-${b.kind}${extraClass}`;
         if (!isAuthorProfile && isTopTierBadge(b)) span.classList.add("su-badge-top");
         span.textContent = b.text;
-        span.title = rankingSourceLine(b) || badgeKindTitles[b.kind] || (b.metadata?.system ? `${b.text}: ${b.metadata.system}` : b.text);
+        span.title = rankingSourceLine(b, state) || badgeKindTitles[b.kind] || (b.metadata?.system ? `${b.text}: ${b.metadata.system}` : b.text);
         if (b.metadata?.nearMatch) {
-          span.title += b.metadata.nearMatchVetted ? ` Listed as "${b.metadata.nearMatch}".` : ` Close match, not exact: list entry "${b.metadata.nearMatch}".`;
+          // badgeTooltip already names the near match; the older wording adds it only when that is missing.
+          if (!rankingSourceLine(b, state)) span.title += b.metadata.nearMatchVetted ? ` Listed as "${b.metadata.nearMatch}".` : ` Close match, not exact: list entry "${b.metadata.nearMatch}".`;
           if (!b.metadata.nearMatchVetted) span.classList.add("su-badge-near-match");
         }
         // Add tooltip with metrics if metadata is available
@@ -4725,7 +4746,7 @@
         }
         root.appendChild(span);
       }
-      if (restBadges.length) root.appendChild(buildMoreBadgesControl(restBadges, primaryBadges.length > 0));
+      if (restBadges.length) root.appendChild(buildMoreBadgesControl(restBadges, primaryBadges.length > 0, state));
     }
     if (showLookupButton) {
       const lookupBtn = document.createElement("button");
@@ -5070,10 +5091,10 @@
     return "local";
   }
   /** The Emerging line's words, from badge-prefs.js: { short, explain }, or null when there is nothing to show. */
-  function emergingWording(pct) {
-    if (!badgePrefsMod?.emergingText || !Number.isFinite(pct)) return null;
+  function emergingWording(input) {
+    if (!badgePrefsMod?.emergingText || !Number.isFinite(input?.pct)) return null;
     try {
-      const w = badgePrefsMod.emergingText(pct);
+      const w = badgePrefsMod.emergingText(input);
       return w && w.short ? { short: String(w.short), explain: String(w.explain || w.short) } : null;
     } catch {
       return null;
@@ -5161,7 +5182,12 @@
     // A score of about zero, or no score, says nothing: leave it out.
     if (displayPct == null || Math.round(Math.abs(displayPct)) === 0) return;
     // Plain wording from badge-prefs.js ("Cited more than peers", ...) instead of "Emerging ~-29%"; none means hide.
-    let wording = emergingWording(displayPct);
+    let wording = emergingWording({
+      pct: displayPct,
+      basis: Number.isFinite(relativePct) ? "total" : "rate",
+      source: "local",
+      lowConfidence: localInsufficient
+    });
     if (!wording) return;
     const root = isAuthorProfile
       ? getOrCreateAuthorBadgeGrid(container)
@@ -5272,7 +5298,12 @@
       );
       if (nextDisplayPct != null && (!Number.isFinite(displayPct) || dataSource === "openalex" || useOpenAlexExpected || sampledLocalEntry?.sampled)) {
         // The better estimate can say nothing (about zero): then the line goes, rather than keep a stale claim.
-        wording = Math.round(Math.abs(nextDisplayPct)) === 0 ? null : emergingWording(nextDisplayPct);
+        wording = emergingWording({
+          pct: nextDisplayPct,
+          basis: Number.isFinite(nextRelativePct) ? "total" : "rate",
+          source: useOpenAlexExpected || (dataSource === "openalex" && openalexExpected) ? "openalex" : "local",
+          lowConfidence: !openalexExpected && sampledLocalInsufficient
+        });
         if (!wording) {
           badge.remove();
           return;

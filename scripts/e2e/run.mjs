@@ -118,6 +118,44 @@ try {
   const bibLabel = ((await bibBtn.textContent().catch(() => "")) || "").trim();
   const bibMs = Date.now() - bibT0;
   check("Copy Bib finishes when Crossref never answers", bibLabel !== "…" && bibMs < 20000, `"${bibLabel}" after ${(bibMs / 1000).toFixed(1)} s`);
+  check("Copy Bib says Copied (or Failed) in place and to screen readers", /^(Copied|Failed)$/.test(bibLabel) && await p.evaluate(() => { const r = document.getElementById("su-live-region"); return !!r && r.getAttribute("aria-live") === "polite"; }), `"${bibLabel}"`);
+  // Results row layout (1.6): one action column per row in the same place, at most two ranking badges plus "+N",
+  // figures as plain text, Code and Quick read as footer links, the Tools menu.
+  const rowShape = await p.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or")].map((r) => {
+    const g = r.querySelector(":scope > .su-search-action-grid");
+    const ranking = [...r.querySelectorAll(".su-quality > .su-badge:not(.su-badge-more):not(.su-preprint):not(.su-findings):not(.su-retraction-neutral)")];
+    return {
+      x: g ? Math.round(g.getBoundingClientRect().left) : null,
+      buttons: g ? [...g.querySelectorAll("button[data-act], .su-abstract-toggle, .su-action-more")].filter((b) => b.offsetParent).map((b) => b.dataset.act || (b.classList.contains("su-action-more") ? "more" : "abstract")).join(",") : "",
+      inline: ranking.length,
+      more: r.querySelector(".su-badge-more")?.textContent || "",
+      titles: ranking.every((b) => /: /.test(b.title)) && (!ranking.length || ranking.some((b) => /\d{4}/.test(b.title))),
+      metricBoxes: [...(g?.querySelectorAll(".su-row-metrics > *") || [])].filter((m) => parseFloat(getComputedStyle(m).borderTopWidth) > 0).length,
+      codeInTitle: !!r.querySelector(".gs_rt .su-artifact-badge"),
+    };
+  }));
+  check("every row's action column sits at the same x", rowShape.every((r) => r.x != null && r.x === rowShape[0].x), JSON.stringify(rowShape.map((r) => r.x)));
+  check("rows show PDF, Copy Bib, Abstract and More, in that order", rowShape.every((r) => r.buttons === "openpdf,copybib,abstract,more"), rowShape[0].buttons);
+  check("rows show at most two ranking badges inline, with source and year on hover, and +N for the rest", rowShape.every((r) => r.inline <= 2 && r.titles) && rowShape.some((r) => /^\+\d+$/.test(r.more)), JSON.stringify(rowShape.map((r) => `${r.inline}${r.more}`)));
+  check("citations a year are plain text, not boxes", rowShape.every((r) => r.metricBoxes === 0), JSON.stringify(rowShape.map((r) => r.metricBoxes)));
+  const footerLinks = await p.evaluate(() => ({ code: document.querySelectorAll(".gs_fl .su-row-links .su-artifact-badge").length, quick: document.querySelectorAll(".gs_fl .su-row-links .su-quickread-link").length, scholarChipShown: [...document.querySelectorAll(".gs_or_aia")].some((a) => a.offsetParent) }));
+  check("Code and Quick read are footer links, never title pills or a floating chip", rowShape.every((r) => !r.codeInTitle) && footerLinks.code > 0 && footerLinks.quick > 0 && !footerLinks.scholarChipShown, JSON.stringify(footerLinks));
+  const more = p.locator(".gs_r .su-badge-more").first();
+  await more.focus();
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(300);
+  const pop = await p.evaluate(() => { const el = document.getElementById("su-rankings-popover"); return el && !el.hidden ? [...el.querySelectorAll(".su-rankings-popover-source")].map((s) => s.textContent) : null; });
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(200);
+  const popAfter = await p.evaluate(() => ({ hidden: document.getElementById("su-rankings-popover")?.hidden, focus: document.activeElement?.classList.contains("su-badge-more"), expanded: document.activeElement?.getAttribute("aria-expanded") }));
+  check("+N opens every ranking with its source (and year where the list has one); Esc closes it and returns focus", !!pop && pop.length > 0 && pop.every((t) => /: /.test(t)) && pop.some((t) => /\d{4}/.test(t)) && popAfter.hidden && popAfter.focus && popAfter.expanded === "false", JSON.stringify({ pop, popAfter }));
+  await p.locator("button.su-tools-toggle").click().catch(() => {});
+  const toolsItems = await p.evaluate(() => [...document.querySelectorAll(".su-tools-menu button")].filter((b) => !b.hidden).map((b) => b.textContent.trim()));
+  await p.keyboard.press("Escape");
+  const toolsAfter = await p.evaluate(() => ({ hidden: document.querySelector(".su-tools-menu")?.hidden, focus: document.activeElement?.classList.contains("su-tools-toggle") }));
+  const toolbar = await p.evaluate(() => [...document.querySelectorAll(".su-filter-trigger-row > button, .su-filter-trigger-row > .su-tools > button")].filter((b) => !b.hidden).map((b) => b.textContent.trim().replace(/\s+/g, " ")));
+  check("toolbar leads with Filter and Review workspace; Related and Coverage check sit in Tools; Esc closes Tools", /^Filter/.test(toolbar[0]) && toolbar[1] === "Review workspace" && toolItemsOk(toolsItems) && toolsAfter.hidden && toolsAfter.focus, JSON.stringify({ toolbar, toolsItems, toolsAfter }));
+  function toolItemsOk(items) { return items.includes("Related (OpenAlex)") && items.some((t) => /^Coverage check/.test(t)); }
   // Opened marker: a click on a title link is remembered, shown as text, and stored locally. Navigation is cancelled so the page stays.
   await p.evaluate(() => document.addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); }));
   const seenBefore = await p.evaluate(() => document.querySelectorAll(".su-seen-chip").length);
@@ -147,8 +185,9 @@ try {
   await q.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
   await q.waitForSelector(".su-badge", { timeout: 20000 }).catch(() => {});
   await q.waitForTimeout(2000);
-  const custom = await q.locator(".su-custom").count();
-  check("custom journal list adds its badges", custom >= 2, `${custom} custom badges`);
+  // A row shows two preferred lists inline; "Your own list" is not one of them by default, so its badge may sit behind "+N".
+  const custom = await q.locator(".gs_r .su-quality .su-custom, .gs_r .su-badge-more[data-kinds~='custom']").count();
+  check("custom journal list adds its badges", custom >= 2, `${custom} custom badges (inline or behind +N)`);
   const filterBtn = q.locator("button", { hasText: /^Filter/ }).first();
   await filterBtn.click().catch(() => {});
   await q.waitForTimeout(500);

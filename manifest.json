@@ -191,6 +191,7 @@
     {
       "resources": [
         "dist/common/article-page.js",
+        "dist/common/badge-prefs.js",
         "dist/common/bibtex.js",
         "dist/common/claim-signals.js",
         "dist/common/coverage-check.js",
