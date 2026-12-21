@@ -101,6 +101,21 @@
           <label class="row"><input type="checkbox" id="qbFindings" /> ACL Findings</label>
         </div>
 
+        <fieldset class="primary-rankings" id="primaryRankings" aria-describedby="primaryRankingsHint">
+          <legend class="label">Ranking lists shown on each result</legend>
+          <p class="sub" id="primaryRankingsHint">Pick up to two. Each result shows these inline, in this order; every other ranking stays one click away in the result&rsquo;s list of rankings. When a venue is on neither, the result shows its single strongest ranking.</p>
+          <div class="primary-rankings-row">
+            <label class="field">
+              <div class="label">First</div>
+              <select id="primaryRanking1"></select>
+            </label>
+            <label class="field">
+              <div class="label">Second</div>
+              <select id="primaryRanking2"></select>
+            </label>
+          </div>
+        </fieldset>
+
         <div class="label">Author profile stats row</div>
         <p class="sub">Choose which badges and stats appear in the top row on author pages.</p>
         <div class="author-stats-kinds">

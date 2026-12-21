@@ -109,6 +109,31 @@ h2:first-child {
   margin-top: 12px;
 }
 
+.primary-rankings {
+  border: 0;
+  margin: 4px 0 12px;
+  padding: 0;
+  min-width: 0;
+}
+
+.primary-rankings legend {
+  padding: 0;
+}
+
+.primary-rankings-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 12px;
+}
+
+.primary-rankings-row .field {
+  margin-top: 4px;
+}
+
+.primary-rankings-row select {
+  width: 100%;
+}
+
 .label {
   font-size: 12px;
   color: var(--muted);
