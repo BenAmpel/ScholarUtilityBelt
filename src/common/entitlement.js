@@ -95,6 +95,9 @@ export function describeEntitlement({ grandfathered, extpayUser, appPass, now = 
   // and network errors — leaves the user on the free plan.
   if (appPassOk) return { paid: true, tier: "app-pass", purchased: true };
   if (trial) return { paid: true, tier: "trial", purchased: true, trialEndsAt: trialEndsAt(extpayUser.trialStartedAt) };
+  // A trial that has run out: say when, so the plan line can tell "trial ended" from "never tried".
+  const ended = trialPhase(extpayUser, now);
+  if (ended.phase === "ended") return { paid: false, tier: "free", purchased: false, trialEndedAt: ended.endsAt };
   return { paid: false, tier: "free", purchased: false };
 }
 
@@ -181,4 +184,88 @@ export function getEntitlementStatus({ needPurchased = false } = {}) {
       resolve(response || { paid: false, tier: "free", purchased: false });
     });
   });
+}
+
+// ── Trial reminders (day 10 and the day it ends) ────────────────────────────────────────────────────────────────
+// Shown only on the extension's own pages (the popup card and the Options Pro card) and as a short label on the
+// toolbar icon: no "notifications" or "alarms" permission, nothing added to Google Scholar pages, and no request to
+// ExtensionPay (the trial date is read from ExtPay's cached user). Only trials that started after this code first ran
+// get them (PRO_NOTICES_SINCE_KEY), so trials started under 1.5.0 stay a clean comparison group for the funnel.
+
+/** Days before the trial ends when the "ending soon" reminder appears: day 10 of a 14-day trial. */
+export const TRIAL_ENDING_DAYS = 4;
+/** chrome.storage.local key: ms timestamp of the first run of a version with trial reminders. */
+export const PRO_NOTICES_SINCE_KEY = "proNoticesSince";
+/** chrome.storage.local key: which reminders were dismissed or already seen, per trial start. */
+export const PRO_NOTICES_STATE_KEY = "proNotices";
+
+function toMs(value) {
+  if (value == null || value === "") return null;
+  const ms = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Where a user's trial stands: "none" (never started), "active", "ending" (the last TRIAL_ENDING_DAYS days),
+ * "ended", or "paid" (a purchase wins over any trial). `daysLeft` is whole days, rounded up, while a trial runs.
+ */
+export function trialPhase(extpayUser, now = Date.now()) {
+  if (extpayUser?.paid) return { phase: "paid" };
+  const started = toMs(extpayUser?.trialStartedAt);
+  if (started === null) return { phase: "none" };
+  const endsAt = started + TRIAL_DAYS * DAY_MS;
+  if (now >= endsAt) return { phase: "ended", startedAt: started, endsAt };
+  const daysLeft = Math.max(1, Math.ceil((endsAt - now) / DAY_MS));
+  return { phase: daysLeft <= TRIAL_ENDING_DAYS ? "ending" : "active", startedAt: started, endsAt, daysLeft };
+}
+
+/**
+ * The trial reminder to show, or null. `since` is PRO_NOTICES_SINCE_KEY's value: a trial that started before it
+ * gets nothing (unknown `since` also means nothing). `state` is PRO_NOTICES_STATE_KEY's value. `appPassOk` hides
+ * reminders from someone whose App Pass already unlocks Pro.
+ *   { kind: "ending", daysLeft, endsAt, badge: "4d" }  until dismissed
+ *   { kind: "ended", endsAt, badge: "1" }               until seen once or dismissed
+ */
+export function trialNotice(extpayUser, { since, state, appPassOk = false, now = Date.now() } = {}) {
+  // Anyone who has ever bought (a cancelled subscriber included) is past the trial; reminders would read wrong.
+  if (appPassOk || toMs(extpayUser?.paidAt) !== null) return null;
+  const t = trialPhase(extpayUser, now);
+  if (t.phase !== "ending" && t.phase !== "ended") return null;
+  const sinceMs = toMs(since);
+  if (sinceMs === null || t.startedAt < sinceMs) return null;
+  const s = state && typeof state === "object" ? state : {};
+  const id = String(t.startedAt);
+  if (t.phase === "ending") {
+    if (s.endingDismissed === id || s.endedSeen === id) return null;
+    return { kind: "ending", trialId: id, daysLeft: t.daysLeft, endsAt: t.endsAt, badge: `${t.daysLeft}d` };
+  }
+  if (s.endedSeen === id) return null;
+  return { kind: "ended", trialId: id, endsAt: t.endsAt, badge: "1" };
+}
+
+/** The state after a reminder was dismissed ("ending": until the trial ends; "ended": for good). */
+export function dismissTrialNotice(state, notice) {
+  const s = state && typeof state === "object" ? { ...state } : {};
+  if (!notice?.trialId) return s;
+  if (notice.kind === "ending") s.endingDismissed = notice.trialId;
+  if (notice.kind === "ended") s.endedSeen = notice.trialId;
+  return s;
+}
+
+/**
+ * The plain names of the Pro features a grandfathered install keeps free forever, in PRO_FEATURES order.
+ * tests/entitlement.test.mjs checks that every "legacy" id has a name here and that nothing else does.
+ */
+export const LEGACY_FEATURE_NAMES = {
+  compareAuthors: "Author compare",
+  citationLineage: "Idea lineage",
+  extendedBibliometrics: "Extended bibliometrics",
+  narrativeCv: "Research summary",
+  reviewWorkspace: "Review workspace",
+  citationGraph: "Citation graph",
+  popReport: "Publish-or-Perish report",
+};
+
+export function foreverFeatureNames() {
+  return Object.keys(PRO_FEATURES).filter((id) => PRO_FEATURES[id] === "legacy").map((id) => LEGACY_FEATURE_NAMES[id] || id);
 }

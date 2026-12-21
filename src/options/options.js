@@ -24,7 +24,7 @@ import {
 import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, normalizeVenueName } from "../common/quality.js";
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
-import { getEntitlementStatus, TRIAL_DAYS } from "../common/entitlement.js";
+import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { initAskSettings } from "./ask-settings.js";
@@ -1174,6 +1174,17 @@ async function renderProStatus() {
   statusEl.textContent = entitlement.tier === "trial"
     ? `Pro — free trial, ends ${new Date(entitlement.trialEndsAt).toLocaleDateString()}.`
     : labels[entitlement.tier] || labels.free;
+  // The plain list of what an early install keeps, so a lock on a newer tool never reads as something taken away.
+  const foreverEl = document.getElementById("su-pro-forever");
+  if (foreverEl) {
+    foreverEl.replaceChildren(...(entitlement.tier === "grandfathered"
+      ? foreverFeatureNames().map((name) => Object.assign(document.createElement("li"), { textContent: name }))
+      : []));
+    foreverEl.hidden = entitlement.tier !== "grandfathered";
+  }
+  if (!entitlement.purchased && entitlement.trialEndedAt) {
+    statusEl.textContent += ` Your free trial ended on ${new Date(entitlement.trialEndedAt).toLocaleDateString()}.`;
+  }
   if (entitlement.tier === "grandfathered") {
     statusEl.textContent += entitlement.purchased
       ? " Newer Pro features are unlocked too, through a trial, a purchase or App Pass."

@@ -1,0 +1,5 @@
+{
+  "notBefore": "2027-01-19",
+  "reason": "Chrome 1.5.0 (live 2026-12-19) is the funnel baseline, read on 2027-01-18 (change log row b20c8a214f). main already carries the trial reminders, the popup Pro card and the new rating trigger, so no store upload of any build from main before this date. Crash, install or security fixes that cannot wait: build them from the 1.5.0 commit (8d02a78), not from main, and pass --override-hold.",
+  "afterRelease": "Delete this file in the release PR, then log the go-live with the log_change.py command in docs/pro-nudges-release.md."
+}

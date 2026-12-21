@@ -1,0 +1,217 @@
+// The popup's Pro card and trial reminders. Everything here is read from storage the extension already keeps:
+// the `grandfathered` flag, ExtensionPay's cached user (chrome.storage.sync "extensionpay_user") and the App Pass
+// cache. Opening the popup sends nothing to ExtensionPay or anywhere else; the buttons open the extension's own
+// plans page (src/library/pro.html), where the trial and checkout start.
+import {
+  describeEntitlement,
+  dismissTrialNotice,
+  foreverFeatureNames,
+  offlineExtpayUser,
+  trialNotice,
+  trialPhase,
+  PRO_NOTICES_SINCE_KEY,
+  PRO_NOTICES_STATE_KEY,
+  TRIAL_DAYS,
+} from "../common/entitlement.js";
+import { planById, priceSummary } from "../common/pro-plans.js";
+
+const PAID_LABELS = { lifetime: "Lifetime", yearly: "Yearly", monthly: "Monthly", "app-pass": "App Pass" };
+
+function shortDate(ms) {
+  return new Date(ms).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+}
+
+/** "$20 a year, about $1.67 a month" */
+export function yearlyAnchor() {
+  const y = planById("yearly");
+  return `${y.price} ${y.per}, about $${(y.cents / 12 / 100).toFixed(2)} a month`;
+}
+
+/**
+ * What the popup shows, as plain data: { notice, card }. `notice` is a trial reminder (or null); while one shows,
+ * the card is null so the popup never repeats itself. Each has title, body, an optional list, the primary button's
+ * label and, for a notice, the dismiss label.
+ */
+export function proCardModel({ entitlement, extpayUser, notice, now = Date.now() }) {
+  const plans = "See plans";
+  const plansAndTrial = "See plans and the free trial";
+  if (notice?.kind === "ending") {
+    return {
+      notice: {
+        kind: "ending",
+        title: `Your Pro trial ends in ${notice.daysLeft} day${notice.daysLeft === 1 ? "" : "s"}`,
+        body: `It ends on ${shortDate(notice.endsAt)}. After that the Pro tools lock again; your library, badges and free tools stay as they are. Yearly is ${yearlyAnchor()}.`,
+        action: plans,
+        dismiss: "Not now",
+      },
+      card: null,
+    };
+  }
+  if (notice?.kind === "ended") {
+    return {
+      notice: {
+        kind: "ended",
+        title: "Your Pro trial has ended",
+        body: `The Pro tools are locked again. Your library, badges and free tools are unchanged. To keep Pro: ${priceSummary()}.`,
+        action: plans,
+        dismiss: "Dismiss",
+      },
+      card: null,
+    };
+  }
+
+  const tier = entitlement?.tier || "free";
+  const trial = trialPhase(extpayUser, now);
+  const onTrial = trial.phase === "active" || trial.phase === "ending";
+  if (entitlement?.purchased && !onTrial) {
+    const label = PAID_LABELS[tier] || PAID_LABELS[extpayUser?.plan?.nickname] || "Pro";
+    return {
+      notice: null,
+      card: {
+        kind: "paid",
+        title: "Pro is on",
+        body: tier === "grandfathered"
+          ? "Every Pro tool is unlocked, the newer ones included. Thank you for supporting Scholar Utility Belt."
+          : `Plan: ${label}. Thank you for supporting Scholar Utility Belt.`,
+        action: null,
+      },
+    };
+  }
+
+  if (onTrial) {
+    return {
+      notice: null,
+      card: {
+        kind: "trial",
+        title: `Pro trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left`,
+        body: `Ends on ${shortDate(trial.endsAt)}. Yearly is ${yearlyAnchor()}.`,
+        action: plans,
+      },
+    };
+  }
+
+  if (tier === "grandfathered") {
+    return {
+      notice: null,
+      card: {
+        kind: "forever",
+        title: "Yours free forever",
+        body: `You installed before Pro launched, so ${foreverFeatureNames().length} Pro tools stay free for you, in every update. Newer ones, such as reference import, the review grids and the Profile report, need the ${TRIAL_DAYS}-day free trial or a plan.`,
+        list: foreverFeatureNames(),
+        listLabel: "Which tools stay free",
+        action: trial.phase === "ended" ? plans : plansAndTrial,
+      },
+    };
+  }
+
+  return {
+    notice: null,
+    card: {
+      kind: "free",
+      title: "Scholar Utility Belt Pro",
+      body: trial.phase === "ended"
+        ? `Literature-review tools, career documents and library exports. Your free trial has ended; Yearly is ${yearlyAnchor()}.`
+        : `Literature-review tools, career documents and library exports. Try it free for ${TRIAL_DAYS} days with just your email, no card.`,
+      action: trial.phase === "ended" ? plans : plansAndTrial,
+    },
+  };
+}
+
+/** Reads the stored state the card needs. Never rejects; anything unreadable counts as absent. */
+export async function readProState({ local = chrome.storage.local, sync = chrome.storage.sync } = {}) {
+  const [s, l] = await Promise.all([
+    sync.get("extensionpay_user").catch(() => ({})),
+    local.get(["extensionpay_user", "grandfathered", "appPassOptIn", "appPassCache", PRO_NOTICES_SINCE_KEY, PRO_NOTICES_STATE_KEY]).catch(() => ({})),
+  ]);
+  const extpayUser = offlineExtpayUser(s?.extensionpay_user || l?.extensionpay_user || null, null);
+  const appPass = l?.appPassOptIn === true && l?.appPassCache?.status === "ok" ? { status: "ok" } : null;
+  return {
+    extpayUser,
+    grandfathered: l?.grandfathered === true,
+    appPass,
+    since: l?.[PRO_NOTICES_SINCE_KEY],
+    noticeState: l?.[PRO_NOTICES_STATE_KEY],
+  };
+}
+
+function el(doc, tag, className, text) {
+  const node = doc.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function fill(doc, root, part, { onAction, onDismiss }) {
+  root.replaceChildren();
+  const titleId = `${root.id}Title`;
+  const title = el(doc, "div", "pro-title", part.title);
+  title.id = titleId;
+  root.setAttribute("aria-labelledby", titleId);
+  root.append(title, el(doc, "p", "pro-sub", part.body));
+  if (part.list?.length) {
+    // Folded by default: most popup users are early installs, and the card should not push the settings away.
+    const details = el(doc, "details", "pro-details");
+    details.append(el(doc, "summary", null, part.listLabel || "Details"));
+    const ul = el(doc, "ul", "pro-list");
+    for (const item of part.list) ul.append(el(doc, "li", null, item));
+    details.append(ul);
+    root.append(details);
+  }
+  if (part.action || part.dismiss) {
+    const row = el(doc, "div", "pro-actions");
+    if (part.action) {
+      const b = el(doc, "button", "pro-primary", part.action);
+      b.type = "button";
+      b.addEventListener("click", onAction);
+      row.append(b);
+    }
+    if (part.dismiss) {
+      const d = el(doc, "button", "rating-text-btn", part.dismiss);
+      d.type = "button";
+      d.addEventListener("click", onDismiss);
+      row.append(d);
+    }
+    root.append(row);
+  }
+  root.hidden = false;
+}
+
+/**
+ * Fills #proNotice or #proCard. Returns true when a trial reminder is showing, so the rating card stays away.
+ * An "ended" reminder counts as seen the first time it is shown, so it does not come back.
+ */
+export async function initProCard({ doc = document, local = chrome.storage.local, sync = chrome.storage.sync,
+  runtime = chrome.runtime, action = chrome.action, closeWindow = () => window.close(), now = Date.now() } = {}) {
+  const noticeEl = doc.getElementById("proNotice");
+  const cardEl = doc.getElementById("proCard");
+  if (!noticeEl || !cardEl) return false;
+  let st;
+  try {
+    st = await readProState({ local, sync });
+  } catch {
+    return false;
+  }
+  const entitlement = describeEntitlement({ grandfathered: st.grandfathered, extpayUser: st.extpayUser, appPass: st.appPass, now });
+  const notice = trialNotice(st.extpayUser, { since: st.since, state: st.noticeState, appPassOk: !!st.appPass, now });
+  const model = proCardModel({ entitlement, extpayUser: st.extpayUser, notice, now });
+  const openPlans = () => {
+    try { runtime.sendMessage({ action: "openUpsellModal" }); } catch { /* the popup closes either way */ }
+    closeWindow();
+  };
+  const settle = async () => {
+    try {
+      await local.set({ [PRO_NOTICES_STATE_KEY]: dismissTrialNotice(st.noticeState, notice) });
+      await action?.setBadgeText?.({ text: "" });
+    } catch { /* shown again next time, which is harmless */ }
+  };
+  if (model.notice) {
+    fill(doc, noticeEl, model.notice, {
+      onAction: openPlans,
+      onDismiss: async () => { noticeEl.hidden = true; await settle(); },
+    });
+    if (notice.kind === "ended") await settle();
+    return true;
+  }
+  if (model.card) fill(doc, cardEl, model.card, { onAction: openPlans, onDismiss: () => {} });
+  return false;
+}

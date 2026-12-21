@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   parseArgs, compareVersions, checklistHashes, checkFiles, releaseFiles, loadCredentials, missingCredentials,
-  secretValues, redact, amoJwt, chromeClient, edgeClient, amoClient, plan, run, sha256, STORES,
+  secretValues, redact, amoJwt, chromeClient, edgeClient, amoClient, plan, run, sha256, STORES, releaseHold,
 } from "../scripts/publish_stores.mjs";
 
 const SECRETS = {
@@ -334,5 +334,54 @@ describe("plan and run", () => {
       assert.match(out, /chrome: uploaded the package \(SUCCESS\)/);
       assert.match(out, /firefox: package validated/);
     } finally { fx.cleanup(); }
+  });
+});
+
+describe("release hold (release-hold.json)", () => {
+  const writeHold = (root, body) => writeFileSync(path.join(root, "release-hold.json"), typeof body === "string" ? body : JSON.stringify(body));
+  it("holds before notBefore, lifts on the day, and treats a broken file as held", () => {
+    const fx = fixture();
+    try {
+      assert.equal(releaseHold(fx.root), null, "no file, no hold");
+      writeHold(fx.root, { notBefore: "2027-01-19", reason: "baseline" });
+      assert.deepEqual(releaseHold(fx.root, new Date("2027-01-18T23:00:00Z")), { notBefore: "2027-01-19", reason: "baseline" });
+      assert.equal(releaseHold(fx.root, new Date("2027-01-19T00:00:00Z")), null);
+      writeHold(fx.root, "{not json");
+      assert.equal(releaseHold(fx.root, new Date("2030-01-01")).notBefore, "unknown");
+      writeHold(fx.root, { reason: "no date" });
+      assert.equal(releaseHold(fx.root, new Date("2030-01-01")).notBefore, "unknown");
+    } finally { fx.cleanup(); }
+  });
+  it("an upload during a hold sends nothing unless overridden, and the override is logged", async () => {
+    const fx = fixture();
+    try {
+      writeHold(fx.root, { notBefore: "2027-01-19", reason: "baseline" });
+      const f = mockFetch([]);
+      const lines = [];
+      const code = await run({ ...parseArgs(["--upload", "all", "--submit"]), credentials: credFile(fx.root) },
+        { root: fx.root, today: new Date("2027-01-05"), env: {}, live: {}, readManifest: fx.readManifest, fetch: f, sleep: noSleep, log: (s) => lines.push(s) });
+      assert.equal(code, 1);
+      assert.equal(f.calls.length, 0);
+      assert.match(lines.join("\n"), /Release hold: no upload before 2027-01-19/);
+      assert.match(lines.join("\n"), /Nothing was uploaded \(release hold/);
+
+      const f2 = mockFetch([
+        ["POST", /oauth2/, () => json({ access_token: "ya29.tok" })],
+        ["PUT", /\/upload\/chromewebstore\//, () => json({ uploadState: "SUCCESS" })],
+      ]);
+      const lines2 = [];
+      const code2 = await run({ ...parseArgs(["--upload", "chrome", "--override-hold", "crash fix built from 1.5.0"]), credentials: credFile(fx.root) },
+        { root: fx.root, today: new Date("2027-01-05"), env: {}, live: {}, readManifest: fx.readManifest, fetch: f2, sleep: noSleep, log: (s) => lines2.push(s) });
+      assert.equal(code2, 0);
+      assert.match(lines2.join("\n"), /Release hold overridden: crash fix built from 1\.5\.0/);
+    } finally { fx.cleanup(); }
+  });
+  it("--override-hold needs a reason", () => {
+    assert.throws(() => parseArgs(["--upload", "chrome", "--override-hold"]), /needs a value/);
+  });
+  it("the repo's own hold keeps main off the stores until the funnel is read", () => {
+    const hold = releaseHold(undefined, new Date("2027-01-18T12:00:00Z"));
+    if (hold === null) return; // the release PR deletes release-hold.json; then there is nothing to check
+    assert.equal(hold.notBefore >= "2027-01-19", true);
   });
 });

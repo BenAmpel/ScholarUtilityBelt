@@ -42,11 +42,12 @@ export const USAGE = `usage: node scripts/publish_stores.mjs [--upload chrome,ed
   --credentials FILE     credentials JSON (default ~/.config/scholar-belt/store-credentials.json)
   --release-notes FILE   Firefox release notes and Edge certification notes (default output/firefox-store/release-notes.txt)
   --approval-notes FILE  AMO notes to reviewer (default output/firefox-store/SOURCE-NOTES.txt)
-  --offline              do not read the stores' public listings for their current version`;
+  --offline              do not read the stores' public listings for their current version
+  --override-hold REASON upload even though release-hold.json says not yet (say why; see that file)`;
 
 export function parseArgs(argv) {
   const opts = { upload: [], submit: false, only: null, version: null, credentials: null, releaseNotes: null,
-    approvalNotes: null, offline: false, help: false };
+    approvalNotes: null, offline: false, help: false, overrideHold: null };
   const value = (v, flag) => { if (!v || v.startsWith("--")) throw new Error(`${flag} needs a value`); return v; };
   const list = (v, flag) => {
     value(v, flag);
@@ -64,6 +65,7 @@ export function parseArgs(argv) {
     else if (a === "--release-notes") opts.releaseNotes = value(argv[++i], a);
     else if (a === "--approval-notes") opts.approvalNotes = value(argv[++i], a);
     else if (a === "--offline") opts.offline = true;
+    else if (a === "--override-hold") opts.overrideHold = value(argv[++i], a);
     else if (a === "--help" || a === "-h") opts.help = true;
     else throw new Error(`unknown argument ${a}`);
   }
@@ -383,10 +385,26 @@ export function formatReport(report, opts) {
   return lines.join("\n");
 }
 
+// A dated hold on store uploads (release-hold.json at the repo root, when present). The file is how main says
+// "this code must not ship yet"; delete it in the release PR. Returns null when nothing is held.
+export function releaseHold(root = ROOT, today = new Date()) {
+  const file = path.join(root, "release-hold.json");
+  if (!fs.existsSync(file)) return null;
+  let hold;
+  try { hold = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { notBefore: "unknown", reason: "release-hold.json is not valid JSON" }; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(hold?.notBefore))) return { notBefore: "unknown", reason: "release-hold.json has no valid notBefore date" };
+  const day = today.toISOString().slice(0, 10);
+  return day < hold.notBefore ? { notBefore: hold.notBefore, reason: String(hold.reason || "") } : null;
+}
+
 export async function run(opts, { log = console.log, fetch = globalThis.fetch, sleep = defaultSleep, ...deps } = {}) {
   const report = await plan(opts, deps);
   log(formatReport(report, opts));
+  const hold = releaseHold(deps.root, deps.today);
+  if (hold) log(`\nRelease hold: no upload before ${hold.notBefore}. ${hold.reason}`);
   if (opts.dryRun) return report.ready ? 0 : 1;
+  if (hold && !opts.overrideHold) { log("Nothing was uploaded (release hold; --override-hold REASON to go ahead anyway)."); return 1; }
+  if (hold) log(`Release hold overridden: ${opts.overrideHold}`);
   if (!report.ready) { log("Nothing was uploaded."); return 1; }
   const secrets = secretValues(report.creds);
   let failed = 0;

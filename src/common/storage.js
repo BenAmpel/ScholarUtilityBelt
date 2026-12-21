@@ -1,5 +1,6 @@
 // Centralized storage helpers.
 // Design goal: no network calls; everything is derived from the currently loaded Scholar DOM.
+import { recordWin } from "./rating-prompt.js";
 
 // ── Write ordering ───────────────────────────────────────────────────────────
 // Almost every setter below reads a whole map, changes one entry and writes the map back.
@@ -382,6 +383,8 @@ export async function upsertPaper(paper) {
       };
       savedPapers[paper.key] = merged;
       await chrome.storage.local.set({ savedPapers });
+      // A paper saved for the first time is a success the popup's rating card waits for. Local, never throws.
+      if (!existing) recordWin().catch(() => {});
       return merged;
     });
   } catch (e) {
