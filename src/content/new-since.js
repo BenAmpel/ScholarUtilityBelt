@@ -7,7 +7,8 @@
  *
  * Per page load the stored memory is read once and kept as a snapshot. What is new is always worked
  * out against that snapshot, so calling again (after a redraw, or when more rows load) gives the same
- * answer and never clears markers already shown. Each row's keys are recorded once.
+ * answer and never clears markers already shown. Each row's keys are recorded once per page load.
+ * Reloads within the same visit (see VISIT_GAP_MS) keep showing the same rows as new.
  *
  * The marker is quiet text, "New", with no colour alarm and no animation. One "Hide" button next to the
  * first marker removes them all for the rest of the page. Styles: new-since.css.
@@ -55,9 +56,18 @@ function dismissAll() {
   page.dismissed = true;
   for (const wrap of page.wraps.values()) if (typeof wrap.remove === "function") wrap.remove();
   page.wraps.clear();
+  page.hide = null;
 }
 
-function drawMarker(doc, host, withHide) {
+// True while the Hide button is still in the page (its row may have been replaced since).
+function hideIsLive() {
+  const btn = page?.hide;
+  if (!btn) return false;
+  if (typeof btn.isConnected === "boolean") return btn.isConnected;
+  return !!btn.parentNode?.parentNode;
+}
+
+function drawMarker(doc, host) {
   const existing = page.wraps.get(host);
   if (existing && existing.parentNode === host) return false;
   const wrap = doc.createElement("span");
@@ -69,7 +79,7 @@ function drawMarker(doc, host, withHide) {
   chip.title = NEW_ARIA;
   chip.textContent = NEW_LABEL;
   wrap.appendChild(chip);
-  if (withHide) {
+  if (!hideIsLive()) {
     const hide = doc.createElement("button");
     hide.type = "button";
     hide.className = "su-new-since-hide";
@@ -80,6 +90,7 @@ function drawMarker(doc, host, withHide) {
       dismissAll();
     });
     wrap.appendChild(hide);
+    page.hide = hide;
   }
   host.insertAdjacentElement("afterbegin", wrap);
   page.wraps.set(host, wrap);
@@ -104,20 +115,20 @@ export async function applyNewSinceMarkers(rows, query, opts = {}) {
   const start = pageStart(params);
   if (!id || !storage || !doc || !Array.isArray(rows) || !rows.length) return 0;
   if (!page || page.id !== id || page.start !== start) {
-    page = { id, start, snapshot: readMemory(storage), recorded: new Set(), dismissed: false, wraps: new Map() };
+    page = { id, start, snapshot: readMemory(storage), recorded: new Set(), dismissed: false, wraps: new Map(), hide: null };
   }
   const current = page;
   const snapshot = await current.snapshot;
   const items = rows
     .map((row) => ({ row, keys: row ? seenKeys(row) : [] }))
     .filter((x) => x.keys.length);
-  const fresh = newSinceLastVisit(id, items.map((x) => x.keys), snapshot, start);
+  const now = opts.now ?? Date.now();
+  const fresh = newSinceLastVisit(id, items.map((x) => x.keys), snapshot, start, now);
 
   // Record only rows this page load has not recorded yet; re-read inside the lock so other tabs' visits are kept.
   const toRecord = items.filter((x) => !current.recorded.has(x.keys[0]));
   if (toRecord.length) {
     for (const x of toRecord) current.recorded.add(x.keys[0]);
-    const now = opts.now ?? Date.now();
     try {
       await withStorageLock(QUERY_MEMORY_KEY, async () => {
         const stored = await readMemory(storage);
@@ -134,7 +145,7 @@ export async function applyNewSinceMarkers(rows, query, opts = {}) {
     if (!fresh.has(x.keys[0])) continue;
     const host = hostOf(x.row);
     if (!host || typeof host.insertAdjacentElement !== "function") continue;
-    drawMarker(doc, host, current.wraps.size === 0);
+    drawMarker(doc, host);
     marked += 1;
   }
   return marked;

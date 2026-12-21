@@ -1427,7 +1427,7 @@ export function createReviewWorkspace(deps) {
                     ${safeHref(r.p.url) ? `<a href="${escapeHtml(safeHref(r.p.url))}" target="_blank" rel="noopener">${escapeHtml(r.p.title || "Untitled")}</a>` : escapeHtml(r.p.title || "Untitled")}
                   </span>
                   <span class="su-review-meta">${r.p.year || "—"} · ${r.p.citations || 0} cites · score ${r.score}</span>
-                  ${r.id === resumeKey ? '<span class="su-review-muted" data-review-last-screened>Last screened</span>' : ""}
+                  ${r.id === resumeKey ? '<span class="su-review-muted" data-review-last-screened>Where you left off</span>' : ""}
                   <span class="su-review-badges">
                     <span class="su-review-status ${statusClass}">${r.status}</span>
                     ${suggestion ? `<span class="su-review-suggest su-review-suggest-${suggestion}">AI: ${suggestion}</span>` : ""}
