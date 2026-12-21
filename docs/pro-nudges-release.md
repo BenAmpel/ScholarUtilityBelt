@@ -20,10 +20,14 @@ A crash, install or security fix that cannot wait should be built from the 1.5.0
   (`proNoticesSince`), so 1.5.0-era trials stay the comparison group. There is no `notifications` or `alarms`
   permission, nothing is added to Scholar pages, and nothing is sent to ExtensionPay: the trial date comes from
   ExtPay's cached user.
-- **Pro card in the popup.** It shows the plan status for each tier (free, trial, paid, App Pass, early install),
-  and its button opens the extension's own plans page. Price anchor: "$20 a year, about $1.67 a month".
-- **"Yours free forever" list.** Installs from before Pro launched (24 September 2026) see the seven original Pro
-  tools by name in the popup and on the Options Pro card, plus a plain line about which newer tools need a plan.
+- **Pro card in the popup, direct buy first.** Every buyer so far bought directly (ExtensionPay on 2026-12-20:
+  13 trials in 90 days, none paid; 3 direct purchases). So for anyone who has not bought, the card shows the
+  prices as plain text ("Pro: $20 a year, $40 once, or $3 a month", taken from `PRO_PLANS`) and a "See plans and
+  buy" button that opens the extension's own plans page (Yearly preselected, direct Stripe checkout). "Try free
+  for 14 days" stays as a secondary link while the trial is unused. Buyers see a short "Pro is on" line.
+- **"Yours free forever" list.** Installs from before Pro launched (24 September 2026) see "Your early features
+  stay free forever", with the seven tools in a folded list in the popup (and listed on the Options Pro card).
+  The buy button is framed as unlocking the newer tools.
   The career citation rank (top-2% data) is free for everyone and is not on any Pro list.
 - **1.5.0-era trials see nothing new.** A trial that started before the new version first ran gets no reminder,
   no trial card and no "trial ended" line for 21 days from its start (`inBaselineFollowUp`), the funnel's
@@ -44,7 +48,7 @@ A crash, install or security fix that cannot wait should be built from the 1.5.0
 4. On the day it goes live, log it:
 
    ```bash
-   python3 ~/.purplelink/insights/changelog/log_change.py add --date YYYY-MM-DD --area extension --what 'Scholar Utility Belt: trial day-10 and expiry notices, Pro status card in the popup, permanent-access list for early users' --affected 'users whose trial starts on or after the release' --comparison 'trials started 2026-12-21 to the release (no notices); prices, listing, permissions, free tier unchanged' --metric 'trial-to-paid (ExtensionPay); guardrails uninstalls/day, new 1-2 star ratings'
+   python3 ~/.purplelink/insights/changelog/log_change.py add --date YYYY-MM-DD --area extension --what 'Scholar Utility Belt: trial day-10 and expiry notices, popup Pro card with direct-buy button, permanent-access list for early users' --affected 'everyone who opens the popup (Pro card, direct-buy button); trial reminders only for trials starting on or after the release' --comparison 'trials started 2026-12-21 to the release (no notices); prices, listing, permissions, free tier unchanged' --metric 'direct purchases per weekly user and trial-to-paid (ExtensionPay); guardrails uninstalls/day, new 1-2 star ratings'
    ```
 
 5. Read two numbers, not one: trial-to-paid, and payers per weekly user. The popup card will bring in more,

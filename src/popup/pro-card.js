@@ -14,12 +14,21 @@ import {
   PRO_NOTICES_STATE_KEY,
   TRIAL_DAYS,
 } from "../common/entitlement.js";
-import { planById, priceSummary } from "../common/pro-plans.js";
+import { planById } from "../common/pro-plans.js";
 
 const PAID_LABELS = { lifetime: "Lifetime", yearly: "Yearly", monthly: "Monthly", "app-pass": "App Pass" };
 
 function shortDate(ms) {
   return new Date(ms).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+}
+
+export const BUY_LABEL = "See plans and buy";
+export const TRIAL_LABEL = `Try free for ${TRIAL_DAYS} days`;
+
+/** "Pro: $20 a year, $40 once, or $3 a month", read from PRO_PLANS so it cannot drift from the plans page. */
+export function directBuyPrices() {
+  const [y, l, m] = ["yearly", "lifetime", "monthly"].map(planById);
+  return `Pro: ${y.price} ${y.per}, ${l.price} ${l.per}, or ${m.price} ${m.per}`;
 }
 
 /** "$20 a year, about $1.67 a month" */
@@ -36,15 +45,18 @@ export function yearlyAnchor() {
 export function proCardModel({ entitlement, extpayUser, notice, since, now = Date.now() }) {
   // A trial from the 1.5.0 measurement window sees what 1.5.0 showed in the popup: nothing about Pro.
   if (!notice && inBaselineFollowUp(extpayUser, since, now)) return { notice: null, card: null };
-  const plans = "See plans";
-  const plansAndTrial = "See plans and the free trial";
+  // Every buyer so far bought straight from the plans page, so the card leads with the prices and a buy button; the
+  // trial stays as a secondary link while it is unused (Ben, 2026-12-20).
+  const buy = BUY_LABEL;
+  const prices = directBuyPrices();
   if (notice?.kind === "ending") {
     return {
       notice: {
         kind: "ending",
         title: `Your Pro trial ends in ${notice.daysLeft} day${notice.daysLeft === 1 ? "" : "s"}`,
-        body: `It ends on ${shortDate(notice.endsAt)}. After that the Pro tools lock again; your library, badges and free tools stay as they are. Yearly is ${yearlyAnchor()}.`,
-        action: plans,
+        body: `It ends on ${shortDate(notice.endsAt)}. After that the Pro tools lock again; your library, badges and free tools stay as they are.`,
+        prices,
+        action: buy,
         dismiss: "Not now",
       },
       card: null,
@@ -55,8 +67,9 @@ export function proCardModel({ entitlement, extpayUser, notice, since, now = Dat
       notice: {
         kind: "ended",
         title: "Your Pro trial has ended",
-        body: `The Pro tools are locked again. Your library, badges and free tools are unchanged. To keep Pro: ${priceSummary()}.`,
-        action: plans,
+        body: "The Pro tools are locked again. Your library, badges and free tools are unchanged.",
+        prices,
+        action: buy,
         dismiss: "Dismiss",
       },
       card: null,
@@ -80,6 +93,8 @@ export function proCardModel({ entitlement, extpayUser, notice, since, now = Dat
       },
     };
   }
+  // Offered only while the trial has never been started.
+  const trialLink = trial.phase === "none" ? TRIAL_LABEL : null;
 
   if (onTrial) {
     return {
@@ -87,8 +102,9 @@ export function proCardModel({ entitlement, extpayUser, notice, since, now = Dat
       card: {
         kind: "trial",
         title: `Pro trial: ${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left`,
-        body: `Ends on ${shortDate(trial.endsAt)}. Yearly is ${yearlyAnchor()}.`,
-        action: plans,
+        body: `Ends on ${shortDate(trial.endsAt)}. To keep Pro after that, buy a plan.`,
+        prices,
+        action: buy,
       },
     };
   }
@@ -98,11 +114,13 @@ export function proCardModel({ entitlement, extpayUser, notice, since, now = Dat
       notice: null,
       card: {
         kind: "forever",
-        title: "Yours free forever",
-        body: `You installed before Pro launched, so ${foreverFeatureNames().length} Pro tools stay free for you, in every update. Newer ones, such as reference import, the review grids and the Profile report, need the ${TRIAL_DAYS}-day free trial or a plan.`,
+        title: "Your early features stay free forever",
+        body: "Newer tools, such as reference import, the review grids and the Profile report, come with Pro.",
         list: foreverFeatureNames(),
-        listLabel: "Which tools stay free",
-        action: trial.phase === "ended" ? plans : plansAndTrial,
+        listLabel: "Which features stay free",
+        prices,
+        action: buy,
+        trialLink,
       },
     };
   }
@@ -113,9 +131,11 @@ export function proCardModel({ entitlement, extpayUser, notice, since, now = Dat
       kind: "free",
       title: "Scholar Utility Belt Pro",
       body: trial.phase === "ended"
-        ? `Literature-review tools, career documents and library exports. Your free trial has ended; Yearly is ${yearlyAnchor()}.`
-        : `Literature-review tools, career documents and library exports. Try it free for ${TRIAL_DAYS} days with just your email, no card.`,
-      action: trial.phase === "ended" ? plans : plansAndTrial,
+        ? "Literature-review tools, career documents and library exports. Your free trial has ended."
+        : "Literature-review tools, career documents and library exports.",
+      prices,
+      action: buy,
+      trialLink,
     },
   };
 }
@@ -144,7 +164,7 @@ function el(doc, tag, className, text) {
   return node;
 }
 
-function fill(doc, root, part, { onAction, onDismiss }) {
+function fill(doc, root, part, { onAction, onDismiss, onTrial = () => {} }) {
   root.replaceChildren();
   const titleId = `${root.id}Title`;
   const title = el(doc, "div", "pro-title", part.title);
@@ -160,13 +180,20 @@ function fill(doc, root, part, { onAction, onDismiss }) {
     details.append(ul);
     root.append(details);
   }
-  if (part.action || part.dismiss) {
+  if (part.prices) root.append(el(doc, "p", "pro-prices", part.prices));
+  if (part.action || part.dismiss || part.trialLink) {
     const row = el(doc, "div", "pro-actions");
     if (part.action) {
       const b = el(doc, "button", "pro-primary", part.action);
       b.type = "button";
       b.addEventListener("click", onAction);
       row.append(b);
+    }
+    if (part.trialLink) {
+      const t = el(doc, "button", "rating-text-btn", part.trialLink);
+      t.type = "button";
+      t.addEventListener("click", () => onTrial(t));
+      row.append(t);
     }
     if (part.dismiss) {
       const d = el(doc, "button", "rating-text-btn", part.dismiss);
@@ -215,6 +242,22 @@ export async function initProCard({ doc = document, local = chrome.storage.local
     if (notice.kind === "ended") await settle();
     return true;
   }
-  if (model.card) fill(doc, cardEl, model.card, { onAction: openPlans, onDismiss: () => {} });
+  // The trial link asks the service worker to open ExtensionPay's trial page: the first request to ExtensionPay
+  // happens on this click, as it does from the plans page.
+  const startTrial = (button) => {
+    button.disabled = true;
+    try {
+      runtime.sendMessage({ action: "startTrial" }, (res) => {
+        if (res?.ok) { closeWindow(); return; }
+        button.disabled = false;
+        button.textContent = res?.reason === "already_used"
+          ? "The free trial was already used"
+          : "Could not open the trial page; try the plans page";
+      });
+    } catch {
+      button.disabled = false;
+    }
+  };
+  if (model.card) fill(doc, cardEl, model.card, { onAction: openPlans, onDismiss: () => {}, onTrial: startTrial });
   return false;
 }

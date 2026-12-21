@@ -8,7 +8,8 @@ import {
   trialPhase, trialNotice, dismissTrialNotice, foreverFeatureNames, describeEntitlement, offlineExtpayUser,
   inBaselineFollowUp, BASELINE_FOLLOW_DAYS,
 } from "../src/common/entitlement.js";
-import { proCardModel, readProState, yearlyAnchor } from "../src/popup/pro-card.js";
+import { proCardModel, readProState, yearlyAnchor, directBuyPrices, BUY_LABEL, TRIAL_LABEL } from "../src/popup/pro-card.js";
+import { planById } from "../src/common/pro-plans.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const RELEASE = Date.UTC(2027, 0, 20, 12); // when the new version first ran on this install
@@ -102,43 +103,75 @@ describe("describeEntitlement says when a trial ended", () => {
 
 describe("the popup's Pro card", () => {
   const model = (o) => proCardModel({ now: START + DAY, since: RELEASE, ...o });
-  it("a reminder replaces the card, with a dismiss button", () => {
+  const PRICES = "Pro: $20 a year, $40 once, or $3 a month";
+  it("prices come from PRO_PLANS, in the order Yearly, Lifetime, Monthly", () => {
+    assert.equal(directBuyPrices(), PRICES);
+    const y = planById("yearly"), l = planById("lifetime"), m = planById("monthly");
+    assert.equal(directBuyPrices(), `Pro: ${y.price} ${y.per}, ${l.price} ${l.per}, or ${m.price} ${m.per}`);
+    assert.equal(BUY_LABEL, "See plans and buy");
+    assert.equal(TRIAL_LABEL, `Try free for ${TRIAL_DAYS} days`);
+  });
+  it("a reminder replaces the card, with prices, the buy button and a dismiss button", () => {
     const n = trialNotice(user(), { since: RELEASE, now: START + 11 * DAY });
     const m = model({ entitlement: { tier: "trial", purchased: true }, extpayUser: user(), notice: n, now: START + 11 * DAY });
     assert.equal(m.card, null);
     assert.equal(m.notice.title, "Your Pro trial ends in 3 days");
+    assert.equal(m.notice.prices, PRICES);
+    assert.equal(m.notice.action, BUY_LABEL);
     assert.equal(m.notice.dismiss, "Not now");
     assert.match(m.notice.body, /library, badges and free tools stay as they are/);
     const e = model({ entitlement: { tier: "free" }, extpayUser: user(), notice: { kind: "ended", endsAt: START + TRIAL_DAYS * DAY } });
     assert.equal(e.notice.title, "Your Pro trial has ended");
-    assert.match(e.notice.body, /\$3 a month, \$20 a year or \$40 once/);
+    assert.equal(e.notice.prices, PRICES);
+    assert.equal(e.notice.action, BUY_LABEL);
   });
-  it("grandfathered installs see the forever list and what needs a plan", () => {
+  it("grandfathered: one plain line, the list folded, buy framed as the newer features, trial link while unused", () => {
     const m = model({ entitlement: { tier: "grandfathered", purchased: false }, extpayUser: null });
     assert.equal(m.card.kind, "forever");
-    assert.equal(m.card.title, "Yours free forever");
+    assert.equal(m.card.title, "Your early features stay free forever");
+    assert.match(m.card.body, /^Newer tools, such as reference import.*come with Pro\.$/);
     assert.deepEqual(m.card.list, foreverFeatureNames());
-    assert.match(m.card.body, /7 Pro tools stay free for you/);
-    assert.match(m.card.body, /reference import/);
-    assert.equal(m.card.action, "See plans and the free trial");
+    assert.equal(m.card.prices, PRICES);
+    assert.equal(m.card.action, BUY_LABEL);
+    assert.equal(m.card.trialLink, TRIAL_LABEL);
+    const used = model({ entitlement: { tier: "grandfathered", purchased: false }, extpayUser: user(), now: START + 40 * DAY });
+    assert.equal(used.card.trialLink, null, "no trial link once the trial was used");
   });
   it("free, trial, paid and ended-trial states", () => {
-    assert.equal(model({ entitlement: { tier: "free", purchased: false }, extpayUser: { paid: false } }).card.kind, "free");
+    const free = model({ entitlement: { tier: "free", purchased: false }, extpayUser: { paid: false } });
+    assert.equal(free.card.kind, "free");
+    assert.equal(free.card.prices, PRICES);
+    assert.equal(free.card.action, BUY_LABEL);
+    assert.equal(free.card.trialLink, TRIAL_LABEL);
     const t = model({ entitlement: { tier: "trial", purchased: true }, extpayUser: user() });
     assert.equal(t.card.title, `Pro trial: ${TRIAL_DAYS - 1} days left`);
-    assert.match(t.card.body, /about \$1\.67 a month/);
+    assert.equal(t.card.prices, PRICES);
+    assert.equal(t.card.action, BUY_LABEL);
+    assert.equal(t.card.trialLink, undefined);
     const gfTrial = model({ entitlement: { tier: "grandfathered", purchased: true }, extpayUser: user() });
     assert.equal(gfTrial.card.kind, "trial", "a grandfathered user on a trial sees the trial, not 'Pro is on'");
-    assert.equal(model({ entitlement: { tier: "yearly", purchased: true }, extpayUser: { paid: true } }).card.body, "Plan: Yearly. Thank you for supporting Scholar Utility Belt.");
+    const yearly = model({ entitlement: { tier: "yearly", purchased: true }, extpayUser: { paid: true } });
+    assert.equal(yearly.card.body, "Plan: Yearly. Thank you for supporting Scholar Utility Belt.");
+    assert.equal(yearly.card.action, null);
+    assert.equal(yearly.card.prices, undefined, "buyers see no prices");
     assert.equal(model({ entitlement: { tier: "paid", purchased: true }, extpayUser: { paid: true } }).card.kind, "paid");
     assert.equal(model({ entitlement: { tier: "grandfathered", purchased: true }, extpayUser: { paid: true, plan: { nickname: "lifetime" } } }).card.kind, "paid");
     assert.equal(model({ entitlement: { tier: "app-pass", purchased: true }, extpayUser: null }).card.action, null);
     const lapsed = model({ entitlement: { tier: "free", purchased: false }, extpayUser: user(), now: START + 30 * DAY });
-    assert.equal(lapsed.card.action, "See plans");
+    assert.equal(lapsed.card.action, BUY_LABEL);
+    assert.equal(lapsed.card.trialLink, null);
     assert.match(lapsed.card.body, /free trial has ended/);
   });
   it("the price anchor follows the plan table", () => {
     assert.equal(yearlyAnchor(), "$20 a year, about $1.67 a month");
+  });
+  it("the buy button opens the extension's own plans page; the trial link asks the worker to start the trial", () => {
+    const src = readFileSync(new URL("../src/popup/pro-card.js", import.meta.url), "utf8");
+    assert.match(src, /const openPlans = \(\) => \{\s*try \{ runtime\.sendMessage\(\{ action: "openUpsellModal" \}\)/);
+    assert.match(src, /onAction: openPlans/);
+    assert.match(src, /sendMessage\(\{ action: "startTrial" \}/);
+    const sw = readFileSync(new URL("../src/sw.js", import.meta.url), "utf8");
+    assert.match(sw, /msg\?\.action === "openUpsellModal"[\s\S]{0,600}src\/library\/pro\.html/);
   });
 });
 
