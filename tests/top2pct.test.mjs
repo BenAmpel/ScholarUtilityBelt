@@ -31,6 +31,24 @@ describe("top2pct names", () => {
     assert.deepEqual(split("Jane Doe, PhD"), { surname: "doe", given: ["jane"] });
     assert.deepEqual(core.splitDatasetName("Smith, John, Jr."), { surname: "smith", given: ["john"] });
   });
+  it("keeps the surnames Ma, Ba and Pe, and still strips the degrees", () => {
+    assert.deepEqual(split("Yong Ma"), { surname: "ma", given: ["yong"] });
+    assert.deepEqual(split("Kwan-Liu Ma"), { surname: "ma", given: ["kwanliu"] });
+    assert.deepEqual(split("Wei Ying Ma"), { surname: "ma", given: ["wei", "ying"] });
+    assert.deepEqual(split("Yong MA"), { surname: "ma", given: ["yong"] });
+    assert.deepEqual(split("WEI YING MA"), { surname: "ma", given: ["wei", "ying"] });
+    assert.deepEqual(split("Dr. Sulin Ba"), { surname: "ba", given: ["sulin"] });
+    assert.deepEqual(split("Win Pe"), { surname: "pe", given: ["win"] });
+    assert.deepEqual(split("Yong Ma PhD"), { surname: "ma", given: ["yong"] });
+    for (const s of ["Wei Ying Ma MA", "Wei Ying Ma BA", "Wei Ying Ma BA MA", "Wei Ying Ma PhD"]) {
+      assert.deepEqual(split(s), { surname: "ma", given: ["wei", "ying"] }, s);
+    }
+    assert.deepEqual(split("Patrick C. Ma MA"), { surname: "ma", given: ["patrick", "c"] });
+    assert.deepEqual(split("Yong Ma, MA"), { surname: "ma", given: ["yong"] });
+    for (const s of ["Jane Smith MA", "Jane Smith BA MA", "Jane Smith PE", "Jane Smith PhD", "Jane Smith, MA"]) {
+      assert.deepEqual(split(s), { surname: "smith", given: ["jane"] }, s);
+    }
+  });
   it("joins a particle to the surname only when two tokens precede the last", () => {
     assert.deepEqual(split("Di Wang"), { surname: "wang", given: ["di"] });
     assert.deepEqual(split("Ludwig van Beethoven"), { surname: "vanbeethoven", given: ["ludwig"] });
@@ -152,6 +170,21 @@ describe("top2pct data file", () => {
 });
 
 describe("top2pct match gate", () => {
+  it("finds the people named Ma and Ba under their own surname", () => {
+    const db = loadShipped();
+    let total = 0, found = 0;
+    for (let i = 0; i < db.size; i++) {
+      const m = /^(Ma|Ba), (.+)$/.exec(db.people.name[i]);
+      if (!m || db.people.inst[i] < 0) continue;
+      total++;
+      const name = `${m[2]} ${m[1]}`;
+      const r = core.matchProfile(db, { name, affiliation: db.inst[db.people.inst[i]] });
+      if (r.candidates.some((c) => c.index === i)) found++;
+    }
+    assert.ok(total > 500, `only ${total} people`);
+    assert.ok(found / total > 0.9, `${found} of ${total} found`);
+  });
+
   // Synthetic profiles for every person whose name key is shared: the exact institution, its first naming word, no
   // affiliation, another group's institution, and the name in the other order. Groups alternate between a
   // development half and a held-out half; the threshold was tuned on the first and checked on the second.
