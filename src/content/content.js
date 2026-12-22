@@ -6970,12 +6970,17 @@
     }
     return tokens.join(" ");
   }
+  // Credentials that are also family names (Yong Ma, Quan Do, Wei Peng). With no comma before them they count as a
+  // credential only when written with dots ("M.A."); after a comma stripNameCredentials removes them as before.
+  const SU_SURNAME_CREDENTIALS = new Set(["ma", "do", "ba", "pa", "pe", "peng", "meng", "beng"]);
   function stripTrailingCredentialsNoComma(name) {
     const tokens = String(name || "").trim().split(/\s+/).filter(Boolean);
     if (tokens.length <= 1) return String(name || "").trim();
     while (tokens.length > 1) {
-      const last = tokens[tokens.length - 1].replace(/[.,]+$/, "");
-      if (isCredentialToken(last)) {
+      const raw = tokens[tokens.length - 1];
+      const last = raw.replace(/[.,]+$/, "");
+      const maybeSurname = SU_SURNAME_CREDENTIALS.has(normalizeNameToken(last)) && !/[a-z]\.[a-z]/i.test(raw);
+      if (isCredentialToken(last) && !maybeSurname) {
         tokens.pop();
         continue;
       }
