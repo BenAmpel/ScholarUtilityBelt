@@ -30,22 +30,26 @@ export function nameTokens(s) {
   return foldText(s).split(/[^a-z]+/).filter(Boolean);
 }
 
-/** `keep(token, count)` can hold on to a last token that would otherwise be removed as a suffix. */
+/** `keep(tokens)` can hold on to the last token when it would otherwise be removed as a suffix. */
 function trimTitlesAndSuffixes(tokens, keep = () => false) {
   const t = tokens.slice();
   while (t.length > 1 && TITLES.has(t[0])) t.shift();
-  while (t.length > 1 && SUFFIXES.has(t[t.length - 1]) && !keep(t[t.length - 1], t.length)) t.pop();
+  while (t.length > 1 && SUFFIXES.has(t[t.length - 1]) && !keep(t)) t.pop();
   return t;
 }
 
 /**
  * Whether a last "ma", "ba" or "pe" is the surname. It is a degree only when a given name and a surname come before it
- * and it alone is in capitals ("Jane Smith MA"); "Wei Ying Ma", "Yong MA" and "WEI YING MA" are surnames.
+ * and it is in capitals in a name that is not ("Jane Smith MA"); "Wei Ying Ma", "Yong MA" and "WEI YING MA" are
+ * surnames, and "Wei Ying Ma MA" loses only the degree.
  */
-function isSurnameSuffix(base, token, count) {
+function isSurnameSuffix(base, tokens) {
+  const token = tokens[tokens.length - 1];
   if (!SURNAME_SUFFIXES.has(token)) return false;
-  const inCapitals = new RegExp(`\\b${token.toUpperCase()}\\b`).test(base) && /[a-z]/.test(base);
-  return count < 3 || !inCapitals;
+  if (tokens.length < 3 || !/[a-z]/.test(base)) return true;
+  // The word as written: the n-th "ma" in the name when n of them are left.
+  const written = base.match(new RegExp(`(?<![\\p{L}-])${token}(?![\\p{L}-])`, "giu")) || [];
+  return written[tokens.filter((x) => x === token).length - 1] !== token.toUpperCase();
 }
 
 /**
@@ -56,7 +60,7 @@ function isSurnameSuffix(base, token, count) {
 export function splitScholarName(raw) {
   // Drop a bracketed part ("Wei Wang (王伟)") and anything after the first comma ("Jane Doe, PhD").
   const base = String(raw || "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/[,;]/)[0];
-  const t = trimTitlesAndSuffixes(nameTokens(base), (token, count) => isSurnameSuffix(base, token, count));
+  const t = trimTitlesAndSuffixes(nameTokens(base), (tokens) => isSurnameSuffix(base, tokens));
   if (t.length < 2) return null;
   let cut = t.length - 1;
   while (cut >= 2 && PARTICLES.has(t[cut - 1])) cut--;

@@ -178,7 +178,8 @@ list*, *none*: the three matcher results, defined below. *Fail closed*: on any e
     similar, in `top2pct-core.js`). The threshold is tuned on a development split and checked on a held-out split.
     Scholar gives no country, so country is never evidence on its own.
 8.  Names: apostrophes are removed ("O'Brien" becomes "obrien"); a hyphenated given or family name is kept as one
-    token without the hyphen. Suffixes (jr, sr, ii, iii) are stripped only at the end. A particle joins the surname
+    token without the hyphen. Suffixes (jr, sr, ii, iii) are stripped only at the end ("Ma", "Ba" and
+    "Pe" have their own rule, step 2 of the name rules below). A particle joins the surname
     only when at least two tokens precede the last one, so "Di Wang" keeps "wang" as the surname. All of these are
     cases in the name fixture.
 9.  Stored picks: `{v, name, inst, cntry, aff, t}`, where `aff` is a hash of the Scholar affiliation at the time of the
@@ -322,7 +323,7 @@ tested against `tests/fixtures/top2pct-name-cases.json`):
 1.  Lower-case, NFKD, strip combining marks; map ø→o, ł→l, đ→d, ß→ss, æ→ae, œ→oe, þ→th.
 2.  Remove titles and suffixes (dr, prof, professor, phd, md, jr, sr, ii, iii, frs, and similar, kept as one list).
     "Ma", "Ba" and "Pe" are also surnames: in a Scholar name they are removed only when at least two tokens come
-    before them and they alone are in capitals ("Jane Smith MA"). "Yong Ma" and "Wei Ying Ma" keep "ma".
+    before them and they are in capitals in a name that is not ("Jane Smith MA"). "Yong Ma" and "Wei Ying Ma" keep "ma".
 3.  Split on anything outside a-z; drop empty tokens. If no token remains, return null (non-Latin names give no match).
 4.  Scholar names are "Given ... Surname"; particles (van, der, den, de, la, le, von, da, dos, del, di, du) before the
     last token join the surname. Dataset names are "Surname, Given".

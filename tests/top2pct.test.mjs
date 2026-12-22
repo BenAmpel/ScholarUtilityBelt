@@ -40,6 +40,10 @@ describe("top2pct names", () => {
     assert.deepEqual(split("Dr. Sulin Ba"), { surname: "ba", given: ["sulin"] });
     assert.deepEqual(split("Win Pe"), { surname: "pe", given: ["win"] });
     assert.deepEqual(split("Yong Ma PhD"), { surname: "ma", given: ["yong"] });
+    for (const s of ["Wei Ying Ma MA", "Wei Ying Ma BA", "Wei Ying Ma BA MA", "Wei Ying Ma PhD"]) {
+      assert.deepEqual(split(s), { surname: "ma", given: ["wei", "ying"] }, s);
+    }
+    assert.deepEqual(split("Patrick C. Ma MA"), { surname: "ma", given: ["patrick", "c"] });
     assert.deepEqual(split("Yong Ma, MA"), { surname: "ma", given: ["yong"] });
     for (const s of ["Jane Smith MA", "Jane Smith BA MA", "Jane Smith PE", "Jane Smith PhD", "Jane Smith, MA"]) {
       assert.deepEqual(split(s), { surname: "smith", given: ["jane"] }, s);
