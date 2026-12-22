@@ -10,6 +10,8 @@ const LETTER_MAP = { ø: "o", ł: "l", đ: "d", ð: "d", ß: "ss", æ: "ae", œ:
 // Titles are removed only at the start of a name, suffixes only at the end.
 const TITLES = new Set(["dr", "prof", "professor", "mr", "mrs", "ms", "sir", "dame"]);
 const SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv", "phd", "md", "frs", "facs", "mba", "msc", "bsc", "dphil", "dsc", "mph", "rn", "pe", "frcp", "fracp", "frse", "freng", "fmedsci", "faaas", "fieee", "facm", "pharmd", "ma", "ba"]);
+// Suffixes that are also surnames ("Yong Ma", "Sulin Ba").
+const SURNAME_SUFFIXES = new Set(["ma", "ba", "pe"]);
 const PARTICLES = new Set(["van", "der", "den", "de", "la", "le", "von", "da", "dos", "das", "del", "della", "di", "du", "ter", "ten", "vander", "vanden", "al", "el", "bin", "ibn"]);
 
 /** Lower-case, fold accents and a few letters NFKD leaves alone, drop apostrophes, join hyphenated parts. */
@@ -28,11 +30,22 @@ export function nameTokens(s) {
   return foldText(s).split(/[^a-z]+/).filter(Boolean);
 }
 
-function trimTitlesAndSuffixes(tokens) {
+/** `keep(token, count)` can hold on to a last token that would otherwise be removed as a suffix. */
+function trimTitlesAndSuffixes(tokens, keep = () => false) {
   const t = tokens.slice();
   while (t.length > 1 && TITLES.has(t[0])) t.shift();
-  while (t.length > 1 && SUFFIXES.has(t[t.length - 1])) t.pop();
+  while (t.length > 1 && SUFFIXES.has(t[t.length - 1]) && !keep(t[t.length - 1], t.length)) t.pop();
   return t;
+}
+
+/**
+ * Whether a last "ma", "ba" or "pe" is the surname. It is a degree only when a given name and a surname come before it
+ * and it alone is in capitals ("Jane Smith MA"); "Wei Ying Ma", "Yong MA" and "WEI YING MA" are surnames.
+ */
+function isSurnameSuffix(base, token, count) {
+  if (!SURNAME_SUFFIXES.has(token)) return false;
+  const inCapitals = new RegExp(`\\b${token.toUpperCase()}\\b`).test(base) && /[a-z]/.test(base);
+  return count < 3 || !inCapitals;
 }
 
 /**
@@ -43,7 +56,7 @@ function trimTitlesAndSuffixes(tokens) {
 export function splitScholarName(raw) {
   // Drop a bracketed part ("Wei Wang (王伟)") and anything after the first comma ("Jane Doe, PhD").
   const base = String(raw || "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/[,;]/)[0];
-  const t = trimTitlesAndSuffixes(nameTokens(base));
+  const t = trimTitlesAndSuffixes(nameTokens(base), (token, count) => isSurnameSuffix(base, token, count));
   if (t.length < 2) return null;
   let cut = t.length - 1;
   while (cut >= 2 && PARTICLES.has(t[cut - 1])) cut--;

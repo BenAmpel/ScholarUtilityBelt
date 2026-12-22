@@ -321,6 +321,8 @@ tested against `tests/fixtures/top2pct-name-cases.json`):
 
 1.  Lower-case, NFKD, strip combining marks; map ø→o, ł→l, đ→d, ß→ss, æ→ae, œ→oe, þ→th.
 2.  Remove titles and suffixes (dr, prof, professor, phd, md, jr, sr, ii, iii, frs, and similar, kept as one list).
+    "Ma", "Ba" and "Pe" are also surnames: in a Scholar name they are removed only when at least two tokens come
+    before them and they alone are in capitals ("Jane Smith MA"). "Yong Ma" and "Wei Ying Ma" keep "ma".
 3.  Split on anything outside a-z; drop empty tokens. If no token remains, return null (non-Latin names give no match).
 4.  Scholar names are "Given ... Surname"; particles (van, der, den, de, la, le, von, da, dos, del, di, du) before the
     last token join the surname. Dataset names are "Surname, Given".
