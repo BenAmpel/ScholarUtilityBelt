@@ -1039,9 +1039,10 @@ el("clearQualityLists")?.addEventListener("click", async () => {
   ask?.addEventListener("click", () => setAsking(true));
   no?.addEventListener("click", () => setAsking(false));
   yes?.addEventListener("click", async () => {
-    await removeStorageKeys("seenPapers");
+    // queryMemory holds the searches behind the "New since last visit" markers.
+    await removeStorageKeys("seenPapers", "queryMemory");
     setAsking(false);
-    setStatus("Cleared opened history.");
+    setStatus("Cleared opened history and remembered searches.");
   });
 }
 
