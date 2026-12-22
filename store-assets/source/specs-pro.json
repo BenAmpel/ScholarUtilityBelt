@@ -1,0 +1,16 @@
+[
+ {
+  "img": "pro-plans.png",
+  "out": "screenshot-5-pro-plans-1280x800.png",
+  "pro": true,
+  "title": "Pro for literature reviews and career files",
+  "sub": "Free 14-day trial with just your email: no card, nothing charged. Yearly is $20, about $1.67 a month. Badges and the library stay free."
+ },
+ {
+  "img": "pro-sample-report.png",
+  "out": "screenshot-alt-pro-report-1280x800.png",
+  "pro": true,
+  "title": "A profile report for tenure and promotion",
+  "sub": "Citations, h-index and charts from a Scholar profile, ready for a tenure or promotion file. Shown here for a made-up researcher."
+ }
+]

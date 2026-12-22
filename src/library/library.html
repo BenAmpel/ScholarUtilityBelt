@@ -13,6 +13,8 @@
         <div class="sub">Local-only list of saved Scholar results</div>
       </div>
       <div class="right">
+        <a class="btn" id="searchTranslatorLink" href="search-translator.html">Search translator</a>
+        <a class="btn" id="integrityLink" href="integrity-check.html">Integrity check</a>
         <a class="btn" href="biblio-check.html">Bibliography checker</a>
         <a class="btn" href="librarian-report.html">Librarian report</a>
         <button id="openOptions">Options</button>
@@ -25,12 +27,6 @@
       <p class="promo-actions"><a id="ratingLink" class="promo-link" href="https://chromewebstore.google.com/detail/scholar-utility-belt/omcogfcgldfmihfogbffflbocdbjockn/reviews" target="_blank" rel="noopener noreferrer">Rate on the Chrome Web Store</a> <button type="button" id="ratingLater" class="promo-dismiss">Not now</button> <button type="button" id="ratingNever" class="promo-dismiss">Don't ask again</button></p>
     </section>
 
-    <section class="promo-card library-promo" id="promoCard" hidden aria-labelledby="promoTitle">
-      <p class="promo-eyebrow">From the same developer</p>
-        <h2 id="promoTitle">Writing the paper in LaTeX on a Mac?</h2>
-      <p class="sub">ModernTex is a native Mac editor for LaTeX manuscripts, with a PDF preview that stays in sync, plain-language error explanations and submission checks. Free for 7 days, then $19.99 once. This is a plain link: the extension sends nothing, and nothing here is added to Google Scholar pages.</p>
-      <p class="promo-actions"><a id="promoLink" class="promo-link" href="https://purplelink.llc/moderntex/" target="_blank" rel="noopener noreferrer">See ModernTex</a> <button type="button" id="promoDismiss" class="promo-dismiss">Dismiss</button></p>
-    </section>
 
     <main class="layout">
       <aside class="sidebar">
@@ -186,18 +182,24 @@
             <div class="top">
               <label class="ask-pick-wrap"><input type="checkbox" class="ask-pick" /> <span>Ask</span></label>
               <a class="title" target="_blank" rel="noreferrer"></a>
+              <span class="retracted-label" hidden>Retracted</span>
               <div class="meta"></div>
             </div>
             <div class="actions">
-              <button class="btn" data-act="openScholar">Open Scholar</button>
               <button class="btn" data-act="openPdf">Open PDF</button>
-              <button class="btn" data-act="pdfReader">PDF reader</button>
-              <button class="btn" data-act="collections">Collections</button>
-              <button class="btn" data-act="tags">Tags</button>
               <button class="btn" data-act="notes">Notes</button>
               <button class="btn" data-act="cite">Cite</button>
-              <button class="btn" data-act="similar">Similar</button>
-              <button class="btn danger" data-act="remove">Remove</button>
+              <div class="more-wrap">
+                <button class="btn more-btn" data-more-toggle aria-haspopup="true" aria-expanded="false">More</button>
+                <div class="more-menu" role="menu" hidden>
+                  <button class="more-item" role="menuitem" data-act="openScholar">Open Scholar</button>
+                  <button class="more-item" role="menuitem" data-act="pdfReader">PDF reader</button>
+                  <button class="more-item" role="menuitem" data-act="collections">Collections</button>
+                  <button class="more-item" role="menuitem" data-act="tags">Tags</button>
+                  <button class="more-item" role="menuitem" data-act="similar">Similar</button>
+                  <button class="more-item danger" role="menuitem" data-act="remove">Remove</button>
+                </div>
+              </div>
             </div>
             <div class="cite-menu"></div>
             <div class="snippet"></div>
@@ -206,6 +208,13 @@
         </template>
       </section>
     </main>
+
+    <section class="promo-card library-promo" id="promoCard" hidden aria-labelledby="promoTitle">
+      <p class="promo-eyebrow">From the same developer</p>
+        <h2 id="promoTitle">Writing the paper in LaTeX on a Mac?</h2>
+      <p class="sub">ModernTex is a native Mac editor for LaTeX manuscripts, with a PDF preview that stays in sync, plain-language error explanations and submission checks. Free for 7 days, then $19.99 once. This is a plain link: the extension sends nothing, and nothing here is added to Google Scholar pages.</p>
+      <p class="promo-actions"><a id="promoLink" class="promo-link" href="https://purplelink.llc/moderntex/" target="_blank" rel="noopener noreferrer">See ModernTex</a> <button type="button" id="promoDismiss" class="promo-dismiss">Dismiss</button></p>
+    </section>
 
     <div id="collectionModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="collectionModalTitle">
       <button class="modal-backdrop" data-modal-close="1" aria-label="Close dialog"></button>

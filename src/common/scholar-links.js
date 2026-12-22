@@ -201,3 +201,46 @@ export function unpaywallBadge(entry) {
   }
   return null;
 }
+
+/**
+ * Fetch one external URL: directly from the page when preferBackground is false, otherwise (or when the direct
+ * request cannot be made at all) through the service worker. A direct request that gets an HTTP answer, such as
+ * a 429 from OpenAlex or a 404, is final: asking again through the worker would get the same answer.
+ * A thrown error (network, CORS, abort) or any other status falls back to the worker once.
+ * @param {string} url
+ * @param {object} opts - responseType "json" | "text", timeoutMs, headers, preferBackground
+ * @param {object} deps - fetchImpl, sendMessage, noteFailure(msg), onOpenAlexRateLimited()
+ * @returns {Promise<any|null>} the body, or null on any failure
+ */
+export async function fetchExternalBody(url, opts = {}, deps = {}) {
+  if (!url) return null;
+  const { responseType = "json", timeoutMs = 10000, headers = null, preferBackground = true } = opts;
+  const { fetchImpl, sendMessage, noteFailure = () => {}, onOpenAlexRateLimited = () => {} } = deps;
+  let isOpenAlex = false;
+  try { isOpenAlex = new URL(String(url)).hostname === "api.openalex.org"; } catch { /* not a URL: not OpenAlex */ }
+  if (!preferBackground) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+      let res;
+      try {
+        res = await fetchImpl(url, { credentials: "omit", headers: headers || {}, signal: ctrl.signal });
+      } finally {
+        clearTimeout(t);
+      }
+      if (res.ok) return responseType === "text" ? await res.text() : await res.json();
+      if (res.status === 429 && isOpenAlex) onOpenAlexRateLimited();
+      noteFailure(`HTTP ${res.status}`);
+      // 429 (rate limited) and 404 (not there) would get the same answer through the worker, so stop here.
+      // Any other status (403, 5xx) may be about the page's origin or a passing fault: try the worker once.
+      if (res.status === 429 || res.status === 404) return null;
+    } catch (_) { noteFailure("network"); }
+  }
+  try {
+    const res = await sendMessage({ action: "fetchExternal", url, responseType, timeoutMs, headers: headers || {} });
+    if (res?.ok) return res.body;
+    if (res?.error && isOpenAlex && String(res.error).includes("429")) onOpenAlexRateLimited();
+    noteFailure(res?.error || "no response");
+  } catch (_) { noteFailure("message failed"); }
+  return null;
+}

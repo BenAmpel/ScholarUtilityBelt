@@ -1,0 +1,48 @@
+/* "New since your last visit" marker (new-since.js). Quiet text: no red, no animation, no transition. */
+.su-new-since-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 2px 0;
+  font: 12px/1.4 Arial, sans-serif;
+  vertical-align: baseline;
+}
+/* #1e4e8c on white: 8.3:1. */
+.su-new-since {
+  color: #1e4e8c;
+  border: 1px solid #8fa9cf;
+  border-radius: 3px;
+  padding: 0 5px;
+  font-weight: 600;
+  background: transparent;
+}
+/* #4d5156 on white: 8.0:1. */
+.su-new-since-hide {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: #4d5156;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.su-new-since-hide:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* Dark theme (Scholar background #202124): #a8c7fa is 9.4:1, #bdc1c6 is 8.9:1. */
+body[data-su-theme="dark"] .su-new-since {
+  color: #a8c7fa;
+  border-color: #5f7fae;
+}
+body[data-su-theme="dark"] .su-new-since-hide {
+  color: #bdc1c6;
+}
+body[data-su-theme="dark"] .su-new-since-hide:focus-visible {
+  outline-color: #8ab4f8;
+}
+@media (forced-colors: active) {
+  .su-new-since { border-color: CanvasText; }
+}

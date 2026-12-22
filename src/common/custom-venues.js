@@ -12,8 +12,10 @@ export const MAX_VENUE_LENGTH = 200;
 export const MAX_LIST_NAME_LENGTH = 40;
 export const DEFAULT_LIST_NAME = "My list";
 
-const VENUE_HEADERS = new Set(["venue", "journal", "conference", "name", "title", "source", "publication"]);
-const LABEL_HEADERS = new Set(["rank", "tier", "label", "level", "grade", "rating", "category", "list"]);
+const VENUE_HEADERS = new Set(["venue", "journal", "conference", "name", "title", "source", "publication", "journal name"]);
+const LABEL_HEADERS = new Set(["rank", "tier", "label", "level", "grade", "rating", "category", "list", "jif quartile", "category quartile"]);
+
+const HEADER_SEARCH_ROWS = 15;
 
 function detectDelimiter(headLine) {
   const counts = [",", ";", "\t"].map((d) => [d, headLine.split(d).length - 1]);
@@ -53,23 +55,44 @@ function splitCsv(text, delimiter) {
  */
 export function parseCustomVenueCsv(text) {
   const clean = String(text ?? "").replace(/^\uFEFF/, "");
-  if (!clean.trim()) return { entries: [], skipped: 0, truncated: false, error: "The file is empty." };
-  const delimiter = detectDelimiter(clean.split(/\r\n|\n|\r/, 1)[0]);
-  const rows = splitCsv(clean, delimiter);
-  if (!rows.length) return { entries: [], skipped: 0, truncated: false, error: "The file is empty." };
+  if (!clean.trim()) return { entries: [], skipped: 0, truncated: false, titleRows: 0, footerRows: 0, venueHeader: "", labelHeader: "", error: "The file is empty." };
+  const firstLineDelimiter = detectDelimiter(clean.split(/\r\n|\n|\r/, 1)[0]);
+  let rows = splitCsv(clean, firstLineDelimiter);
+  if (!rows.length) return { entries: [], skipped: 0, truncated: false, titleRows: 0, footerRows: 0, venueHeader: "", labelHeader: "", error: "The file is empty." };
 
-  const head = rows[0].map((c) => c.trim().toLowerCase());
-  let venueCol = head.findIndex((h) => VENUE_HEADERS.has(h));
-  let labelCol = head.findIndex((h) => LABEL_HEADERS.has(h));
-  const hasHeader = venueCol !== -1 && labelCol !== -1;
+  let venueCol = -1;
+  let labelCol = -1;
+  let headerAt = -1;
+  // A header on the first row, as before. Otherwise a raw JCR export puts title lines above it,
+  // so look for the first row (within the top of the file) that holds a venue and a tier name.
+  for (const delimiter of [firstLineDelimiter, ...[",", ";", "\t"].filter((d) => d !== firstLineDelimiter)]) {
+    const candidate = delimiter === firstLineDelimiter ? rows : splitCsv(clean, delimiter);
+    const limit = Math.min(candidate.length, HEADER_SEARCH_ROWS);
+    for (let i = 0; i < limit; i++) {
+      const head = candidate[i].map((c) => c.trim().toLowerCase());
+      const v = head.findIndex((h) => VENUE_HEADERS.has(h));
+      const l = head.findIndex((h) => LABEL_HEADERS.has(h));
+      if (v !== -1 && l !== -1) { venueCol = v; labelCol = l; headerAt = i; rows = candidate; break; }
+    }
+    if (headerAt !== -1) break;
+  }
+  const hasHeader = headerAt !== -1;
   if (!hasHeader) { venueCol = 0; labelCol = 1; }
 
-  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const dataRows = hasHeader ? rows.slice(headerAt + 1) : rows;
+  // Under title lines (a raw JCR export), copyright and terms lines follow the data: a row with a
+  // single filled cell is one of those, not a venue missing its tier, so it is dropped unreported.
+  const dropLoneCells = headerAt > 0;
   const entries = [];
   const seen = new Set();
   let skipped = 0;
+  let footerRows = 0;
   let truncated = false;
   for (const r of dataRows) {
+    if (dropLoneCells) {
+      const filled = r.filter((c) => c.trim() !== "").length;
+      if (filled <= 1) { if (filled === 1) footerRows++; continue; }
+    }
     const venue = String(r[venueCol] ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_VENUE_LENGTH);
     const label = String(r[labelCol] ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL_LENGTH);
     if (!venue || !label || !normalizeVenueName(venue)) { skipped++; continue; }
@@ -79,17 +102,47 @@ export function parseCustomVenueCsv(text) {
     seen.add(norm);
     entries.push([venue, label]);
   }
+  const detail = {
+    titleRows: hasHeader ? headerAt : 0,
+    footerRows,
+    venueHeader: hasHeader ? String(rows[headerAt][venueCol] ?? "").replace(/\s+/g, " ").trim() : "",
+    labelHeader: hasHeader ? String(rows[headerAt][labelCol] ?? "").replace(/\s+/g, " ").trim() : "",
+  };
   if (!entries.length) {
     return {
       entries,
       skipped,
       truncated,
+      ...detail,
       error: hasHeader
         ? "No usable rows. Each row needs a venue and a tier label."
         : "No usable rows. Use two columns: venue name, then tier label (a header row with venue and tier is also accepted).",
     };
   }
-  return { entries, skipped, truncated, error: "" };
+  return { entries, skipped, truncated, ...detail, error: "" };
+}
+
+/**
+ * Plain-words note on how a parsed file was read: title rows above the header, footer rows
+ * dropped, and the header names used for the venue and tier columns. Parts that are zero or
+ * absent are left out; returns "" when there is nothing to say.
+ */
+export function describeImportDetail(parsed) {
+  if (!parsed) return "";
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const out = [];
+  const t = Number(parsed.titleRows) || 0;
+  const f = Number(parsed.footerRows) || 0;
+  const skipped = [];
+  if (t > 0) skipped.push(plural(t, "title row"));
+  if (f > 0) skipped.push(plural(f, "footer row"));
+  if (skipped.length) out.push(`Skipped ${skipped.join(" and ")}.`);
+  const v = parsed.venueHeader ? `Venue from "${parsed.venueHeader}"` : "";
+  const l = parsed.labelHeader ? `tier from "${parsed.labelHeader}"` : "";
+  if (v && l) out.push(`${v}, ${l}.`);
+  else if (v) out.push(`${v}.`);
+  else if (l) out.push(`${l[0].toUpperCase()}${l.slice(1)}.`);
+  return out.join(" ");
 }
 
 /** Normalised venue to label. Longer keys win a prefix match, as in the built-in lists. */

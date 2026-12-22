@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scholar Utility Belt Pro</title>
+    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="pro.css" />
+  </head>
+  <body>
+    <main class="pro-main">
+      <header class="pro-head">
+        <img class="pro-logo" src="../../icons/icon128.png" alt="" width="56" height="56" />
+        <div>
+          <h1>Scholar Utility Belt Pro</h1>
+          <p class="pro-by">Made by Purplelink LLC, the developer of Scholar Utility Belt</p>
+        </div>
+      </header>
+
+      <p id="feature" class="pro-feature" hidden></p>
+      <p class="pro-lead">You can keep using the free features without paying. Pro adds tools for literature reviews, citation work, your library and career documents.</p>
+      <p id="status" class="pro-status" role="status" hidden></p>
+
+      <section id="buy" class="pro-card" aria-labelledby="planHeading">
+        <h2 id="planHeading" class="pro-h">Choose a plan</h2>
+        <fieldset class="pro-plans">
+          <legend class="visually-hidden">Plan</legend>
+          <div id="plans" class="pro-plan-list"></div>
+        </fieldset>
+        <div class="pro-actions">
+          <button id="checkout" class="btn primary" type="button">Continue to checkout</button>
+          <button id="trial" class="btn" type="button">Start 14-day free trial</button>
+        </div>
+        <p id="actionNote" class="pro-note" role="status"></p>
+        <ul class="pro-trust">
+          <li>Checkout is run by Stripe for ExtensionPay, the payment service this extension uses. Your card details go to Stripe, never to us.</li>
+          <li>The free trial asks only for your email. No card, and nothing is charged: when it ends, Pro locks again unless you buy a plan.</li>
+          <li>Monthly and yearly plans renew until you cancel. To cancel, open this page again (Options, then See plans and prices) and choose Manage or cancel subscription. Pro stays on until the paid period ends.</li>
+        </ul>
+      </section>
+
+      <section id="manage" class="pro-card" hidden>
+        <h2 class="pro-h">Your plan</h2>
+        <p id="manageText"></p>
+        <div class="pro-actions">
+          <button id="manageBtn" class="btn" type="button" hidden>Manage or cancel subscription</button>
+        </div>
+      </section>
+
+      <section class="pro-card" aria-labelledby="whatHeading">
+        <h2 id="whatHeading" class="pro-h">What Pro adds</h2>
+        <dl id="groups" class="pro-groups"></dl>
+        <p class="pro-sample"><a href="tenure-packet.html?sample=1">See a sample profile report</a>, built for a made-up researcher.</p>
+      </section>
+
+      <footer class="pro-foot">
+        <button id="restore" class="linklike" type="button">Already bought Pro? Restore it in this browser</button>
+        <span aria-hidden="true">·</span>
+        <a href="mailto:ben@purplelink.llc?subject=Scholar%20Utility%20Belt%20Pro">Questions: ben@purplelink.llc</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://purplelink.llc/scholar-utility-belt/#privacy-and-network" target="_blank" rel="noopener noreferrer">Privacy</a>
+      </footer>
+    </main>
+    <script type="module" src="pro.js"></script>
+  </body>
+</html>

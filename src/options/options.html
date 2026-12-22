@@ -28,89 +28,6 @@
         <p class="promo-actions"><a id="ratingLink" class="promo-link" href="https://chromewebstore.google.com/detail/scholar-utility-belt/omcogfcgldfmihfogbffflbocdbjockn/reviews" target="_blank" rel="noopener noreferrer">Rate on the Chrome Web Store</a> <button type="button" id="ratingLater" class="promo-dismiss">Not now</button> <button type="button" id="ratingNever" class="promo-dismiss">Don't ask again</button></p>
       </section>
 
-      <section class="card promo-card" id="promoCard" hidden aria-labelledby="promoTitle">
-        <p class="promo-eyebrow">From the same developer</p>
-        <h2 id="promoTitle">Writing the paper in LaTeX on a Mac?</h2>
-        <p class="sub">ModernTex is a native Mac editor for LaTeX manuscripts, with a PDF preview that stays in sync, plain-language error explanations and submission checks. Free for 7 days, then $19.99 once. This is a plain link: the extension sends nothing, and nothing here is added to Google Scholar pages.</p>
-        <p class="promo-actions"><a id="promoLink" class="promo-link" href="https://purplelink.llc/moderntex/" target="_blank" rel="noopener noreferrer">See ModernTex</a> <button type="button" id="promoDismiss" class="promo-dismiss">Dismiss</button></p>
-      </section>
-
-      <!-- ── Getting started and FAQ ───────────────────────────────── -->
-      <section class="card faq-card" id="faq-card">
-        <h2>Getting started and FAQ</h2>
-        <p class="sub">Open any Google Scholar results page and the badges and metrics appear under each result. The settings below change what you see.</p>
-        <div class="faq">
-          <details>
-            <summary>What does Scholar Utility Belt add to Google Scholar?</summary>
-            <p>Journal and conference quality badges (ABDC, FT50, UTD24, VHB, SJR quartiles, CORE, CCF and others), citations per year with a trend arrow, author profile metrics such as the h-index and g-index, retraction alerts, and quick actions on each result such as Save and BibTeX export.</p>
-          </details>
-          <details>
-            <summary>I do not see any badges.</summary>
-            <p>Check that you are on a Google Scholar results or author page, that <strong>Show venue quality badges</strong> is on under Quality Badges below, and then reload the page. A venue only gets a badge for a ranking that lists it, so a journal can have one badge and not another.</p>
-          </details>
-          <details>
-            <summary>Where do the rankings come from?</summary>
-            <p>The ranking lists ship inside the extension, so quality badges need no network request. Under Quality Badges you can choose which lists to show and import your own data.</p>
-          </details>
-          <details>
-            <summary>Does it send my data anywhere?</summary>
-            <p>There are no accounts and no tracking. A few optional features look things up in public scholarly services such as OpenAlex, Crossref and Unpaywall, only when you turn them on, and they do not send personal data. Pro purchases and trials go through ExtensionPay. Everything the extension stores stays in your browser until you remove the extension or clear its data.</p>
-          </details>
-          <details>
-            <summary>Why did a page on purplelink.llc open when I installed it?</summary>
-            <p>On a fresh install, once, the extension opens a getting-started page on purplelink.llc, and when you uninstall it Chrome opens a short page there. The extension itself sends nothing to purplelink.llc. The two visits are counted the way any page on that site is, without cookies or accounts, so the developer can tell roughly how many people install and remove it.</p>
-          </details>
-          <details>
-            <summary>What is free and what is Pro?</summary>
-            <p>The Scholar Utility Belt Pro card above lists exactly what Pro adds and shows your current plan, including any trial.</p>
-          </details>
-          <details>
-            <summary>How do I change the theme or the badge colors?</summary>
-            <p>Use the Appearance card below: Theme can follow your system or be set to Light or Dark, and the badge colors can be changed there too. The theme is saved as soon as you pick it and applies to Scholar pages, this page and the popup.</p>
-          </details>
-          <details>
-            <summary>How do I see or clear what is stored?</summary>
-            <p>The Storage Usage card near the bottom of this page shows what the extension keeps in your browser.</p>
-          </details>
-          <details>
-            <summary>How do I report a problem or ask for something?</summary>
-            <p>Open an issue on <a href="https://github.com/BenAmpel/ScholarUtilityBelt" target="_blank" rel="noopener noreferrer">GitHub</a>, or leave a note in a <a href="https://chromewebstore.google.com/detail/scholar-utility-belt/omcogfcgldfmihfogbffflbocdbjockn/reviews" target="_blank" rel="noopener noreferrer">Chrome Web Store review</a>.</p>
-          </details>
-        </div>
-      </section>
-
-      <section class="card support-card">
-        <h2>Support</h2>
-        <p class="sub">If Scholar Utility Belt saves you time, you can support ongoing development here.</p>
-        <a
-          class="support-link"
-          href="https://www.buymeacoffee.com/BAmpel"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Buy me a coffee
-        </a>
-        <p class="sub">A short review on the
-          <a href="https://chromewebstore.google.com/detail/scholar-utility-belt/omcogfcgldfmihfogbffflbocdbjockn/reviews" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>
-          helps other researchers find it.</p>
-      </section>
-
-      <!-- ── Scholar Utility Belt Pro ──────────────────────────────── -->
-      <section class="card" id="su-pro-card">
-        <h2>Scholar Utility Belt Pro</h2>
-        <p class="sub">Author compare, citation lineage, p-index/FWCI/RCR/Influential Citations, narrative CV, the systematic-review workspace, the citation-graph overlay, and the Publish-or-Perish report. If you installed Scholar Utility Belt before Pro launched, these features stay free for you forever. Pro features added after that are not included. New installs can try Pro free for 14 days; the trial and purchases go through ExtensionPay, which asks for your email.</p>
-        <p id="su-pro-status">Checking your plan&hellip;</p>
-        <div id="su-pro-actions" class="actions"></div>
-
-        <div id="su-apppass" hidden>
-          <div class="label">Have an App Pass?</div>
-          <p class="sub">App Pass (joinapppass.com) is one subscription that unlocks premium features across many browser extensions. If you already subscribe, you can use it to unlock Pro here. Optional: Pro is also available directly above.</p>
-          <p id="su-apppass-status"></p>
-          <div id="su-apppass-actions" class="actions"></div>
-          <p class="sub">Off by default. When on, Scholar Utility Belt asks joinapppass.com whether your pass is active, sending this extension&rsquo;s ID and your joinapppass.com login cookie; App Pass uses those checks to share revenue between extensions. Turn it off any time to stop all contact.</p>
-        </div>
-      </section>
-
       <!-- ── Your own journal list ─────────────────────────────────── -->
       <section class="card" id="su-custom-list-card" data-section="custom-list">
         <h2>Your own journal list</h2>
@@ -184,6 +101,21 @@
           <label class="row"><input type="checkbox" id="qbFindings" /> ACL Findings</label>
         </div>
 
+        <fieldset class="primary-rankings" id="primaryRankings" aria-describedby="primaryRankingsHint">
+          <legend class="label">Ranking lists shown on each result</legend>
+          <p class="sub" id="primaryRankingsHint">Pick up to two. Each result shows these inline, in this order; every other ranking stays one click away in the result&rsquo;s list of rankings. When a venue is on neither, the result shows its single strongest ranking.</p>
+          <div class="primary-rankings-row">
+            <label class="field">
+              <div class="label">First</div>
+              <select id="primaryRanking1"></select>
+            </label>
+            <label class="field">
+              <div class="label">Second</div>
+              <select id="primaryRanking2"></select>
+            </label>
+          </div>
+        </fieldset>
+
         <div class="label">Author profile stats row</div>
         <p class="sub">Choose which badges and stats appear in the top row on author pages.</p>
         <div class="author-stats-kinds">
@@ -212,6 +144,21 @@
           <input type="checkbox" id="highlightSaved" />
           <span>Highlight saved results on Scholar pages</span>
         </label>
+
+        <label class="row">
+          <input type="checkbox" id="showSeenMarkers" />
+          <span>Show opened / saved / screened markers on results</span>
+        </label>
+        <label class="row">
+          <input type="checkbox" id="dimOpenedResults" />
+          <span>Dim results I have opened</span>
+        </label>
+        <p class="sub">Opened results are remembered only in this browser, up to 20,000 results, and never sent anywhere. Turning the markers off stops recording.</p>
+        <div class="row">
+          <button type="button" id="clearSeenHistory" class="su-options-small">Clear opened history</button>
+          <button type="button" id="clearSeenHistoryConfirm" class="su-options-small" hidden>Yes, clear it</button>
+          <button type="button" id="clearSeenHistoryCancel" class="su-options-small" hidden>Keep it</button>
+        </div>
 
         <label class="field">
           <div class="label">OpenAlex API key (free at openalex.org/settings/api &mdash; needed since Feb 2026 for citation metrics, p-index, FWCI, trends)</div>
@@ -266,6 +213,11 @@
         <label class="toggle-row">
           <span>Show <strong>Reading guide</strong> button (visor: dims the page except a band at your cursor for focused screening)</span>
           <span class="toggle-switch"><input type="checkbox" id="showReadingGuide" /><span class="slider"></span></span>
+        </label>
+
+        <label class="toggle-row">
+          <span>Show the <strong>Search string translator</strong> link in the popup and the Library (the tool is free and sends nothing; it turns concept blocks into Scholar, PubMed, Scopus and Web of Science search syntax)</span>
+          <span class="toggle-switch"><input type="checkbox" id="showSearchTranslator" /><span class="slider"></span></span>
         </label>
 
         <label class="toggle-row">
@@ -373,8 +325,16 @@
           <span class="toggle-switch"><input type="checkbox" id="showTrendTracker" /><span class="slider"></span></span>
         </label>
         <label class="toggle-row">
+          <span>Show <strong>Integrity check</strong> on the Library page: checks every saved paper against the bundled retraction list and asks Crossref about correction, retraction and expression-of-concern notices, only when you press its button.</span>
+          <span class="toggle-switch"><input type="checkbox" id="showIntegrityCheck" /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
           <span>Show the <strong>top-2% scientists</strong> panel on author profiles: sub-field rank from the Ioannidis/Elsevier dataset (CC BY-NC 3.0). Turning it off deletes your saved "Not this person" choices.</span>
           <span class="toggle-switch"><input type="checkbox" id="top2pctPanel" /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <span>Show the <strong>coverage check</strong> on search results: test a search against papers you already know are relevant. Works only from the result pages you open and sends nothing anywhere.</span>
+          <span class="toggle-switch"><input type="checkbox" id="coverageCheck" /><span class="slider"></span></span>
         </label>
         </div>
       </section>
@@ -463,6 +423,7 @@
               <tbody></tbody>
             </table>
           </div>
+          <p class="sub">The JIF edition above is the bundled one. To use your own institution&rsquo;s JCR export as a tier list instead, see <a href="https://github.com/BenAmpel/ScholarUtilityBelt#use-your-institutions-jcr-export-as-a-custom-list" target="_blank" rel="noopener">Use your institution&rsquo;s JCR export as a custom list</a> (opens on GitHub).</p>
         </details>
 
         <label class="field">
@@ -612,6 +573,83 @@
         <p class="sub">This build matches common Scholar domains (e.g., <code>scholar.google.com</code>, <code>scholar.google.de</code>, <code>scholar.google.co.uk</code>). If you use a different Scholar domain, tell us and we'll add it.</p>
       </section>
 
+      <!-- ── Getting started and FAQ ───────────────────────────────── -->
+      <section class="card faq-card" id="faq-card">
+        <h2>Getting started and FAQ</h2>
+        <p class="sub">Open any Google Scholar results page and the badges and metrics appear under each result. The settings above change what you see.</p>
+        <div class="faq">
+          <details>
+            <summary>What does Scholar Utility Belt add to Google Scholar?</summary>
+            <p>Journal and conference quality badges (ABDC, FT50, UTD24, VHB, SJR quartiles, CORE, CCF and others), citations per year with a trend arrow, author profile metrics such as the h-index and g-index, retraction alerts, and quick actions on each result such as Save and BibTeX export.</p>
+          </details>
+          <details>
+            <summary>I do not see any badges.</summary>
+            <p>Check that you are on a Google Scholar results or author page, that <strong>Show venue quality badges</strong> is on under Quality Badges above, and then reload the page. A venue only gets a badge for a ranking that lists it, so a journal can have one badge and not another.</p>
+          </details>
+          <details>
+            <summary>Where do the rankings come from?</summary>
+            <p>The ranking lists ship inside the extension, so quality badges need no network request. Under Quality Badges you can choose which lists to show and import your own data.</p>
+          </details>
+          <details>
+            <summary>Does it send my data anywhere?</summary>
+            <p>There are no accounts and no tracking. A few optional features look things up in public scholarly services such as OpenAlex, Crossref and Unpaywall, only when you turn them on, and they do not send personal data. Pro purchases and trials go through ExtensionPay. Everything the extension stores stays in your browser until you remove the extension or clear its data.</p>
+          </details>
+          <details>
+            <summary>Why did a page on purplelink.llc open when I installed it?</summary>
+            <p>On a fresh install, once, the extension opens a getting-started page on purplelink.llc, and when you uninstall it Chrome opens a short page there. The extension itself sends nothing to purplelink.llc. The two visits are counted the way any page on that site is, without cookies or accounts, so the developer can tell roughly how many people install and remove it.</p>
+          </details>
+          <details>
+            <summary>What is free and what is Pro?</summary>
+            <p>The Scholar Utility Belt Pro card below lists exactly what Pro adds and shows your current plan, including any trial.</p>
+          </details>
+          <details>
+            <summary>How do I change the theme or the badge colors?</summary>
+            <p>Use the Appearance card above: Theme can follow your system or be set to Light or Dark, and the badge colors can be changed there too. The theme is saved as soon as you pick it and applies to Scholar pages, this page and the popup.</p>
+          </details>
+          <details>
+            <summary>How do I see or clear what is stored?</summary>
+            <p>The Storage Usage card near the bottom of this page shows what the extension keeps in your browser.</p>
+          </details>
+          <details>
+            <summary>How do I report a problem or ask for something?</summary>
+            <p>Open an issue on <a href="https://github.com/BenAmpel/ScholarUtilityBelt" target="_blank" rel="noopener noreferrer">GitHub</a>, or leave a note in a <a href="https://chromewebstore.google.com/detail/scholar-utility-belt/omcogfcgldfmihfogbffflbocdbjockn/reviews" target="_blank" rel="noopener noreferrer">Chrome Web Store review</a>.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- ── Scholar Utility Belt Pro ──────────────────────────────── -->
+      <section class="card" id="su-pro-card">
+        <h2>Scholar Utility Belt Pro</h2>
+        <p class="sub">Pro adds tools for literature reviews, citation work, your library and career documents. Try it free for 14 days with just your email (no card, nothing charged), or buy it for $3 a month, $20 a year or $40 once. The trial and checkout are run by ExtensionPay and Stripe.</p>
+        <p id="su-pro-status">Checking your plan&hellip;</p>
+        <ul id="su-pro-forever" class="su-pro-forever" hidden></ul>
+        <div id="su-pro-actions" class="actions"></div>
+
+        <details id="su-apppass" class="su-apppass" hidden>
+          <summary>Have an App Pass?</summary>
+          <p class="sub">App Pass (joinapppass.com) is one subscription that unlocks premium features across many browser extensions. If you already subscribe, you can use it to unlock Pro here. Optional: Pro is also available directly above.</p>
+          <p id="su-apppass-status"></p>
+          <div id="su-apppass-actions" class="actions"></div>
+          <p class="sub">Off by default. When on, Scholar Utility Belt asks joinapppass.com whether your pass is active, sending this extension&rsquo;s ID and your joinapppass.com login cookie; App Pass uses those checks to share revenue between extensions. Turn it off any time to stop all contact.</p>
+        </details>
+      </section>
+
+      <section class="card support-card">
+        <h2>Support</h2>
+        <p class="sub">If Scholar Utility Belt saves you time, you can support ongoing development here.</p>
+        <a
+          class="support-link"
+          href="https://www.buymeacoffee.com/BAmpel"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Buy me a coffee
+        </a>
+        <p class="sub">A short review on the
+          <a href="https://chromewebstore.google.com/detail/scholar-utility-belt/omcogfcgldfmihfogbffflbocdbjockn/reviews" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>
+          helps other researchers find it.</p>
+      </section>
+
       <section class="card more-card">
         <h2>More from Purplelink</h2>
         <p class="sub">Free web tools from the same studio that makes Scholar Utility Belt. These are plain links, and nothing here is added to Google Scholar pages. The extension itself sends nothing to purplelink.llc; the only visits are the getting-started page when you first install it and the page Chrome opens if you uninstall it.</p>
@@ -621,6 +659,13 @@
           <li><a href="https://purplelink.llc/tools/latex-to-word/?ref=scholar-utility-belt" target="_blank" rel="noopener noreferrer">LaTeX to Word</a> converts a .tex file or project .zip into a manuscript .docx.</li>
           <li><a href="https://purplelink.llc/tools/paper-review/?ref=scholar-utility-belt" target="_blank" rel="noopener noreferrer">Paper Review</a> is a pre-submission review by four AI reviewers, from $9. References are checked free first.</li>
         </ul>
+      </section>
+
+      <section class="card promo-card" id="promoCard" hidden aria-labelledby="promoTitle">
+        <p class="promo-eyebrow">From the same developer</p>
+        <h2 id="promoTitle">Writing the paper in LaTeX on a Mac?</h2>
+        <p class="sub">ModernTex is a native Mac editor for LaTeX manuscripts, with a PDF preview that stays in sync, plain-language error explanations and submission checks. Free for 7 days, then $19.99 once. This is a plain link: the extension sends nothing, and nothing here is added to Google Scholar pages.</p>
+        <p class="promo-actions"><a id="promoLink" class="promo-link" href="https://purplelink.llc/moderntex/" target="_blank" rel="noopener noreferrer">See ModernTex</a> <button type="button" id="promoDismiss" class="promo-dismiss">Dismiss</button></p>
       </section>
 
     </main>

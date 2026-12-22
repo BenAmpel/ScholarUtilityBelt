@@ -3,27 +3,60 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Scholar profile summary - Scholar Utility Belt</title>
+    <title>Research profile report - Scholar Utility Belt</title>
     <link rel="stylesheet" href="library.css" />
     <link rel="stylesheet" href="tool-pages.css" />
   </head>
   <body>
     <header class="no-print">
       <div class="left">
-        <h1>Tenure and promotion packet</h1>
-        <div class="sub">Built from the Scholar profile page you were viewing</div>
+        <h1>Research profile report</h1>
+        <div class="sub">For tenure, promotion, grant and job files, built from the Scholar profile page you were viewing</div>
       </div>
     </header>
 
     <main class="tool-main no-print">
       <section id="lockedCard" class="tool-card" hidden>
         <h2 class="tool-h">Pro feature</h2>
-        <p>The tenure and promotion packet is part of Scholar Utility Belt Pro. A trial, purchase or App Pass unlocks it.</p>
-        <button id="unlockPro" class="btn" type="button">Unlock Pro</button>
+        <p>The research profile report, for tenure, promotion, grant and job files, is part of Scholar Utility Belt Pro. A trial, purchase or App Pass unlocks it.</p>
+        <div class="tool-row">
+          <button id="unlockPro" class="btn" type="button">Unlock Pro</button>
+          <a class="btn" href="tenure-packet.html?sample=1">View a sample report</a>
+        </div>
+      </section>
+      <section id="sampleCard" class="tool-card sample-card" hidden>
+        <h2 class="tool-h">Sample report with made-up data</h2>
+        <p>This is what the report looks like, built for a fictional researcher. Every name, title and number below is invented. Try the review period and publication choices below. With Pro, the report is built from the Google Scholar profile you are viewing and can be downloaded as a Word file or saved as a PDF.</p>
+        <div class="tool-row">
+          <button id="samplePlans" class="btn" type="button">See plans</button>
+        </div>
       </section>
       <section id="emptyCard" class="tool-card" hidden>
         <h2 class="tool-h">Nothing to show</h2>
-        <p>No profile data was found. Open a Google Scholar author profile, let the publication list load, and press Tenure packet again.</p>
+        <p>No profile data was found. Open a Google Scholar author profile, let the publication list load, and press Profile report again.</p>
+      </section>
+      <section id="adjust" class="tool-card" hidden>
+        <h2 class="tool-h">Fit the report to your file</h2>
+        <div class="tool-row report-period">
+          <label for="reviewFrom">Review period starts</label>
+          <select id="reviewFrom">
+            <option value="">No review period (all years)</option>
+          </select>
+          <span class="sub">For example, the year of your appointment or last promotion. Adds figures and tables for those years.</span>
+        </div>
+        <details id="pickPapers" class="report-papers">
+          <summary>Publications included: <span id="includedCount"></span></summary>
+          <p class="sub">Untick duplicates, or items your department would not count (a preprint listed next to the journal version, a book review). Every figure the extension computes leaves them out; Google Scholar's own figures still include them.</p>
+          <div class="tool-row">
+            <button id="includeAll" class="btn" type="button">Include all</button>
+          </div>
+          <ul id="paperList" class="report-paper-list"></ul>
+        </details>
+        <div class="report-check">
+          <input id="addChecklist" type="checkbox" />
+          <label for="addChecklist">Add a checklist of every publication, to tick off against your CV</label>
+        </div>
+        <p id="settingsNote" class="sub"></p>
       </section>
       <section id="actions" class="tool-card" hidden>
         <p class="sub">Every number below was read from the profile page or computed by the extension from it. No new requests were made to Google Scholar. To make a PDF, press the print button and choose Save as PDF.</p>

@@ -257,6 +257,70 @@ body[data-su-theme="dark"] {
   box-sizing: border-box;
   min-width: 0;
 }
+/* The per-result "More" menu: the actions that are not on every result's face, with full labels. */
+.su-action-menu {
+  position: fixed;
+  z-index: 10003;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+.gs_r.su-row-menu-open {
+  position: relative;
+  z-index: 10003;
+}
+.su-action-menu[hidden] {
+  display: none;
+}
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item {
+  width: 100%;
+  height: auto;
+  min-height: 30px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1f2937;
+  white-space: nowrap;
+}
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item:hover,
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item:focus-visible {
+  background: #f1f3f4;
+}
+.su-search-action-grid .su-action-menu .su-btn.su-action-menu-item.su-danger {
+  color: #b91c1c;
+  border-top: 1px solid #e5e7eb;
+  border-radius: 0 0 6px 6px;
+  margin-top: 2px;
+}
+body[data-su-theme="dark"] .su-action-menu {
+  background: #202124;
+  border-color: #3c4043;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+/* Beat the theme's blanket dark-button rule (which uses !important) so menu items read as a list. */
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item {
+  color: #e8eaed !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item:hover,
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item:focus-visible {
+  background: #303134 !important;
+}
+body[data-su-theme="dark"] .su-search-action-grid .su-action-menu button.su-btn.su-action-menu-item.su-danger {
+  color: #f28b82 !important;
+  border-top-color: #3c4043 !important;
+}
 .su-search-action-grid .su-btnbar {
   display: contents;
 }
@@ -895,11 +959,20 @@ body[data-su-theme="dark"] .su-triage-missing {
 }
 /* Artifact presence badge (code/data icons next to title) */
 .su-artifact-badge {
-  display: inline;
-  font-size: 0.95em;
-  margin-left: 4px;
-  vertical-align: middle;
-  opacity: 0.9;
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  vertical-align: 2px;
+  color: #3c4043;
+  border: 1px solid #dadce0;
+  border-radius: 9px;
+}
+body[data-su-theme="dark"] .su-artifact-badge {
+  color: #e8eaed;
+  border-color: #5f6368;
 }
 .su-floating-tooltip {
   position: fixed;
@@ -1258,6 +1331,22 @@ html[data-su-theme="dark"] body[data-su-theme="dark"] .su-locked-feature .su-loc
     animation: su-apikey-banner-in 180ms ease-out;
   }
 }
+/* Inline above the results: a quiet line, not a card. */
+.su-apikey-banner.su-apikey-inline {
+  position: static;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 4px 4px 4px 10px;
+  box-shadow: none;
+  border-color: #e0e0e0;
+  background: transparent;
+  animation: none;
+}
+body[data-su-theme="dark"] .su-apikey-banner.su-apikey-inline {
+  background: transparent;
+  border-color: #3c4043;
+  box-shadow: none;
+}
 @keyframes su-apikey-banner-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
@@ -1352,6 +1441,26 @@ body[data-su-theme="dark"] .su-apikey-banner button:hover {
   align-items: flex-end;
   gap: 6px;
   pointer-events: none;
+}
+/* Only the settings button shows until the pointer or keyboard focus reaches the toolbar, so the corner does not
+   sit on top of Scholar's right-hand column. The others stay in the page (hidden by opacity) for keyboard users. */
+.su-theme-guide-toolbar > :not(.su-settings-toggle) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease 0.4s, transform 0.15s ease 0.4s;
+}
+.su-theme-guide-toolbar:hover > :not(.su-settings-toggle),
+.su-theme-guide-toolbar:focus-within > :not(.su-settings-toggle) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-theme-guide-toolbar > :not(.su-settings-toggle) {
+    transition: none;
+  }
 }
 .su-theme-guide-toolbar > * {
   pointer-events: auto;
@@ -1449,6 +1558,12 @@ a.su-external-badge:hover { text-decoration: underline; }
   padding: 2px 6px;
   border-radius: 6px;
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+.su-venue-lookup-btn {
+  margin-left: 4px;
+  padding: 0 7px;
+  cursor: pointer;
+  font-weight: 500;
 }
 .su-venue-lookup-btn:hover:not(:disabled) {
   background: #e0f2fe;
@@ -2752,6 +2867,11 @@ body[data-su-theme="dark"] .gs_citr td {
   border-color: #35363a !important;
   color: #e8eaed !important;
 }
+/* Scholar's gray header buttons ("My profile", "My library") keep a dark label otherwise. */
+body[data-su-theme="dark"] .gs_in_gray .gs_lbl,
+body[data-su-theme="dark"] #gs_ab_btns .gs_lbl {
+  color: #e8eaed !important;
+}
 body[data-su-theme="dark"] #gs_ab_md,
 body[data-su-theme="dark"] #gs_ab_btns,
 body[data-su-theme="dark"] #gs_ab_mdw {
@@ -3917,6 +4037,21 @@ body[data-su-theme="dark"] .su-narrative {
   color: #e2e8f0;
 }
 body[data-su-theme="dark"] .su-narrative-note { color: #64748b; }
+.su-narrative-bar { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.su-narrative-seg { display: inline-flex; border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 8px; overflow: hidden; }
+.su-narrative-opt, .su-narrative-copy {
+  font: inherit; font-size: 12px; line-height: 1.3; padding: 4px 10px; cursor: pointer;
+  background: transparent; color: inherit; border: 0;
+}
+.su-narrative-opt + .su-narrative-opt { border-left: 1px solid rgba(100, 116, 139, 0.35); }
+.su-narrative-opt[aria-pressed="true"] { background: #2563eb; color: #fff; }
+.su-narrative-copy { border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 8px; }
+.su-narrative-opt:focus-visible, .su-narrative-copy:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.su-narrative-text { font-size: 13.5px; line-height: 1.6; max-width: 78ch; }
+.su-narrative-check { font-size: 12.5px; line-height: 1.5; max-width: 78ch; margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #b45309; background: rgba(245, 158, 11, 0.1); }
+body[data-su-theme="dark"] .su-narrative-check { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.12); }
+body[data-su-theme="dark"] .su-narrative-opt[aria-pressed="true"] { background: #8ab4f8; color: #202124; }
+body[data-su-theme="dark"] .su-narrative-opt:focus-visible, body[data-su-theme="dark"] .su-narrative-copy:focus-visible { outline-color: #8ab4f8; }
 .su-compare-authors-row .su-metrics-dropdown {
   position: relative;
 }
@@ -5213,13 +5348,20 @@ body[data-su-badge-palette="signal"] .su-badge {
 /* ── Trend Tracker Panel ──────────────────────────────────────────── */
 #su-trend-panel {
   position: fixed;
-  top: 60px;
+  /* Below Scholar's header and results bar, so the tab never covers "My library". */
+  top: 116px;
   right: 0;
   width: 280px;
   z-index: 10000;
   font-family: Arial, sans-serif;
   font-size: 13px;
   transition: transform 0.25s ease-out;
+}
+/* The collapsed Trends tab is fixed to the right edge (62 px with its gap). Below about 1280 px the results
+   column reaches that strip, and the action column's More button would scroll under the tab, so the results
+   column keeps clear of it whenever the panel follows it. Above that width Scholar's 974 px cap leaves room anyway. */
+#gs_res_ccl:has(+ #su-trend-panel) {
+  margin-right: 52px;
 }
 #su-trend-panel.su-trend-collapsed {
   transform: translateX(280px);
@@ -5229,10 +5371,13 @@ body[data-su-badge-palette="signal"] .su-badge {
 }
 .su-trend-toggle-btn {
   position: absolute;
-  left: -32px;
+  left: -62px;
   top: 8px;
-  width: 30px;
-  height: 30px;
+  width: 60px;
+  height: 28px;
+  font-size: 12px !important;
+  font-weight: 500;
+  color: #3c4043;
   border: 1px solid #dadce0;
   border-right: none;
   border-radius: 4px 0 0 4px;
@@ -5532,8 +5677,8 @@ body[data-su-theme="dark"] .su-ro-mark.su-ro-mark-ex {
 }
 .su-pro-prompt {
   box-sizing: border-box;
-  width: min(420px, 100%);
-  padding: 20px 22px;
+  width: min(440px, 100%);
+  padding: 22px 24px 20px;
   border: 1px solid #d7dbe0;
   border-radius: 14px;
   background: #ffffff;
@@ -5541,15 +5686,18 @@ body[data-su-theme="dark"] .su-ro-mark.su-ro-mark-ex {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  text-align: left;
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.35);
 }
 .su-pro-prompt-title {
   margin: 0 0 8px;
   font-size: 17px;
   font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
 }
 .su-pro-prompt-body { margin: 0 0 8px; }
-.su-pro-prompt-note { margin: 0 0 16px; font-size: 12px; color: #475569; min-height: 1.4em; }
+.su-pro-prompt-note { margin: 0 0 16px; font-size: 12.5px; color: #475569; min-height: 1.4em; }
 .su-pro-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .su-pro-prompt-btn {
   padding: 8px 14px;
@@ -5564,13 +5712,33 @@ body[data-su-theme="dark"] .su-ro-mark.su-ro-mark-ex {
 .su-pro-prompt-btn[hidden] { display: none; }
 .su-pro-prompt-btn:hover { background: #eef2f7; }
 .su-pro-prompt-btn:disabled { opacity: 0.6; cursor: wait; }
-.su-pro-prompt-btn:focus-visible { outline: 2px solid #6d28d9; outline-offset: 2px; }
-.su-pro-prompt-primary { background: #6d28d9; border-color: #6d28d9; color: #ffffff; font-weight: 600; }
-.su-pro-prompt-primary:hover { background: #5b21b6; }
+.su-pro-prompt-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.su-pro-prompt-btn.su-pro-prompt-primary { background: #2563eb; border-color: #2563eb; color: #ffffff; font-weight: 600; }
+.su-pro-prompt-btn.su-pro-prompt-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+/* Dark: an explicit Dark choice (extension pages mark <html>, Scholar pages mark <body>). */
+:root[data-su-theme="dark"] .su-pro-prompt,
 body[data-su-theme="dark"] .su-pro-prompt { background: #202124; border-color: #5f6368; color: #e8eaed; }
+:root[data-su-theme="dark"] .su-pro-prompt-note,
 body[data-su-theme="dark"] .su-pro-prompt-note { color: #bdc1c6; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn,
 body[data-su-theme="dark"] .su-pro-prompt-btn { background: #2d2e31; border-color: #5f6368; color: #e8eaed; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn:hover,
 body[data-su-theme="dark"] .su-pro-prompt-btn:hover { background: #3c4043; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary,
+body[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary:hover,
+body[data-su-theme="dark"] .su-pro-prompt-btn.su-pro-prompt-primary:hover { background: #aecbfa; border-color: #aecbfa; }
+:root[data-su-theme="dark"] .su-pro-prompt-btn:focus-visible,
+body[data-su-theme="dark"] .su-pro-prompt-btn:focus-visible { outline-color: #8ab4f8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt { background: #202124; border-color: #5f6368; color: #e8eaed; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-note { color: #bdc1c6; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn { background: #2d2e31; border-color: #5f6368; color: #e8eaed; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn:hover { background: #3c4043; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn.su-pro-prompt-primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn.su-pro-prompt-primary:hover { background: #aecbfa; border-color: #aecbfa; }
+  :root:not([data-su-theme="light"]) body:not([data-su-theme="light"]) .su-pro-prompt-btn:focus-visible { outline-color: #8ab4f8; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .su-pro-prompt { animation: su-pro-prompt-in 120ms ease-out; }
 }
@@ -5911,4 +6079,645 @@ body[data-su-theme="dark"] .su-top2pct-badge:hover {
 .su-badge[aria-controls]:focus-visible {
   outline: var(--su-focus-ring);
   outline-offset: 2px;
+}
+
+/* Seen markers: opened, saved and screened state on each result row. Text labels carry the meaning; colour only supports it. */
+.su-seen-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 3px;
+}
+.su-seen-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #5f6368;
+  background: #f1f3f4;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  cursor: default;
+}
+.su-seen-saved { color: #1967d2; background: #e8f0fe; border-color: #aecbfa; }
+.su-seen-include { color: #137333; background: #e6f4ea; border-color: #a8dab5; }
+.su-seen-exclude { color: #b3261e; background: #fce8e6; border-color: #f5b5b0; }
+.su-seen-maybe,
+.su-seen-conflict { color: #7a4f00; background: #fef7e0; border-color: #fde293; }
+body[data-su-theme="dark"] .su-seen-chip { color: #e8eaed; background: #35363a; border-color: #5f6368; }
+body[data-su-theme="dark"] .su-seen-saved { color: #aecbfa; background: #1c2a44; border-color: #3c5a8a; }
+body[data-su-theme="dark"] .su-seen-include { color: #81c995; background: #1e3a2a; border-color: #2e5a40; }
+body[data-su-theme="dark"] .su-seen-exclude { color: #f28b82; background: #4a2420; border-color: #7a3a34; }
+body[data-su-theme="dark"] .su-seen-maybe,
+body[data-su-theme="dark"] .su-seen-conflict { color: #fdd663; background: #3d3020; border-color: #5c4a28; }
+/* "Dim results I have opened": the row comes back to full strength on hover or keyboard focus. */
+.su-opened-dim { opacity: 0.55; }
+.su-opened-dim:hover,
+.su-opened-dim:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .su-opened-dim,
+  .su-opened-dim:hover,
+  .su-opened-dim:focus-within { transition: opacity 0.15s ease; }
+}
+.su-dim-toggle[hidden] { display: none; }
+.su-dim-toggle[aria-pressed="true"] { background: #e8f0fe; color: #1967d2; border-color: #aecbfa; }
+body[data-su-theme="dark"] .su-dim-toggle[aria-pressed="true"] { background: #1c2a44; color: #aecbfa; border-color: #3c5a8a; }
+/* Coverage check: the panel under the filter bar and the Known badge on result titles. */
+.su-coverage {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  max-width: 880px;
+  border: 1px solid var(--su-chip-border);
+  border-radius: var(--su-chip-radius);
+  background: var(--su-surface);
+  color: var(--su-gray-900);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.su-coverage[hidden] {
+  display: none;
+}
+.su-coverage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.su-coverage-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--su-gray-900);
+}
+.su-coverage-subheading {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--su-gray-900);
+}
+.su-coverage-note {
+  margin: 4px 0;
+  color: var(--su-gray-600);
+  font-size: 12px;
+}
+.su-coverage-headline {
+  margin: 8px 0 4px;
+  font-weight: 700;
+}
+.su-coverage-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 8px 0;
+}
+.su-coverage-field label {
+  font-weight: 700;
+}
+.su-coverage-field input,
+.su-coverage-field select,
+.su-coverage-field textarea {
+  max-width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--su-gray-300);
+  border-radius: 4px;
+  background: var(--su-surface);
+  color: var(--su-gray-900);
+  font: inherit;
+}
+.su-coverage-field textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.su-coverage-field input:focus-visible,
+.su-coverage-field select:focus-visible,
+.su-coverage-field textarea:focus-visible,
+.su-coverage button:focus-visible,
+.su-coverage-open:focus-visible,
+.su-coverage-tablewrap:focus-visible {
+  outline: var(--su-focus-ring);
+  outline-offset: 2px;
+}
+.su-coverage-actions,
+.su-coverage-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 8px 0;
+}
+.su-coverage-danger {
+  color: var(--su-danger-color);
+  border-color: var(--su-danger-border);
+}
+.su-coverage-tablewrap {
+  max-height: 360px;
+  overflow: auto;
+  margin: 6px 0;
+  border: 1px solid var(--su-gray-200);
+  border-radius: 4px;
+}
+.su-coverage-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.su-coverage-caption {
+  padding: 4px 6px;
+  text-align: left;
+  color: var(--su-gray-600);
+  font-size: 12px;
+}
+.su-coverage-table th,
+.su-coverage-table td {
+  padding: 5px 8px;
+  border-top: 1px solid var(--su-gray-200);
+  text-align: left;
+  vertical-align: top;
+}
+.su-coverage-table th {
+  position: sticky;
+  top: 0;
+  background: var(--su-gray-100);
+  color: var(--su-gray-900);
+}
+.su-coverage-title {
+  display: block;
+}
+.su-coverage-doi {
+  display: block;
+  color: var(--su-gray-600);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.su-coverage-status {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.su-coverage-found {
+  background: #e6f4ea;
+  color: #0b5d2a;
+}
+.su-coverage-possible {
+  background: #fff4d6;
+  color: #7a4f00;
+}
+.su-coverage-missing {
+  background: var(--su-gray-100);
+  color: var(--su-gray-700);
+  border: 1px solid var(--su-gray-300);
+}
+.su-coverage-group ul {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+}
+.su-known-row {
+  margin: 0 0 2px;
+}
+.su-known-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #e6f4ea;
+  color: #0b5d2a;
+  font: 700 11px/18px Arial, sans-serif;
+  vertical-align: middle;
+}
+.su-known-badge-possible {
+  background: #fff4d6;
+  color: #7a4f00;
+}
+body[data-su-theme="dark"] .su-coverage-found,
+body[data-su-theme="dark"] .su-known-badge {
+  background: #1e3a2a;
+  color: #a8dab5;
+}
+body[data-su-theme="dark"] .su-coverage-possible,
+body[data-su-theme="dark"] .su-known-badge-possible {
+  background: #3a2f12;
+  color: #f2cd6b;
+}
+
+/* ==========================================================================
+   Results row and toolbar (1.6): one action column per row, at most two
+   neutral ranking badges plus "+N", figures as plain text, quiet links.
+   Scoped to Scholar search rows (.gs_r with .gs_ri); profile rows are unchanged.
+   ========================================================================== */
+.su-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The action column takes the slot of Scholar's file column (whose PDF links it replaces, and whose Quick read
+   link moves to the footer line), so it is in the same place on every row. */
+.gs_r.su-has-actions > .gs_ggs {
+  display: none !important;
+}
+.gs_r > .su-search-action-grid {
+  float: right;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  align-items: center;
+  gap: 6px 4px;
+  width: 252px;
+  max-width: none;
+  margin: 1px 0 6px 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+  z-index: 1;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid {
+  border: 0;
+  background: transparent;
+}
+.gs_r > .su-search-action-grid .su-btn,
+.gs_r > .su-search-action-grid .su-abstract-toggle {
+  width: auto;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.01em;
+  border-radius: 6px;
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #3c4043;
+  overflow: visible;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.gs_r > .su-search-action-grid .su-btn:hover,
+.gs_r > .su-search-action-grid .su-abstract-toggle:hover {
+  background: #f1f3f4;
+  border-color: #bdc1c6;
+  color: #202124;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-btn,
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-abstract-toggle {
+  background: #2a2b2e !important;
+  border-color: #5f6368 !important;
+  color: #e8eaed !important;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-btn:hover,
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-abstract-toggle:hover {
+  background: #3c4043 !important;
+}
+/* Figures under the buttons: plain secondary text, not boxes that look clickable. */
+.gs_r > .su-search-action-grid > .su-row-metrics {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #5f6368;
+}
+.gs_r > .su-search-action-grid > .su-row-metrics:empty {
+  display: none;
+}
+body .gs_r > .su-search-action-grid .su-row-metrics > .su-row-metric {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: inherit;
+  white-space: nowrap;
+  overflow: visible;
+  text-align: left;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid > .su-row-metrics {
+  color: #bdc1c6;
+}
+body .gs_r > .su-search-action-grid .su-row-metrics > .su-row-metric {
+  cursor: help;
+}
+.gs_r .su-row-metrics .su-velocity-accel-up { color: #137333; }
+.gs_r .su-row-metrics .su-velocity-accel-down { color: #c5221f; }
+body[data-su-theme="dark"] .gs_r .su-row-metrics .su-velocity-accel-up { color: #81c995; }
+body[data-su-theme="dark"] .gs_r .su-row-metrics .su-velocity-accel-down { color: #f28b82; }
+/* Phones and narrow tablets: the column goes under the result, full width, instead of beside it. */
+.gs_el_ph .gs_r.su-has-actions,
+.gs_el_ta .gs_r.su-has-actions {
+  display: flex;
+  flex-direction: column;
+}
+.gs_el_ph .gs_r > .su-search-action-grid,
+.gs_el_ta .gs_r > .su-search-action-grid {
+  order: 2;
+  float: none;
+  width: auto;
+  margin: 6px 0 0;
+}
+@media (max-width: 760px) {
+  .gs_r > .su-search-action-grid {
+    float: none;
+    width: auto;
+    margin: 0 0 6px;
+  }
+}
+
+/* Ranking badges: one quiet neutral style; one accent, kept for the top grade of a top list. The Bold and
+   Colorblind palettes in Options are a reader's own choice and keep their colours. */
+.gs_r .su-quality {
+  min-height: 19px;
+}
+body:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge:not(.su-add-to-list-btn) {
+  background: transparent;
+  border-color: #dadce0;
+  color: #3c4043;
+  font-weight: 500;
+}
+body:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge.su-badge-top,
+body:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .su-rankings-popover .su-badge.su-badge-top {
+  background: #fef7e0;
+  border-color: #e3b341;
+  color: #6b4a00;
+  font-weight: 600;
+}
+body[data-su-theme="dark"]:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge:not(.su-add-to-list-btn) {
+  background: transparent;
+  border-color: #5f6368;
+  color: #e8eaed;
+}
+body[data-su-theme="dark"]:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .gs_r .su-quality .su-badge.su-badge-top,
+body[data-su-theme="dark"]:not([data-su-badge-palette="bold"]):not([data-su-badge-palette="colorblind"]) .su-rankings-popover .su-badge.su-badge-top {
+  background: rgba(253, 214, 99, 0.12);
+  border-color: #a8862a;
+  color: #fdd663;
+}
+/* "+N": the rest of the rankings, behind one quiet control. */
+.gs_r .su-quality button.su-badge-more {
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #dadce0;
+  background: transparent;
+  color: #3c4043;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.gs_r .su-quality button.su-badge-more:hover,
+.gs_r .su-quality button.su-badge-more[aria-expanded="true"] {
+  background: #f1f3f4;
+  border-color: #bdc1c6;
+}
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more {
+  background: transparent !important;
+  border-color: #5f6368 !important;
+  color: #e8eaed !important;
+}
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more:hover,
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more[aria-expanded="true"] {
+  background: #35363a !important;
+}
+.su-rankings-popover {
+  position: fixed;
+  z-index: 10004;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 8px 10px 10px;
+  background: #fff;
+  color: #202124;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+.su-rankings-popover[hidden] {
+  display: none;
+}
+.su-rankings-popover:not([hidden]) {
+  animation: su-popover-in 140ms ease-out;
+}
+@keyframes su-popover-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+.su-rankings-popover-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: #3c4043;
+}
+.su-rankings-popover-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.su-rankings-popover-list li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+.su-rankings-popover .su-badge {
+  background: transparent;
+  border-color: #dadce0;
+  color: #3c4043;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.su-rankings-popover-source {
+  color: #5f6368;
+}
+body[data-su-theme="dark"] .su-rankings-popover {
+  background: #292a2d;
+  color: #e8eaed;
+  border-color: #5f6368;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+body[data-su-theme="dark"] .su-rankings-popover-title { color: #e8eaed; }
+body[data-su-theme="dark"] .su-rankings-popover .su-badge { background: transparent; border-color: #5f6368; color: #e8eaed; }
+body[data-su-theme="dark"] .su-rankings-popover-source { color: #bdc1c6; }
+
+/* Unranked rows: "Find ranking" is a text link in the badge slot, the weight of Save and Cite. */
+.gs_r .su-quality button.su-venue-lookup-btn {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.24;
+  color: #1a0dab;
+  cursor: pointer;
+}
+.gs_r .su-quality button.su-venue-lookup-btn:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+  color: #1a0dab;
+}
+body[data-su-theme="dark"] .gs_r .su-quality button.su-venue-lookup-btn {
+  background: none !important;
+  border: 0 !important;
+  color: #8ab4f8 !important;
+}
+
+/* Code and Quick read: small links at the end of the footer line, styled by Scholar's own .gs_fl rules. */
+.gs_fl .su-row-links {
+  display: inline;
+}
+.gs_fl .su-row-links > .su-row-link {
+  display: inline;
+  margin: 0 12px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+.gs_fl .su-row-links > span.su-row-link {
+  margin-right: 12px;
+  color: #5f6368;
+  cursor: help;
+}
+body[data-su-theme="dark"] .gs_fl .su-row-links > span.su-row-link {
+  color: #bdc1c6;
+}
+
+/* Toolbar: Filter and Review workspace lead; the occasional tools share one menu. */
+.su-tools {
+  position: relative;
+  display: inline-block;
+}
+.su-tools[hidden] {
+  display: none;
+}
+.su-tools-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10003;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  transform-origin: top left;
+}
+.su-tools-menu[hidden] {
+  display: none;
+}
+.su-tools-menu:not([hidden]) {
+  animation: su-popover-in 140ms ease-out;
+}
+.su-within-results-filter .su-tools-menu button.su-tools-item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #202124;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.su-within-results-filter .su-tools-menu button.su-tools-item:hover,
+.su-within-results-filter .su-tools-menu button.su-tools-item:focus-visible {
+  background: #f1f3f4;
+}
+.su-within-results-filter .su-tools-menu button.su-tools-item[hidden] {
+  display: none;
+}
+body[data-su-theme="dark"] .su-tools-menu {
+  background: #292a2d;
+  border-color: #5f6368;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+body[data-su-theme="dark"] .su-within-results-filter .su-tools-menu button.su-tools-item {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #e8eaed !important;
+}
+body[data-su-theme="dark"] .su-within-results-filter .su-tools-menu button.su-tools-item:hover,
+body[data-su-theme="dark"] .su-within-results-filter .su-tools-menu button.su-tools-item:focus-visible {
+  background: #3c4043 !important;
+}
+
+/* Visible focus on everything above. */
+.gs_r > .su-search-action-grid .su-btn:focus-visible,
+.gs_r > .su-search-action-grid .su-abstract-toggle:focus-visible,
+.gs_r .su-quality button.su-badge-more:focus-visible,
+.gs_r .su-quality button.su-venue-lookup-btn:focus-visible,
+.gs_fl .su-row-links a:focus-visible,
+.su-tools-toggle:focus-visible,
+.su-tools-menu button.su-tools-item:focus-visible,
+.su-rankings-popover:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-btn:focus-visible,
+body[data-su-theme="dark"] .gs_r > .su-search-action-grid .su-abstract-toggle:focus-visible,
+body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more:focus-visible,
+body[data-su-theme="dark"] .gs_r .su-quality button.su-venue-lookup-btn:focus-visible,
+body[data-su-theme="dark"] .gs_fl .su-row-links a:focus-visible,
+body[data-su-theme="dark"] .su-tools-toggle:focus-visible,
+body[data-su-theme="dark"] .su-tools-menu button.su-tools-item:focus-visible,
+body[data-su-theme="dark"] .su-rankings-popover:focus-visible {
+  outline-color: #8ab4f8;
+}
+
+/* Contrast fixes in the dark theme: Scholar's green author links and its [HTML]/[PDF]/[BOOK] tags were drawn in
+   their light-theme colours on the dark page (about 2.4:1). */
+body[data-su-theme="dark"] .gs_a a,
+body[data-su-theme="dark"] .gs_a a:link,
+body[data-su-theme="dark"] .gs_a a:visited {
+  color: #81c995 !important;
+}
+body[data-su-theme="dark"] .gs_ctg2,
+body[data-su-theme="dark"] .gs_ct1,
+body[data-su-theme="dark"] .gs_ct2,
+body[data-su-theme="dark"] .gs_ctc,
+body[data-su-theme="dark"] .gs_ctu {
+  color: #bdc1c6 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs_r > .su-search-action-grid .su-btn,
+  .gs_r > .su-search-action-grid .su-abstract-toggle,
+  .gs_r .su-quality button.su-badge-more,
+  .su-rankings-popover:not([hidden]),
+  .su-tools-menu:not([hidden]) {
+    transition: none;
+    animation: none;
+  }
 }

@@ -20,7 +20,7 @@ globalThis.chrome = {
 const { getCustomVenueList, setCustomVenueList } = await import("../src/common/storage.js");
 const {
   addVenueToStoredList, appendVenueToList, buildAddToListControl, compileCustomVenueIndex,
-  customListLabels, isAddableVenue, shouldOfferAddToList, DEFAULT_LIST_NAME,
+  customListLabels, isAddableVenue, shouldOfferAddToList, DEFAULT_LIST_NAME, MAX_ROWS,
 } = await import("../src/common/custom-venues.js");
 const { customBadgeForVenue, qualityBadgesForVenue, compileQualityIndex } = await import("../src/common/quality.js");
 
@@ -96,6 +96,48 @@ describe("Add to list: storage", () => {
     const r = appendVenueToList(list, "Science", "A");
     assert.equal(list.entries.length, 1);
     assert.equal(r.list.entries.length, 2);
+  });
+});
+
+describe("Add to list: list is full", () => {
+  beforeEach(() => { for (const k of Object.keys(store)) delete store[k]; });
+  const fullEntries = (n) => Array.from({ length: n }, (_, i) => [`Journal ${i}`, "A"]);
+
+  it("refuses a new venue at the cap and leaves storage unchanged", async () => {
+    assert.equal(MAX_ROWS, 5000);
+    const list = { name: "Big", uploadedAt: "2026-01-01T00:00:00.000Z", entries: fullEntries(MAX_ROWS) };
+    await setCustomVenueList(list);
+    const before = JSON.stringify(store);
+
+    const pure = appendVenueToList(list, "Brand New Venue", "B");
+    assert.equal(pure.added, false);
+    assert.match(pure.error, /full/i);
+    assert.equal(list.entries.length, MAX_ROWS);
+
+    const r = await addVenueToStoredList(storageFns, "Brand New Venue", "B");
+    assert.equal(r.added, false);
+    assert.match(r.error, /full/i);
+    assert.equal(JSON.stringify(store), before);
+    assert.equal((await getCustomVenueList()).entries.length, MAX_ROWS);
+  });
+
+  it("appends the last venue when the list is one below the cap", async () => {
+    await setCustomVenueList({ name: "Big", uploadedAt: "2026-01-01T00:00:00.000Z", entries: fullEntries(MAX_ROWS - 1) });
+    const r = await addVenueToStoredList(storageFns, "Brand New Venue", "B");
+    assert.equal(r.added, true);
+    assert.equal(r.error, "");
+    const saved = await getCustomVenueList();
+    assert.equal(saved.entries.length, MAX_ROWS);
+    assert.deepEqual(saved.entries[MAX_ROWS - 1], ["Brand New Venue", "B"]);
+    // Now full: the next one is refused.
+    assert.equal((await addVenueToStoredList(storageFns, "Another New Venue", "B")).added, false);
+  });
+
+  it("at the cap, a venue already on the list is a quiet no-op, not a full error", async () => {
+    await setCustomVenueList({ name: "Big", uploadedAt: "2026-01-01T00:00:00.000Z", entries: fullEntries(MAX_ROWS) });
+    const r = await addVenueToStoredList(storageFns, "journal 7", "B");
+    assert.equal(r.added, false);
+    assert.equal(r.error, "");
   });
 });
 

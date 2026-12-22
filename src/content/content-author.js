@@ -4,7 +4,22 @@
  * Loaded dynamically by content.js ONLY when the current page is a Scholar
  * author profile (/citations?user=…).  Not parsed or executed on search-result
  * pages, reducing cold-start cost for the common case.
+ *
+ * Also carries the research summary behind the Narrative panel (bundled in by build.js).
  */
+
+import { dataChecks, normalizeSnapshot } from "../common/tenure-packet.js";
+import { buildResearchSummary } from "../common/research-summary.js";
+
+/** Paragraphs (plain text) for the Narrative panel, from the same snapshot the tenure packet uses. */
+export function researchSummary(snapshot, opts) {
+  return buildResearchSummary(normalizeSnapshot(snapshot), opts);
+}
+
+/** Consistency warnings shown above the summary (duplicate titles, a paper above the profile total). */
+export function summaryChecks(snapshot) {
+  return dataChecks(normalizeSnapshot(snapshot));
+}
 
 const SELF_CITE_CACHE_MS    = 30 * 24 * 60 * 60 * 1000; // 30 days
 const SELF_CITE_SAMPLE_WORKS = 15;

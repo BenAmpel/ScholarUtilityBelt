@@ -19,11 +19,17 @@ FREE FOR EVERYONE
 JOURNAL QUALITY BADGES
 See journal quality as color-coded badges, taken from established ranking lists for business, computing and other fields, plus quartile rankings, on every search result and author profile page. Instantly identify top-tier publications without leaving Scholar.
 
+SEARCH COVERAGE CHECK
+Before a literature review, test whether your Google Scholar search finds the papers you already know are relevant. Paste DOIs, titles or BibTeX, then open your result pages: the extension marks known papers, lists which are found, possible or not found yet by query, page and rank, compares two queries, and exports the table as CSV or Markdown. It only knows about the pages you open, makes no network request, and keeps your list on your device.
+
 AUTHOR PROFILE METRICS
 On any Scholar author page, see h-index, m-index, L-index and g-index, a self-citation rate estimated from OpenAlex, a publication quality breakdown (how many papers fall in each ranking tier) and coauthor analytics, calculated from the papers loaded on the page.
 
 CAREER CITATION RANK
 When a profile matches a researcher in the Stanford/Elsevier career citation ranking (Ioannidis, version 9), the profile shows their rank in their sub-field with self-citations excluded. If the name matches more than one listed researcher, you choose, or pick "None of these". The data ships with the extension.
+
+OPENED, SAVED AND SCREENED MARKERS
+A small label on each result you have already opened, saved, or screened in a review project, with an option to dim opened results. The history is kept only in your browser, can be cleared in Options, and is never sent anywhere.
 
 RETRACTION ALERTS
 Results whose DOI matches a list built from the Retraction Watch database, bundled with the extension, get a "Potential update/retraction" badge. Check the publisher's page before relying on it.
@@ -37,6 +43,9 @@ Upload a CSV of journals and conferences with your own tier labels, such as a de
 CITATION VELOCITY & ANALYTICS
 Each paper shows citations per year. An arrow marks papers cited faster (↑) or slower (↓) than papers of similar age on the same page.
 
+INTEGRITY CHECK
+The Library page has an Integrity check button. It looks at every saved paper in the retraction list and phrase list bundled with the extension and, for papers with a DOI, asks Crossref whether it lists a correction, retraction, expression of concern or withdrawal. Only DOIs are sent, one at a time, up to 300 per run. You get a dated report, a note of what is new since the last one, and CSV or Markdown export. It reports what the lists and records contain; a correction is not a retraction, and an empty report is not proof that nothing was retracted.
+
 ARTICLE PAGES
 On a Scholar profile's article page, the venue gets the same journal badges, and you can save the paper or copy BibTeX or RIS with every author, volume, issue, pages and publisher. The citation chart gets plain numbers (average per year, peak year, last year against the years before), and a line says where the profile's owner sits among the authors. A DOI in the title link gets a copy button and the retraction check.
 
@@ -45,6 +54,9 @@ Trace advisor–student genealogy across generations. See who advised whom in an
 
 QUERY TREND TRACKER
 A panel above the results, closed until you open it, lists the research methods named in the results and related OpenAlex topics marked rising (↑), flat (→) or falling (↓). OpenAlex is asked only while the panel is open.
+
+SEARCH STRING TRANSLATOR
+Write a literature search once as concept blocks (synonyms joined with OR, blocks joined with AND, an optional NOT block, each block for title only or title and abstract) and copy the syntax for Google Scholar, PubMed, Scopus and Web of Science. Each string comes with warnings where a database cannot express something exactly, for example that Scholar has no truncation or a 256-character limit. Save named searches, export them as JSON, or copy them as Markdown for a methods section. It runs on its own page, sends nothing, and is free.
 
 DARK MODE
 Full dark theme that matches Scholar's interface, with all badges and panels adapting automatically.
@@ -149,6 +161,36 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 - **Privacy policy URL.** It must describe the flows above, including the AI provider flow; the README's "A note on the Pro tier" section has the wording.
 
 ---
+
+## Release notes for 1.6.0 (paste into the dashboard's "What's new")
+
+A calmer results page. Each result now shows at most two ranking badges, from the lists you pick in Options ("Ranking lists shown on each result"). The rest sit behind a +N button that lists every ranking with its source and year. PDF, Copy Bib, Abstract and More sit in one column at the same place on every row, and citations per year are plain text under them. Related, Coverage check and Dim opened results moved into a Tools menu.
+
+New, all free: results you have not seen before on a search you ran earlier are marked "New" (kept on this device only, with a Hide button). The Review workspace opens where you left off and shows your progress, for example "Screened 18 of 42".
+
+Clearer labels: "Emerging" now reads "Cited more than peers" or "Cited less than peers", compared with the median paper from the same venue and year, and is hidden when the gap is under 10%. In the dark theme, Scholar's author links and [HTML] tags are easier to read.
+
+Pro: the popup shows the plans and a buy button, trials get a reminder 4 days before they end, and installs from before 24 September keep their early features free forever. No permission changed.
+
+## Release notes for 1.5.0 (paste into the dashboard's "What's new")
+
+Pro: the tenure packet is now the Profile report. Page 1 shows key figures, citations and publications per year, and a draft summary you can edit. Set a review period (for example, the year of your appointment) to add figures and tables for those years. Leave out duplicates or items your department would not count, and every computed figure updates. An optional checklist lists every publication to tick off against your CV. The Word download includes the charts and page numbers.
+
+The Narrative panel on a profile is now Summary: three short paragraphs built from figures a committee can check, in first or third person, with a Copy button.
+
+Fixes: a publication whose venue could not be read was left out of the profile's counts and h-index, and the solo/first/middle/last bar undercounted middle-author papers. Venue matching and the top-2% panel load faster. No permission changed.
+
+## Release notes for 1.4.0 (paste into the dashboard's "What's new")
+
+New, all free:
+- Search coverage check: paste papers you already know are relevant and see which ones your Scholar search finds, and at what rank.
+- Library integrity check: checks every saved paper against Crossref retraction and correction notices, with a dated report. Retracted papers are labelled in the library.
+- Search string translator: write your concept blocks once and copy Scholar, PubMed, Scopus and Web of Science versions, with warnings.
+- Seen markers: results you opened, saved or screened are marked, with an optional dim for opened ones.
+
+Calmer pages: each result shows PDF, Copy Bib, Abstract and citations per year, with the rest in a More menu. Library cards work the same way. Filter and Coverage check close each other, and tips sit inline instead of floating over results. Options shows settings first.
+
+Fixes: coverage ranks on page 2 and later, the PDF button counts as opening a result, and many smaller fixes. No permission changed.
 
 ## Release notes for 1.3.1 (paste into the dashboard's "What's new")
 

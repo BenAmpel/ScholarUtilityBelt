@@ -39,17 +39,21 @@ The extension layers paper triage, venue quality signals, lightweight bibliometr
 - [x] Venue-quality badges from FT50, UTD24, ABDC, VHB, ABS/AJG, CORE/ICORE, CCF, SCImago, ERA, Norwegian register, and related sources
 - [x] Local-first `Emerging` and citation-velocity signals, retraction-watch and tortured-phrase (paper-mill) screening badges, to reduce scan time on dense result pages
 - [x] Query Trend Tracker: year-distribution chart, OpenAlex rising-concept chips, and method-keyword pills for the current search
+- [x] Search coverage check (free): paste papers you already know are relevant (DOIs, titles, BibTeX or RIS) and the Scholar result pages you open are compared with them, with a "Known" badge on matching results, a Found / Possible match / Not found yet table by query, page and rank, a view comparing two queries, and CSV and Markdown export. It only knows about the pages you open and makes no request of any kind
 - [x] Author-profile filters, summary metrics, and compare-author overlays
-- [x] Extended bibliometrics: p-index, Field-Weighted Citation Impact, Relative Citation Ratio (NIH iCite), Influential Citations (Semantic Scholar), and an auto-generated narrative CV
+- [x] Extended bibliometrics: p-index, Field-Weighted Citation Impact, Relative Citation Ratio (NIH iCite), Influential Citations (Semantic Scholar), and an auto-generated research summary
 - [x] Citation-lineage/idea-lineage views and an interactive citation-graph overlay for exploring a paper's or author's citation network
 - [x] Systematic-review workspace: multi-reviewer screening, PICO fields, PRISMA flow diagrams, and CSV/BibTeX/Markdown export
 - [x] Publish-or-Perish-style report with peer-cohort benchmarking
 - [x] Your own journal list: upload a CSV of venues and tier labels (a department or institutional list) and matching venues get a badge with your label; free for everyone, stored only in your browser
 - [x] Reference import for the review workspace (Pro, unlocked by trial, purchase or App Pass): bring RIS or BibTeX exports from PubMed, Scopus, Web of Science or a reference manager into a review project, matched by DOI then title, with a search log for the PRISMA-S methods section
+- [x] Opened, saved and screened markers on result rows, with an optional dim for results you have opened (free; the opened history stays on your device)
 - [x] Local saved-paper library with notes, tags, collections, export/import
+- [x] Search string translator (free): write a search once as concept blocks and copy the syntax for Google Scholar, PubMed, Scopus and Web of Science, with a warning wherever a database cannot express something exactly
+- [x] Library integrity check (free): every saved paper against the bundled retraction and phrase lists plus Crossref correction, retraction and expression-of-concern notices, with dated reports, a "new since" comparison and CSV or Markdown export
 - [x] Configurable options page for feature toggles, quality sources, and enrichment behavior
 
-Author compare, citation lineage, the extended bibliometrics, narrative CV, the review workspace, the citation-graph overlay, and the Publish-or-Perish report are part of **Scholar Utility Belt Pro** for new installs — see [A note on the Pro tier](#a-note-on-the-pro-tier). If you installed the extension before this tier shipped, every one of these stays free for you, permanently. Pro features added in later versions are not covered by that promise. New installs can start a 14-day free trial. Version 1.0.0 added a set of newer Pro features (reference import and review tools, result signals, Zotero, Obsidian, LaTeX and Word exports, library tools, a bibliography checker, a tenure packet and optional AI features); those need a trial, a purchase or App Pass for everyone.
+Author compare, citation lineage, the extended bibliometrics, research summary, the review workspace, the citation-graph overlay, and the Publish-or-Perish report are part of **Scholar Utility Belt Pro** for new installs — see [A note on the Pro tier](#a-note-on-the-pro-tier). If you installed the extension before this tier shipped, every one of these stays free for you, permanently. Pro features added in later versions are not covered by that promise. New installs can start a 14-day free trial. Version 1.0.0 added a set of newer Pro features (reference import and review tools, result signals, Zotero, Obsidian, LaTeX and Word exports, library tools, a bibliography checker, a tenure packet and optional AI features); those need a trial, a purchase or App Pass for everyone.
 
 ## Links
 
@@ -80,14 +84,16 @@ Scholar Utility Belt addresses those gaps in-place. Instead of replacing Scholar
 - Retraction-watch and tortured-phrase (paper-mill/plagiarism-evasion) screening badges.
 - Query Trend Tracker: a collapsible panel showing the year distribution, OpenAlex "rising concepts," and detected method keywords for the current search.
 - An OpenAlex "Related works" panel alongside the result filters.
+- Coverage check (free): a panel beside the result filters that tests a search string against papers you already know are relevant. Matches by DOI, then by a strict title comparison (an identical title is a match; a title that differs by a word or two is shown separately as a possible match). Results accumulate across the pages and queries you open, with counts such as "Found 14 of 20 on the pages you opened (pages 1-3)". Switch it off in Options.
 - Optional result filtering, grouping, hiding, and sort overlays that run client-side.
+- Opened, saved and screened markers: a small label on each result you have opened (hover for the date), saved, or screened in a review project (include, exclude or maybe). A toolbar button and an Options setting can dim opened results. Free. Turn the markers off in Options and nothing is recorded. "Clear opened history" in Options deletes the history.
 
 ### Author-profile augmentation
 
 - Additional author summary metrics beyond the default Scholar profile view (h-index, m-index, g-index, L-index, h5-index, and more).
 - Local filters for venue quality, author position, coauthors, citation bands, and topic terms.
 - **Pro:** compare-authors overlay for side-by-side profile analysis.
-- **Pro:** extended bibliometrics — p-index, Field-Weighted Citation Impact, Relative Citation Ratio (NIH iCite), and Influential Citations (Semantic Scholar) — plus an auto-generated narrative CV built from those numbers.
+- **Pro:** extended bibliometrics — p-index, Field-Weighted Citation Impact, Relative Citation Ratio (NIH iCite), and Influential Citations (Semantic Scholar) — plus an auto-generated research summary built from those numbers.
 - **Pro:** citation-lineage/idea-lineage views and an interactive citation-graph overlay, both built from bounded external enrichment.
 - **Pro:** Publish-or-Perish-style report with peer-cohort benchmarking.
 
@@ -105,11 +111,16 @@ On a profile's "View article" page (`/citations?view_op=view_citation`), all fre
 
 - Local saved-paper library with tags, notes, search, sorting, export/import, and collection-style organization.
 - **Pro:** systematic-review workspace — multi-reviewer screening with blind mode, consensus/conflict detection, PICO fields, PRISMA flow-diagram export, and CSV/BibTeX/Markdown report export.
+- Integrity check (free): the Library page's "Integrity check" button checks every saved paper against the retraction list and the tortured-phrase list that ship with the extension, and asks Crossref about update notices (corrections, retractions, expressions of concern, withdrawals) for papers that have a DOI. Crossref is asked one DOI at a time, at least a second apart, up to 300 DOIs per run (run it again to continue), with a progress line and a Cancel button; each answer is kept for 30 days and a rate-limit answer from Crossref makes the run wait and then stop. Papers without a DOI are checked against the bundled data only, and the report says so. The last 10 reports are kept with their dates, a re-run shows what is new since the previous one ("New since 12 Dec: 2"), and a report exports as CSV or Markdown with a link to each notice DOI. The wording is "found in a list or record", never a verdict: a correction is not a retraction, a match in the bundled filter can be a false alarm, and a clean report is not proof that nothing was retracted. Stored in `chrome.storage.local` as `integrityReports` (at most 10) and `integrityCrossrefCache` (at most 6000 DOIs, none kept over 90 days); an Options switch turns the button off, and a button on the page deletes both.
 - Import merges instead of overwriting: papers are matched by DOI, then by normalized title; tags, collections and highlights are combined, differing notes are joined, and nothing is deleted. A summary shows how many papers were added, merged and unchanged, and the last import can be undone from a backup kept in extension storage.
 - **Pro:** collection packets — export one collection as a `.sub.json` file (papers and tags; notes only if you tick a box) and import a packet from someone else. Packets carry a SHA-256 checksum that detects accidental damage. They are not signed, and the checksum does not prove who made a file.
 - **Pro:** library similarity — a "Similar" action on each saved paper and a "Possible duplicates" view (for example a preprint and its published version), using word overlap in titles and abstracts or snippets, computed on your device with no model download. Merging a pair keeps both links.
 - **Pro:** watch lists — save up to 20 searches or author names and see recent works from OpenAlex that you have not looked at yet, with the same quality badges as the library. Lookups run at most once per item per 24 hours, only while the library page or a Scholar page is open (there is no background timer and no notification). Failures back off.
+- Search string translator (free; open it from the Library header or the popup). Concept blocks of synonyms, each set to title only or title and abstract, are joined with AND, with an optional NOT block. It writes the string for Google Scholar (`allintitle:`/`intitle:`, OR, minus, a 256-character check), PubMed (`[ti]`/`[tiab]`), Scopus (`TITLE()`/`TITLE-ABS-KEY()`, loose or exact phrases) and Web of Science (`TI=`/`TS=`) plus a plain Boolean string. Each string has a Copy button and a list of warnings (no truncation in Scholar, `[tiab]` leaving out keywords, wildcards inside phrases, and so on); Scholar variants for truncated terms are used only if you type them. Named searches are saved in `chrome.storage.local` under `searchTranslatorSaved` (at most 50), can be exported and imported as JSON, and "Copy all as Markdown" writes the strings per database with a date for a methods section. It sends nothing: "Open in Scholar" only opens a new tab on a Scholar search URL when you press it. The syntax rules are listed on the page (as of 2026-12) and the logic is in `src/common/search-translator.js`. The Options switch "Show the Search string translator link" (on by default) only controls the links.
 - Popup and options pages for configuring badge sources, external enrichments, UI density, and quality datasets.
+- Theme: Options has a Theme choice. "Follow system" is the default and uses your system's light or dark setting; picking Light or Dark overrides the system and is saved.
+- A badge's "Wrong match?" link opens a GitHub issue with the venue text, list, edition, rank and extension version filled in. You review it and choose whether to submit.
+- A result whose venue matched no list shows an "Add to list" chip that adds the venue to your own list with the tier you pick.
 
 ## Design principles
 
@@ -135,12 +146,16 @@ Local-only or packaged-data features include:
 - user settings
 - venue-quality lists shipped with the extension
 - cached page-visit and reading-load metadata
+- the opened-results history behind the markers: when you click a result's title or its [PDF] or [HTML] link, the result's Scholar cluster id (or a normalized title when it has none), the first and last time, and a count are kept in `chrome.storage.local` under `seenPapers`, at most 20,000 results (the least recently opened are dropped first). It is never sent anywhere, never leaves the device, and "Clear opened history" in Options deletes it
 - many DOM-derived result annotations
+- the coverage check on result pages: the pasted list of known papers and what was found are kept in `chrome.storage.local` under `coverageChecks` (at most 20 checks, 50 papers each, 10 queries and 100 pages per query); it reads only the result page in front of you, makes no network request and fetches no further pages; delete a check in its panel to remove its data
 - the career citation rank panel on author profiles: the matching runs on a dataset bundled with the extension, and a choice you make ("Use this person" or "None of these") is kept in `chrome.storage.local` under `suTop2pctPicks`, at most 500 profiles; turning the panel off in Options deletes them
 
 ### Requests to Google Scholar itself
 
-Since 1.1.0 the extension asks Google Scholar for nothing you did not ask for. Opening a results page or an author profile sends Scholar no extra requests: profile stats cover the papers on screen, with a "Load all for full stats" button, and the Emerging score uses OpenAlex figures when a page has too few similar papers. Scholar is only contacted again when you press a button: Load all, Load more pages, Copy BibTeX, the abstract and venue lookups, or Compare authors (at most five requests of 100 papers each, 1.2 seconds apart). If Scholar answers with a "not a robot" check or a rate limit, those features stop and wait 15 minutes before asking again, in every tab. Two Options switches bring back the old automatic behavior for people who want it. These page loads count toward Scholar's own limits, which is why they are opt-in.
+Since 1.1.0 the extension asks Google Scholar for nothing you did not ask for. Opening a results page or an author profile sends Scholar no extra requests: profile stats cover the papers on screen, with a "Load all for full stats" button, and the Emerging score uses OpenAlex figures when a page has too few similar papers. Scholar is only contacted again when you press a button: Load all, Load more pages, Copy BibTeX, the abstract and venue lookups, or Compare authors (at most five requests of 100 papers each, 1.2 seconds apart). If Scholar answers with a "not a robot" check or a rate limit, those features stop and wait 15 minutes before asking again, in every tab. A banner on the page names the paused features, shows the time left and links to the check so you can solve it, and its Retry button re-runs the stopped action. Two Options switches bring back the old automatic behavior for people who want it. These page loads count toward Scholar's own limits, which is why they are opt-in.
+
+The search string translator makes no request at all. Its "Open in Scholar" button only opens a new tab on a Scholar search URL, and only when you press it.
 
 ### Every host the extension contacts
 
@@ -149,7 +164,7 @@ Nothing is sent to a server run by the project. These are all the places the ext
 | Service (host) | What is sent | When |
 |---|---|---|
 | [OpenAlex](https://openalex.org/) (`api.openalex.org`) | DOI, title, author name or search text; your optional API key and a placeholder `mailto` | Citation metrics, p-index and FWCI, the trend panel, related works, the citation graph, and watch lists (only if you add watch items). Also the librarian report page (Pro): the names, institutions and ORCIDs you type, only when you press "Find authors" |
-| [Crossref](https://www.crossref.org/) (`api.crossref.org`) | DOI or a reference title | Per-result details and update status in the detailed view; the bibliography checker's "Check DOIs" button |
+| [Crossref](https://www.crossref.org/) (`api.crossref.org`) | DOI or a reference title | Per-result details and update status in the detailed view; the bibliography checker's "Check DOIs" button; the Library page's integrity check (free), which sends the DOI of each saved paper, one request at a time at least a second apart, up to 300 per run, only when you press its button |
 | [Unpaywall](https://unpaywall.org/) (`api.unpaywall.org`) | DOI and a placeholder email | Open-access status, per result in the detailed view |
 | [OpenCitations](https://opencitations.net/) (`opencitations.net`) | DOI | Citing-works counts, per result in the detailed view |
 | [DataCite](https://datacite.org/) (`api.datacite.org`) | DOI | Dataset and software links, per result in the detailed view |
@@ -175,7 +190,7 @@ The extension is built to minimize those calls and to make their effects legible
 
 ### A note on the Pro tier
 
-Scholar Utility Belt Pro (author compare, citation lineage, the extended bibliometrics, narrative CV, the review workspace, the citation-graph overlay, and the Publish-or-Perish report) is licensed through [ExtensionPay](https://extensionpay.com), which makes a network request to `extensionpay.com` to check your entitlement status. This is the one exception to the "no backend, no telemetry" design above — everything else in the extension still runs entirely from data already on the page or packaged with the extension, apart from the optional, user-initiated [AI features](#optional-ai-features-pro-off-by-default) below, whose only network call goes to the AI provider you choose with your own key. If you installed Scholar Utility Belt before this tier shipped, nothing changes for you: every one of these features stays free, permanently. That promise covers the features listed above; Pro features added in later versions need Pro for everyone (a purchase, the 14-day free trial, or App Pass). Starting the free trial or buying Pro goes through ExtensionPay, which collects your email address.
+Scholar Utility Belt Pro (author compare, citation lineage, the extended bibliometrics, research summary, the review workspace, the citation-graph overlay, and the Publish-or-Perish report) is licensed through [ExtensionPay](https://extensionpay.com), which makes a network request to `extensionpay.com` to check your entitlement status. This is the one exception to the "no backend, no telemetry" design above — everything else in the extension still runs entirely from data already on the page or packaged with the extension, apart from the optional, user-initiated [AI features](#optional-ai-features-pro-off-by-default) below, whose only network call goes to the AI provider you choose with your own key. If you installed Scholar Utility Belt before this tier shipped, nothing changes for you: every one of these features stays free, permanently. That promise covers the features listed above; Pro features added in later versions need Pro for everyone (a purchase, the 14-day free trial, or App Pass). Starting the free trial or buying Pro goes through ExtensionPay, which collects your email address.
 
 **App Pass (optional, off by default).** If you already subscribe to [App Pass](https://joinapppass.com), a single subscription that covers many browser extensions, you can turn it on in Options to unlock Pro with it. Nothing contacts `joinapppass.com` until you do. Once on, the extension asks `joinapppass.com` whether your pass is active (about every 6 hours once it is, or about every 10 minutes while you browse Scholar if no pass is found yet, so a new activation shows up quickly), sending this extension's ID and your `joinapppass.com` login cookie; App Pass uses those checks to share revenue between extensions. The answer, never your email, is cached locally. Turning it off in Options stops all contact. Anyone who bought Pro directly, or is grandfathered, is never checked.
 
@@ -209,6 +224,33 @@ The five largest lists (`scimago_2024_quartiles`, `journal_impact_2024`, `era202
 The new packaged `fnege2025.csv` is derived from the latest Harzing Journal Quality List title PDF (72nd edition, 27 March 2026). It reflects the JQL-covered journal set rather than the full FNEGE master list.
 
 Quality-list refresh helpers live in [`scripts/update_quality_lists.py`](scripts/update_quality_lists.py) and related builder scripts.
+
+## Use your institution's JCR export as a custom list
+
+If your library gives you access to Clarivate's Journal Citation Reports (JCR), you can turn an export into your own tier list. Matching venues then get a purple badge with the label you chose, next to the built-in badges. The file is read in your browser and stored only in this browser. This is separate from the JCR quartile import in Settings.
+
+1. Sign in to JCR through your institution and open the Journals list. Filter it as you like, for example by category.
+2. Use the export option and choose CSV. The exact wording depends on your JCR version; JCR limits how many rows one export holds.
+3. Load the CSV as it is. A raw JCR export loads directly: the importer skips the title lines above the header, reads the `Journal name` column as the venue and the `JIF Quartile` (or `Category Quartile`) column as the tier, ignores `JCR Abbreviation` and the other columns, and drops the copyright and terms lines under the data. You only need to edit the file if you want different labels.
+4. Open the extension's Options, go to **Your own journal list**, optionally set a list name, and choose the file.
+
+What the importer accepts:
+
+- **Columns.** Two are used: a venue and a tier label. The first row counts as a header only if it has one venue name and one tier name from these lists (case does not matter; the whole cell must match):
+  - venue: `venue`, `journal`, `journal name`, `conference`, `name`, `title`, `source`, `publication`
+  - tier: `rank`, `tier`, `label`, `level`, `grade`, `rating`, `category`, `list`, `jif quartile`, `category quartile`
+
+  If the first row is not a header, the importer looks through the first 15 rows for one that is, and ignores everything above it (the title lines of a JCR export). When it finds one after such lines, rows under the data with a single filled cell (copyright and terms lines) are dropped without being counted as skipped. If no header is found, the importer reads the first column as the venue and the second as the tier, and treats every row as data. So the simplest file has `venue` and `tier` as the first row, or no header and venue first, tier second.
+- **Tiers.** The tier is free text, kept as written and cut at 16 characters. `Q1`, `A*` and `Top 10%` all work. The venue name is cut at 200 characters.
+- **Separator.** A comma, semicolon or tab, chosen from the first line. Quoted cells are handled. Plain `.csv`, `.tsv` and `.txt` files are accepted, up to 2 MB.
+- **Row cap.** 5,000 venues per list. Extra rows are ignored (replace) or reported as not added (merge).
+- **Skipped rows.** A row with no venue or no tier is skipped, and so is a repeat of a venue already seen in the same file (the first one is kept). Venues are compared by name with case and punctuation ignored. The status line under the controls reports how many rows were skipped.
+
+Re-importing:
+
+- **Replace my list with a CSV file** discards the whole current list, including venues you added with the *Add to list* chip on a result, and uses only the new file.
+- **Add to my list from a CSV file** keeps the list and its name and merges the file in. A venue already on the list takes the spelling and tier from the file and keeps its place; venues not in the file stay as they are; new venues are added at the end until the list reaches 5,000. The status line reports, for example, "Added 12 venues, updated 3", plus how many already matched and how many were not added because the list was full.
+- **Remove my list** deletes it.
 
 ## Installation
 

@@ -195,7 +195,8 @@ export function institutionContainment(datasetInst, affTokens) {
 
 function isIntArray(a, n) {
   if (!Array.isArray(a) || (n != null && a.length !== n)) return false;
-  for (const x of a) if (!Number.isInteger(x)) return false;
+  // Indexed loop (no iterator) over the large columns; a hole reads as undefined and fails, as before.
+  for (let i = 0, len = a.length; i < len; i++) if (!Number.isInteger(a[i])) return false;
   return true;
 }
 

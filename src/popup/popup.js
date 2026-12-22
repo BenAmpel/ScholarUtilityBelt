@@ -3,6 +3,7 @@ import { importLibraryPayload, parseLibraryFileText } from "../common/library-im
 import { describeImportSummary } from "../common/library-merge.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { normalizeThemeChoice, watchPageTheme } from "../common/theme.js";
+import { initProCard } from "./pro-card.js";
 
 function downloadText(filename, text) {
   const blob = new Blob([text], { type: "application/json" });
@@ -27,6 +28,10 @@ function setHint(msg) {
 document.getElementById("openLibrary").addEventListener("click", () => {
   const url = chrome.runtime.getURL("src/library/library.html");
   chrome.tabs.create({ url });
+});
+
+document.getElementById("openSearchTranslator").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("src/library/search-translator.html") });
 });
 
 document.getElementById("openOptions").addEventListener("click", () => {
@@ -77,6 +82,7 @@ async function initToggles() {
   // Follow the saved theme choice; Light or Dark wins over the system setting.
   const themeChoice = normalizeThemeChoice(settings.theme);
   watchPageTheme(document, () => themeChoice);
+  document.getElementById("openSearchTranslator").hidden = settings.showSearchTranslator === false;
   for (const id of TOGGLE_IDS) {
     const el = document.getElementById(id);
     if (!el) continue;
@@ -90,4 +96,8 @@ async function initToggles() {
 refresh();
 initToggles();
 
-initRatingPrompt();
+// One ask at a time: a trial reminder, when there is one, keeps the rating card away. The rating card also waits for
+// a recent success (a paper saved, a BibTeX entry copied) here; Options and Library keep the plain rule.
+initProCard()
+  .catch(() => false)
+  .then((noticeShown) => initRatingPrompt({ requireRecentWin: true, blocked: noticeShown }));

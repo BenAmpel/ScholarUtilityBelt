@@ -4,6 +4,7 @@ import {
   clearHiddenPapers,
   clearHiddenVenues,
   clearQualityQuartilesIndex,
+  removeStorageKeys,
   clearQualityJcrIndex,
   getHiddenAuthors,
   getHiddenPapers,
@@ -21,9 +22,10 @@ import {
   setSettings
 } from "../common/storage.js";
 import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, normalizeVenueName } from "../common/quality.js";
-import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv } from "../common/custom-venues.js";
+import { RANKING_PREFS_KEY, normalizePrefs, rankingPrefChoices } from "../common/badge-prefs.js";
+import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
-import { getEntitlementStatus, TRIAL_DAYS } from "../common/entitlement.js";
+import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames, PRO_NOTICES_SINCE_KEY, BASELINE_FOLLOW_DAYS } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { initAskSettings } from "./ask-settings.js";
@@ -192,6 +194,45 @@ function initBadgePaletteDropdown() {
   });
 }
 
+// "Ranking lists shown on each result": two ordered pickers, so the two-list cap needs no error message. The second
+// can be "None"; the list picked first is not offered again second.
+function rankingOption(label, value) {
+  const opt = document.createElement("option");
+  opt.value = value;
+  opt.textContent = label;
+  return opt;
+}
+
+function fillRankingSelect(select, choices, withNone) {
+  if (!select || select.options.length) return;
+  if (withNone) select.appendChild(rankingOption("None", ""));
+  for (const c of choices) select.appendChild(rankingOption(c.label, c.value));
+}
+
+function syncPrimaryRankingSelects() {
+  const first = el("primaryRanking1");
+  const second = el("primaryRanking2");
+  if (!first || !second) return;
+  for (const opt of second.options) opt.disabled = !!opt.value && opt.value === first.value;
+  if (second.value && second.value === first.value) second.value = "";
+}
+
+function setPrimaryRankingsUI(stored) {
+  const choices = rankingPrefChoices();
+  fillRankingSelect(el("primaryRanking1"), choices, false);
+  fillRankingSelect(el("primaryRanking2"), choices, true);
+  const [a, b] = normalizePrefs(stored);
+  if (el("primaryRanking1")) el("primaryRanking1").value = a;
+  if (el("primaryRanking2")) el("primaryRanking2").value = b || "";
+  syncPrimaryRankingSelects();
+}
+
+function readPrimaryRankingsUI() {
+  return normalizePrefs([el("primaryRanking1")?.value, el("primaryRanking2")?.value].filter(Boolean));
+}
+
+el("primaryRanking1")?.addEventListener("change", syncPrimaryRankingSelects);
+
 async function load() {
   const s = await getSettings();
   themeChoice = normalizeThemeChoice(s.theme);
@@ -204,12 +245,15 @@ async function load() {
     const input = el(id);
     if (input) input.checked = qb[kind] !== false;
   }
+  setPrimaryRankingsUI(s[RANKING_PREFS_KEY]);
   const asv = s.authorStatsVisible || {};
   for (const [kind, id] of Object.entries(AUTHOR_STATS_IDS)) {
     const input = el(id);
     if (input) input.checked = asv[kind] !== false;
   }
   el("highlightSaved").checked = !!s.highlightSaved;
+  el("showSeenMarkers").checked = s.showSeenMarkers !== false;
+  el("dimOpenedResults").checked = !!s.dimOpenedResults;
   el("openalexApiKey").value = s.openalexApiKey || "";
   el("keywordHighlightsCsv").value = s.keywordHighlightsCsv || "";
   el("hideTitleRegex").value = s.hideTitleRegex || "";
@@ -220,6 +264,7 @@ async function load() {
   el("showHoverSummary").checked = !!s.showHoverSummary;
   el("showReadingGuide").checked = !!s.showReadingGuide;
   el("showEmergingScore").checked = s.showEmergingScore !== false;
+  el("showSearchTranslator").checked = s.showSearchTranslator !== false;
   el("emergingSampleScholarPages").checked = s.emergingSampleScholarPages === true;
   el("emergingScoreDataSource").value = s.emergingScoreDataSource || "hybrid";
   el("emergingScoreMinCohort").value = String(s.emergingScoreMinCohort ?? 5);
@@ -236,6 +281,8 @@ async function load() {
   el("showAdvancedFilters").checked = s.showAdvancedFilters !== false;
   el("showTrendTracker").checked = s.showTrendTracker !== false;
   el("top2pctPanel").checked = s.top2pctPanel !== false;
+  el("showIntegrityCheck").checked = s.showIntegrityCheck !== false;
+  el("coverageCheck").checked = s.coverageCheck !== false;
   el("groupVersions").checked = !!s.groupVersions;
   el("versionOrder").value = s.versionOrder || "journal-first";
   el("showNewSinceLastVisit").checked = s.showNewSinceLastVisit !== false;
@@ -690,6 +737,7 @@ async function handleSave() {
     badgePalette: el("badgePalette").value || "soft",
     viewMode: el("viewMode").value || "detailed",
     qualityBadgeKinds,
+    [RANKING_PREFS_KEY]: readPrimaryRankingsUI(),
     authorStatsVisible,
     showNewSinceLastVisit: el("showNewSinceLastVisit").checked,
     autoLoadAuthorPapers: el("autoLoadAuthorPapers").checked,
@@ -697,6 +745,8 @@ async function handleSave() {
     citationSpikeThresholdPct: Math.max(10, Math.min(500, parseInt(el("citationSpikeThresholdPct").value, 10) || 50)),
     citationSpikeMonths: Math.max(1, Math.min(24, parseInt(el("citationSpikeMonths").value, 10) || 6)),
     highlightSaved: el("highlightSaved").checked,
+    showSeenMarkers: el("showSeenMarkers").checked,
+    dimOpenedResults: el("dimOpenedResults").checked,
     openalexApiKey: el("openalexApiKey").value.trim(),
     keywordHighlightsCsv: el("keywordHighlightsCsv").value,
     hideTitleRegex: el("hideTitleRegex").value,
@@ -707,6 +757,7 @@ async function handleSave() {
     showHoverSummary: el("showHoverSummary").checked,
     showReadingGuide: el("showReadingGuide").checked,
     showEmergingScore: el("showEmergingScore").checked,
+    showSearchTranslator: el("showSearchTranslator").checked,
     emergingSampleScholarPages: el("emergingSampleScholarPages").checked,
     emergingScoreDataSource: el("emergingScoreDataSource").value || "hybrid",
     emergingScoreMinCohort: Math.max(3, Math.min(50, parseInt(el("emergingScoreMinCohort").value, 10) || 5)),
@@ -723,6 +774,8 @@ async function handleSave() {
     showAdvancedFilters: el("showAdvancedFilters").checked,
     showTrendTracker: el("showTrendTracker").checked,
     top2pctPanel: el("top2pctPanel").checked,
+    showIntegrityCheck: el("showIntegrityCheck").checked,
+    coverageCheck: el("coverageCheck").checked,
     groupVersions: el("groupVersions").checked,
     versionOrder: el("versionOrder").value || "journal-first",
 
@@ -977,6 +1030,21 @@ el("clearQualityLists")?.addEventListener("click", async () => {
   setQualityStatus("Cleared (not saved yet).");
 });
 
+// Clear opened history: two steps, so one stray click cannot delete it.
+{
+  const ask = el("clearSeenHistory");
+  const yes = el("clearSeenHistoryConfirm");
+  const no = el("clearSeenHistoryCancel");
+  const setAsking = (asking) => { ask.hidden = asking; yes.hidden = !asking; no.hidden = !asking; if (asking) yes.focus(); else ask.focus(); };
+  ask?.addEventListener("click", () => setAsking(true));
+  no?.addEventListener("click", () => setAsking(false));
+  yes?.addEventListener("click", async () => {
+    await removeStorageKeys("seenPapers");
+    setAsking(false);
+    setStatus("Cleared opened history.");
+  });
+}
+
 el("clearHiddenPapers")?.addEventListener("click", async () => {
   await clearHiddenPapers();
   await renderHiddenLists();
@@ -1143,11 +1211,27 @@ async function renderProStatus() {
     monthly: "Pro — Monthly subscription.",
     yearly: "Pro — Annual subscription.",
     "app-pass": "Pro — unlocked through your App Pass.",
-    free: "Free plan — compare authors, citation lineage, narrative CV, the review workspace, the citation graph, and the Publish-or-Perish report are part of Pro.",
+    free: "Current plan: Free.",
   };
   statusEl.textContent = entitlement.tier === "trial"
     ? `Pro — free trial, ends ${new Date(entitlement.trialEndsAt).toLocaleDateString()}.`
     : labels[entitlement.tier] || labels.free;
+  // The plain list of what an early install keeps, so a lock on a newer tool never reads as something taken away.
+  const foreverEl = document.getElementById("su-pro-forever");
+  if (foreverEl) {
+    foreverEl.replaceChildren(...(entitlement.tier === "grandfathered"
+      ? foreverFeatureNames().map((name) => Object.assign(document.createElement("li"), { textContent: name }))
+      : []));
+    foreverEl.hidden = entitlement.tier !== "grandfathered";
+  }
+  if (!entitlement.purchased && entitlement.trialEndedAt) {
+    // Not for a 1.5.0-era trial still in its funnel follow-up (see inBaselineFollowUp): it sees what 1.5.0 showed.
+    const stored = await chrome.storage.local.get(PRO_NOTICES_SINCE_KEY).catch(() => ({}));
+    const since = Number(stored?.[PRO_NOTICES_SINCE_KEY]);
+    const startedAt = entitlement.trialEndedAt - TRIAL_DAYS * 24 * 60 * 60 * 1000;
+    const baseline = !(Number.isFinite(since) && startedAt >= since) && Date.now() < startedAt + BASELINE_FOLLOW_DAYS * 24 * 60 * 60 * 1000;
+    if (!baseline) statusEl.textContent += ` Your free trial ended on ${new Date(entitlement.trialEndedAt).toLocaleDateString()}.`;
+  }
   if (entitlement.tier === "grandfathered") {
     statusEl.textContent += entitlement.purchased
       ? " Newer Pro features are unlocked too, through a trial, a purchase or App Pass."
@@ -1159,7 +1243,7 @@ async function renderProStatus() {
     const unlockBtn = document.createElement("button");
     unlockBtn.type = "button";
     unlockBtn.className = "primary";
-    unlockBtn.textContent = "Unlock Pro";
+    unlockBtn.textContent = "See plans and prices";
     unlockBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: "openUpsellModal" }));
     actionsEl.appendChild(unlockBtn);
 
@@ -1180,9 +1264,17 @@ async function renderProStatus() {
     });
     actionsEl.appendChild(trialBtn);
   }
+  if (entitlement.tier === "monthly" || entitlement.tier === "yearly") {
+    const manageBtn = document.createElement("button");
+    manageBtn.type = "button";
+    manageBtn.textContent = "Manage or cancel subscription";
+    manageBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: "openManageSubscription" }));
+    actionsEl.appendChild(manageBtn);
+  }
   const loginBtn = document.createElement("button");
   loginBtn.type = "button";
-  loginBtn.textContent = "Already purchased on another device?";
+  loginBtn.className = "linklike";
+  loginBtn.textContent = "Already bought Pro? Restore it";
   loginBtn.addEventListener("click", () => chrome.runtime.sendMessage({ action: "openLoginPage" }));
   actionsEl.appendChild(loginBtn);
 
@@ -1236,7 +1328,7 @@ async function renderAppPass(entitlement) {
     button("Use App Pass", async () => {
       await sendBg({ action: "appPassSetOptIn", enabled: true });
       await sendBg({ action: "appPassRefresh" });
-    }, true);
+    });
     return;
   }
 
@@ -1328,6 +1420,8 @@ async function initCustomList() {
       if (parsed.skipped) notes.push(`${parsed.skipped} row${parsed.skipped === 1 ? "" : "s"} skipped (missing venue or tier, or a repeated venue)`);
       if (parsed.truncated) notes.push("only the first 5,000 rows were used");
       if (notes.length) statusEl.textContent += ` ${notes.join("; ")}.`;
+      const detail = describeImportDetail(parsed);
+      if (detail) statusEl.textContent += ` ${detail}`;
     } catch (e) {
       statusEl.textContent = "Couldn't read that file.";
     } finally {
@@ -1356,6 +1450,8 @@ async function initCustomList() {
       show(result.list);
       statusEl.textContent = `${describeMerge(result)} ${statusEl.textContent}`;
       if (parsed.skipped) statusEl.textContent += ` ${parsed.skipped} row${parsed.skipped === 1 ? "" : "s"} in the file skipped (missing venue or tier, or a repeated venue).`;
+      const detail = describeImportDetail(parsed);
+      if (detail) statusEl.textContent += ` ${detail}`;
     } catch (e) {
       statusEl.textContent = "Couldn't read that file.";
     } finally {

@@ -96,6 +96,16 @@ const TARGETS = [
     args: ['src/common/genealogy-search.js', '--bundle=false', '--minify', '--outfile=dist/common/genealogy-search.js', '--log-level=warning'],
   },
   {
+    // Imported by content.js: opened, saved and screened markers on result rows.
+    label: 'common/seen-markers.js',
+    args: ['src/common/seen-markers.js', '--bundle=false', '--minify', '--outfile=dist/common/seen-markers.js', '--log-level=warning'],
+  },
+  {
+    // Imported by content.js: which ranking badges a result row shows inline and which go in its popover.
+    label: 'common/badge-prefs.js',
+    args: ['src/common/badge-prefs.js', '--bundle=false', '--minify', '--outfile=dist/common/badge-prefs.js', '--log-level=warning'],
+  },
+  {
     // Imported by content.js: OpenAlex title matching and the FWCI summary.
     label: 'common/openalex-match.js',
     args: ['src/common/openalex-match.js', '--bundle=false', '--minify', '--outfile=dist/common/openalex-match.js', '--log-level=warning'],
@@ -151,6 +161,10 @@ const TARGETS = [
   {
     label: 'common/entitlement.js',
     args: ['src/common/entitlement.js', '--bundle=false', '--minify', '--outfile=dist/common/entitlement.js', '--log-level=warning'],
+  },
+  {
+    label: 'common/coverage-check.js',
+    args: ['src/common/coverage-check.js', '--bundle=false', '--minify', '--outfile=dist/common/coverage-check.js', '--log-level=warning'],
   },
   {
     label: 'common/library-merge.js',
@@ -223,16 +237,36 @@ const TARGETS = [
     args: ['src/content/review-workspace.js', '--bundle=false', '--minify', '--outfile=dist/content/review-workspace.js', '--log-level=warning'],
   },
   {
+    // "New since your last visit" markers on result rows; content.js imports it with seen-markers.js.
+    label: 'content/new-since.js',
+    args: ['src/content/new-since.js', '--bundle=false', '--minify', '--outfile=dist/content/new-since.js', '--log-level=warning'],
+  },
+  {
+    label: 'content/new-since.css',
+    args: ['src/content/new-since.css', '--bundle=false', '--minify', '--outfile=dist/content/new-since.css', '--log-level=warning'],
+  },
+  {
+    // Imported by content/new-since.js: the per-search memory and its rules.
+    label: 'common/query-memory.js',
+    args: ['src/common/query-memory.js', '--bundle=false', '--minify', '--outfile=dist/common/query-memory.js', '--log-level=warning'],
+  },
+  {
     label: 'content/signals-ui.js',
     args: ['src/content/signals-ui.js', '--bundle=false', '--minify', '--outfile=dist/content/signals-ui.js', '--log-level=warning'],
   },
   {
     label: 'content/content-author.js',
-    args: ['src/content/content-author.js', '--bundle=false', '--minify', '--outfile=dist/content/content-author.js', '--log-level=warning'],
+    // Bundled: it carries the research summary (src/common/research-summary.js) for the Narrative panel, so
+    // content.js needs no new web-accessible file.
+    args: ['src/content/content-author.js', '--bundle=true', '--format=esm', '--minify', '--outfile=dist/content/content-author.js', '--log-level=warning'],
   },
   {
     label: 'content/data-loader.js',
     args: ['src/content/data-loader.js', '--bundle=true', '--format=esm', '--minify', '--outfile=dist/content/data-loader.js', '--log-level=warning'],
+  },
+  {
+    label: 'content/coverage-check.js',
+    args: ['src/content/coverage-check.js', '--bundle=true', '--format=esm', '--minify', '--outfile=dist/content/coverage-check.js', '--log-level=warning'],
   },
   {
     label: 'content/top2pct.js',

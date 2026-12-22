@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Integrity check - Scholar Utility Belt</title>
+    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="tool-pages.css" />
+  </head>
+  <body>
+    <header>
+      <div class="left">
+        <h1>Integrity check</h1>
+        <div class="sub">Looks for retractions, corrections and similar notices across your saved papers</div>
+      </div>
+      <div class="right">
+        <a class="btn" href="library.html">Back to library</a>
+      </div>
+    </header>
+
+    <main class="tool-main">
+      <section id="offCard" class="tool-card" hidden>
+        <h2 class="tool-h">Switched off</h2>
+        <p>The integrity check is turned off in Options. Turn on "Integrity check on the Library page" there to use it.</p>
+        <button id="openOptions" class="btn" type="button">Open Options</button>
+      </section>
+
+      <div id="toolBody" hidden>
+        <section class="tool-card">
+          <h2 class="tool-h">Check the whole library</h2>
+          <p id="plan" class="sub" role="status"></p>
+          <p class="tool-note">Every saved paper is compared with the retraction list and the phrase list that ship with the extension. Papers with a DOI are also looked up at Crossref for update notices: corrections, retractions, expressions of concern and withdrawals. Papers without a DOI are checked against the bundled data only, and the report says so.</p>
+          <p class="tool-note">Only DOIs are sent to api.crossref.org, never titles or notes. Requests go one at a time, at least a second apart, up to 300 DOIs per run; run it again to continue. Each answer is kept on this computer for 30 days. Crossref sees your IP address. Google Scholar is not used.</p>
+          <label class="int-check"><input id="useCrossref" type="checkbox" checked /> Ask Crossref about DOIs (uncheck to use bundled data and earlier answers only)</label>
+          <div class="tool-row">
+            <button id="runCheck" class="btn" type="button" disabled>Run integrity check</button>
+            <button id="cancelCheck" class="btn" type="button" hidden>Cancel</button>
+            <span id="progress" class="sub" role="status" aria-live="polite"></span>
+          </div>
+        </section>
+
+        <section id="results" class="tool-card" hidden>
+          <h2 class="tool-h" id="resultsTitle">Report</h2>
+          <div class="tool-row int-pick">
+            <label for="reportPick">Saved reports (last 10)</label>
+            <select id="reportPick"></select>
+          </div>
+          <p id="diffLine" class="int-diff" role="status"></p>
+          <div id="summary"></div>
+          <div id="notes"></div>
+          <div class="tool-row">
+            <button id="exportCsv" class="btn" type="button">Export CSV</button>
+            <button id="exportMd" class="btn" type="button">Export Markdown</button>
+            <button id="clearData" class="btn" type="button">Delete saved reports and Crossref answers</button>
+          </div>
+          <h3 class="tool-h2">Papers with a finding</h3>
+          <p id="emptyNote" class="tool-note" hidden>Nothing was found in the bundled data or the Crossref answers kept for these papers. This is not proof that no paper has a problem: the bundled list ends at its build date, and papers Crossref has not been asked about are not covered.</p>
+          <div class="tool-scroll">
+            <table id="findTable" class="tool-table">
+              <caption class="sr-only">Saved papers with a retraction, correction, expression of concern, withdrawal or phrase finding</caption>
+              <thead>
+                <tr><th scope="col">Paper</th><th scope="col">Found</th><th scope="col">Source</th><th scope="col">Notice</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="integrity-check.js"></script>
+  </body>
+</html>

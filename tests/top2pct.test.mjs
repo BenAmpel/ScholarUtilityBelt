@@ -118,6 +118,11 @@ describe("top2pct data file", () => {
     assert.equal(bad((o) => { o.people.inst[0] = o.inst.length; }), null);
     assert.equal(bad((o) => { o.rows.career.sub[5] = -1; }), null);
     assert.equal(bad((o) => { o.rows.career.p = o.rows.career.p.concat([1]); }), null);
+    // isIntArray (indexed loop since optimization pass 2): a fraction, a string, a null or a hole anywhere fails
+    assert.equal(bad((o) => { o.people.inst[o.people.inst.length - 1] = 1.5; }), null);
+    assert.equal(bad((o) => { o.people.inst[3] = "2"; }), null);
+    assert.equal(bad((o) => { o.rows.career.sub[o.rows.career.sub.length - 1] = null; }), null);
+    assert.equal(bad((o) => { delete o.people.inst[7]; }), null);
     assert.equal(core.decodeTop2pct(null), null);
     assert.equal(core.decodeTop2pct("x"), null);
   });

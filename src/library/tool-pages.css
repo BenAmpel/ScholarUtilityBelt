@@ -23,26 +23,63 @@ label.btn { cursor: pointer; display: inline-block; }
 .sum-item span { color: var(--muted); font-size: 12px; }
 .chip { display: inline-block; border: 1px solid var(--chip-tag-border); background: var(--chip-tag-bg); border-radius: 999px; padding: 1px 8px; margin: 1px 3px 1px 0; font-size: 12px; }
 
-/* Tenure packet document view */
-.doc-wrap { max-width: 860px; margin: 0 auto; padding: 16px 20px 40px; }
-.doc { background: #fff; color: #111; border: 1px solid var(--line); border-radius: 6px; padding: 32px 36px; font: 14px/1.5 Georgia, "Times New Roman", serif; }
-.doc h1 { font-size: 24px; margin: 0 0 4px; }
-.doc h2 { font-size: 17px; margin: 22px 0 6px; border-bottom: 1px solid #bbb; padding-bottom: 2px; }
-.doc p { margin: 6px 0; }
-.doc p.src { color: #444; font-size: 12.5px; font-style: italic; }
-.doc table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; }
-.doc th, .doc td { border: 1px solid #999; padding: 4px 8px; text-align: left; vertical-align: top; }
-.doc th { background: #eee; }
-.doc td.num { text-align: right; }
-.doc .notice { border: 1px solid #999; padding: 8px 12px; margin: 10px 0; font-size: 13px; background: #f6f6f6; }
+/* Tenure packet document view. A printed page on screen: Georgia text and headings, sans-serif figures and
+   tables, one dark blue accent, horizontal rules only. The same rules print to Letter or A4. */
+.doc-wrap { max-width: 880px; margin: 0 auto; padding: 16px 20px 48px; }
+.doc {
+  --ink: #1a1a1a; --muted: #5b6470; --accent: #1f3a5f; --rule: #cfd5dc; --tint: #f3f5f8;
+  --sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  padding: 48px 56px; font: 15px/1.55 Georgia, "Times New Roman", serif; box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+/* The masthead is a <header>; undo library.css's sticky page-bar rule for it. */
+.doc header.mast { position: static; display: block; z-index: auto; background: none; padding: 0 0 12px; border-bottom: 2px solid var(--accent); margin-bottom: 18px; }
+.doc .kicker { margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.doc h1 { font-size: 30px; line-height: 1.15; font-weight: 400; color: var(--accent); margin: 4px 0 6px; }
+.doc .meta { margin: 0; font: 13px/1.5 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+.doc h2 { font-size: 19px; font-weight: 400; color: var(--accent); margin: 30px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.doc h3 { font: 600 13px/1.4 var(--sans); color: var(--ink); margin: 18px 0 4px; }
+.doc p { margin: 8px 0; }
+.doc p.src { font: 12px/1.45 var(--sans); color: var(--muted); margin: 4px 0 10px; }
+.doc .notice { font: 13px/1.5 var(--sans); border-left: 3px solid #9a6b00; background: #fff8e6; padding: 8px 12px; margin: 10px 0 14px; }
 
+.doc .kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 6px 0 4px; }
+.doc .kpi { padding: 12px 10px; text-align: center; }
+.doc .kpi + .kpi { border-left: 1px solid var(--rule); }
+.doc .kpi-v { font: 400 28px/1.1 Georgia, serif; color: var(--accent); font-variant-numeric: lining-nums tabular-nums; }
+.doc .kpi-l { font: 600 12px/1.4 var(--sans); margin-top: 4px; }
+.doc .kpi-d { font: 12px/1.4 var(--sans); color: var(--muted); }
+
+.doc .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 18px 0 4px; }
+.doc .chart { margin: 0; min-width: 0; }
+.doc .chart figcaption { font: 600 13px/1.4 var(--sans); margin-bottom: 4px; }
+.doc .chart svg { display: block; width: 100%; height: auto; }
+
+.doc table { border-collapse: collapse; width: 100%; margin: 6px 0; font: 13px/1.45 var(--sans); font-variant-numeric: tabular-nums; }
+.doc th, .doc td { border-bottom: 1px solid var(--rule); padding: 6px 8px; text-align: left; vertical-align: top; }
+.doc thead th { border-bottom: 1.5px solid var(--accent); font-weight: 600; color: var(--ink); background: none; }
+.doc th.num, .doc td.num { text-align: right; }
+.doc tbody tr:nth-child(even) td { background: var(--tint); }
+
+@page { size: auto; margin: 18mm 17mm 20mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt "Helvetica Neue", Arial, sans-serif; color: #5b6470; } }
 @media print {
   body { background: #fff; }
-  header, .no-print, .tool-row { display: none !important; }
+  /* body > header: the page's own bar. The document's masthead is a header too and must print. */
+  body > header, .no-print, .tool-row { display: none !important; }
   .doc-wrap { padding: 0; max-width: none; }
-  .doc { border: 0; padding: 0; font-size: 11pt; }
-  .doc table, .doc tr { break-inside: avoid; }
-  .doc h2 { break-after: avoid; }
+  .doc { border: 0; padding: 0; box-shadow: none; font-size: 10.5pt; }
+  .doc h1 { font-size: 22pt; }
+  .doc .kpi-v { font-size: 20pt; }
+  .doc table, .doc .kpis, .doc .charts, .doc figure { break-inside: avoid; }
+  .doc tr { break-inside: avoid; }
+  .doc h2, .doc h3 { break-after: avoid; }
+  .doc tbody tr:nth-child(even) td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (max-width: 640px) {
+  .doc { padding: 24px 18px; }
+  .doc .kpis { grid-template-columns: 1fr 1fr; }
+  .doc .kpi:nth-child(3) { border-left: 0; }
+  .doc .charts { grid-template-columns: 1fr; }
 }
 
 /* Librarian report: candidate choices */
@@ -53,3 +90,80 @@ label.btn { cursor: pointer; display: inline-block; }
 .match-meta { color: var(--muted); }
 .match-tag { display: inline-block; border: 1px solid var(--chip-tag-border); background: var(--chip-tag-bg); border-radius: 999px; padding: 0 7px; margin-left: 6px; font-size: 11.5px; }
 .match-error { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
+
+/* Search string translator */
+.st-blocks { display: grid; gap: 10px; margin: 10px 0; }
+.st-block { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
+.st-block legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.st-not { margin-top: 12px; }
+.st-label { font-size: 12.5px; color: var(--muted); }
+.st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st-head select { max-width: 220px; }
+.st-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.st-details { margin-top: 10px; }
+.st-details summary { cursor: pointer; font-size: 13px; }
+.st-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-out { border-top: 1px solid var(--line); padding: 12px 0; }
+.st-out:first-child { border-top: 0; padding-top: 0; }
+.st-out h3 { margin: 0 0 6px; font-size: 14px; }
+.st-query { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg); font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.45em; margin-left: 0; margin-right: 0; }
+.st-meta { color: var(--muted); font-size: 12px; }
+.st-warn { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.st-saved { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.st-saved li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.st-saved .st-name { flex: 1 1 200px; font-size: 13px; overflow-wrap: anywhere; }
+.st-notes { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+.st-notes li { margin: 4px 0; }
+.st-block .tool-text, .st-options select, .st-block select { max-width: 100%; }
+.tool-row input[type="date"] { background: var(--input-bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+.tool-row input[type="date"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.st-head select, .st-options select, .st-not select { width: auto; max-width: 100%; }
+#searchName { width: auto; flex: 1 1 240px; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.st-block select { justify-self: start; }
+/* Integrity check page */
+.int-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.int-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.int-pick label { font-size: 13px; color: var(--muted); }
+.int-diff { margin: 10px 0; font-size: 14px; font-weight: 600; }
+.int-sub { color: var(--muted); font-size: 12px; word-break: break-all; }
+.tool-table a { color: var(--accent); word-break: break-all; }
+.tool-table a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Placeholders read as examples, not as typed text. */
+.tool-text::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+
+/* Integrity check: link back to the Library when there is nothing to check. */
+#plan a { color: var(--accent); }
+#plan a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Sample tenure packet (?sample=1): the card says it is made up, and so does a label on the document itself. */
+.sample-card { border-color: var(--accent); background: var(--active-bg); }
+.doc-wrap.is-sample .doc { position: relative; }
+.doc-wrap.is-sample .doc::before {
+  content: "Sample: fictional researcher, made-up data";
+  display: block;
+  margin: -12px 0 18px;
+  padding: 6px 10px;
+  border: 1px dashed #9a6b00;
+  border-radius: 6px;
+  background: #fff7e0;
+  color: #5c4000;
+  font: 600 12.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+@media print { .doc-wrap.is-sample .doc::before { margin: 0 0 14px; border-color: #000; background: none; color: #000; } }
+
+/* Research profile report: review period and publication choices (screen only; .tool-main is no-print). */
+.report-period { align-items: center; }
+.report-period label { font-weight: 600; }
+.report-period select { min-height: 32px; }
+.report-papers { margin-top: 12px; }
+.report-papers summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.report-paper-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow: auto; border-top: 1px solid var(--border, #d0d7de); }
+.report-paper-list li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 2px; border-bottom: 1px solid var(--border, #d0d7de); }
+.report-paper-list input { margin-top: 3px; flex: none; }
+.report-paper-list label { display: flex; flex-wrap: wrap; gap: 4px 8px; cursor: pointer; }
+.report-paper-title { font-weight: 500; }
+.report-period select { max-width: 320px; }
+.report-check { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 12px; }
+.report-check label { cursor: pointer; }

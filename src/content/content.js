@@ -6,6 +6,8 @@
   const CLS_METRIC = "su-stat-item su-stat-item-with-tooltip su-metrics-row";
   let modulesLoaded = false;
   let addHiddenAuthor;
+  let runWithSlotClaim;
+  let addPdfMetadata;
   let addHiddenPaper;
   let addHiddenVenue;
   let addToReadingQueue;
@@ -14,6 +16,7 @@
   let csvToTags;
   let getAuthorHIndexSnapshots;
   let getCitationSnapshots;
+  let citationSpikeDecision;
   let getCustomVenueList;
   let setCustomVenueList;
   let getExternalSignalCache;
@@ -35,6 +38,7 @@
   let setLocalCohortCache;
   let setSettings;
   let setCitationSnapshot;
+  let setCitationSpikeBaseline;
   let setTrajectoryVenueExpectedCache;
   let setPageVisitCacheEntry;
   let getStorageMapEntry;
@@ -69,6 +73,7 @@
   let summarizeFwci;
   let getCachedElement;
   let getCachedElements;
+  let splitTextByRegexes;
   let createDeferredSweep;
   let isOnlyOwnTooltipMutation;
   let loadEraAndNorwegian;
@@ -89,6 +94,12 @@
   let reproSignalsMod = null;
   let signalsAllowed = {};
   let triageMod = null; // dist/common/triage-verify.js, loaded on first use
+  let newSinceMod = null; // dist/content/new-since.js: "New since your last visit" markers
+  let seenMod = null; // dist/common/seen-markers.js, loaded with the other shared modules
+  // dist/common/badge-prefs.js: which ranking lists show on a row, badge source lines and the Emerging wording.
+  // null if it failed to load; rows then show every badge and leave Emerging out.
+  let badgePrefsMod = null;
+  let withStorageLock = null;
   let trialDays = 14; // overwritten with entitlement.TRIAL_DAYS once the module loads
   let cachedEntitlement = null;
   // Quick read links share the file column with [PDF]; until the module loads, fall back to Google's class.
@@ -98,6 +109,7 @@
   // Cooldown notice helpers (scholar-links.js, reload-banner.js); null until the modules load, then the notice shows.
   let scholarCooldownNotice = null;
   let clearScholarCooldown = null;
+  let fetchExternalBody = null;
   let cooldownNoticeUi = null;
   let findResultDoi = () => null;
   // Until scholar-links.js loads, row links are read the old English-only way.
@@ -147,7 +159,7 @@
   async function ensureModulesLoaded() {
     if (modulesLoaded) return;
     // Load all three modules in parallel instead of sequentially (Option C)
-    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch] = await Promise.all([
+    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers, newSince] = await Promise.all([
       importModuleWithRetry("dist/common/storage.js"),
       importModuleWithRetry("dist/common/quality.js"),
       importModuleWithRetry("dist/content/dom-cache.js"),
@@ -159,14 +171,20 @@
       importModuleWithRetry("dist/common/reload-banner.js"),
       importModuleWithRetry("dist/common/openalex-match.js"),
       importModuleWithRetry("dist/common/genealogy-search.js"),
+      importModuleWithRetry("dist/common/seen-markers.js"),
+      importModuleWithRetry("dist/content/new-since.js"),
     ]);
+    seenMod = seenMarkers;
+    newSinceMod = newSince;
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
     ({ pickOpenAlexWork, summarizeFwci } = openalexMatch);
     ({ buildNameSearch, findNameIndices } = genealogySearch);
-    ({ isQuickReadLink, firstFileColumnLink, classifyScholarResponse, scholarCooldownLeft, findResultDoi, safeHref, scholarRowLinkKind, citedByCount, scholarCooldownNotice, clearScholarCooldown, unpaywallBadge } = scholarLinks);
+    ({ isQuickReadLink, firstFileColumnLink, classifyScholarResponse, scholarCooldownLeft, findResultDoi, safeHref, scholarRowLinkKind, citedByCount, scholarCooldownNotice, clearScholarCooldown, unpaywallBadge, fetchExternalBody } = scholarLinks);
     cooldownNoticeUi = reloadBanner;
     ({
       addHiddenAuthor,
+      runWithSlotClaim,
+      addPdfMetadata,
       addHiddenPaper,
       addHiddenVenue,
       addToReadingQueue,
@@ -195,6 +213,7 @@
       setLocalCohortCache,
       setSettings,
       setCitationSnapshot,
+      setCitationSpikeBaseline,
       setCustomVenueList,
       setTrajectoryVenueExpectedCache,
       setPageVisitCacheEntry,
@@ -207,6 +226,7 @@
       getStorageValue,
       uniqTags,
       upsertPaper,
+      withStorageLock,
       DEFAULT_SETTINGS
     } = storage);
     // Tell the user once when this tab can no longer save because the extension was updated.
@@ -222,9 +242,10 @@
       customBadgeForVenue,
       renderBadgeExplanation,
       renderWrongMatchLink,
-      listWithEdition
+      listWithEdition,
+      citationSpikeDecision
     } = quality);
-    ({ getCachedElement, getCachedElements, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
+    ({ getCachedElement, getCachedElements, splitTextByRegexes, createDeferredSweep, isOnlyOwnTooltipMutation } = domCache);
     ({
       loadEraAndNorwegian,
       loadH5Index,
@@ -238,7 +259,7 @@
     ({ getEntitlementStatus, canUseFeature } = entitlement);
     if (Number.isFinite(entitlement.TRIAL_DAYS)) trialDays = entitlement.TRIAL_DAYS;
     // Independent of each other, so run together instead of one after the other.
-    await Promise.all([refreshEntitlementCache(), loadSignalsModules()]);
+    await Promise.all([refreshEntitlementCache(), loadSignalsModules(), loadBadgePrefs()]);
     modulesLoaded = true;
     // Count today as a day of use for the rating card on the extension's own pages. Local only, once a day.
     importModuleWithRetry("dist/common/rating-prompt.js").then((m) => m.recordActiveDay()).catch(() => {});
@@ -258,6 +279,14 @@
       console.warn("[SU] signals modules unavailable", e);
       signalsUi = null;
       signalsAllowed = {};
+    }
+  }
+  async function loadBadgePrefs() {
+    try {
+      badgePrefsMod = await importModuleWithRetry("dist/common/badge-prefs.js");
+    } catch (e) {
+      console.warn("[SU] badge preferences unavailable", e);
+      badgePrefsMod = null;
     }
   }
   async function refreshSignalsAllowed() {
@@ -453,8 +482,12 @@
     if (!Object.values(monitors || {}).some((m) => m && m.enabled)) return;
     const last = await getStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, 0);
     if (!isDue(last)) return;
-    await setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, Date.now()); // claim it first so other open tabs skip
-    await chrome.runtime.sendMessage({ action: "graphMonitorCheck", authorId: "" });
+    // Claim the slot first so other open tabs skip; give it back if the check could not run, so the next page load retries.
+    await runWithSlotClaim({
+      claim: () => setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, Date.now()),
+      restore: () => setStorageValue(GRAPH_MONITOR_LAST_RUN_KEY, last),
+      run: () => chrome.runtime.sendMessage({ action: "graphMonitorCheck", authorId: "" })
+    });
   }
   const POP_PEER_CACHE_KEY = "popPeerCache";
   const POP_PEER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -1013,61 +1046,21 @@
     const clean = v.toLowerCase();
     return prefix ? `${prefix}:${clean}` : clean;
   }
-  async function fetchExternalJson(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
-    if (!url) return null;
-    try {
-      if (!preferBackground) {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), timeoutMs);
-        const res = await fetch(url, { credentials: "omit", headers: headers || {}, signal: ctrl.signal });
-        clearTimeout(t);
-        if (res.ok) return await res.json();
-        if (res.status === 429 && String(url).includes("api.openalex.org")) {
-          markOpenAlexRateLimited();
-        }
-        noteExternalFetchFailure(`HTTP ${res.status}`);
-      }
-    } catch (_) { noteExternalFetchFailure("network"); }
-    try {
-      const res = await chrome.runtime.sendMessage({
-        action: "fetchExternal",
-        url,
-        responseType: "json",
-        timeoutMs,
-        headers: headers || {}
-      });
-      if (res?.ok) return res.body;
-      if (res?.error && String(url).includes("api.openalex.org") && String(res.error).includes("429")) {
-        markOpenAlexRateLimited();
-      }
-      noteExternalFetchFailure(res?.error || "no response");
-    } catch (_) { noteExternalFetchFailure("message failed"); }
-    return null;
+  function externalFetchDeps() {
+    return {
+      fetchImpl: (u, o) => fetch(u, o),
+      sendMessage: (m) => chrome.runtime.sendMessage(m),
+      noteFailure: noteExternalFetchFailure,
+      onOpenAlexRateLimited: markOpenAlexRateLimited
+    };
   }
-  async function fetchExternalText(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
-    if (!url) return null;
-    try {
-      if (!preferBackground) {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), timeoutMs);
-        const res = await fetch(url, { credentials: "omit", headers: headers || {}, signal: ctrl.signal });
-        clearTimeout(t);
-        if (res.ok) return await res.text();
-        noteExternalFetchFailure(`HTTP ${res.status}`);
-      }
-    } catch (_) { noteExternalFetchFailure("network"); }
-    try {
-      const res = await chrome.runtime.sendMessage({
-        action: "fetchExternal",
-        url,
-        responseType: "text",
-        timeoutMs,
-        headers: headers || {}
-      });
-      if (res?.ok) return res.body;
-      noteExternalFetchFailure(res?.error || "no response");
-    } catch (_) { noteExternalFetchFailure("message failed"); }
-    return null;
+  function fetchExternalJson(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
+    if (!fetchExternalBody) return Promise.resolve(null);
+    return fetchExternalBody(url, { responseType: "json", timeoutMs, headers, preferBackground }, externalFetchDeps());
+  }
+  function fetchExternalText(url, { timeoutMs = 10000, headers = null, preferBackground = true } = {}) {
+    if (!fetchExternalBody) return Promise.resolve(null);
+    return fetchExternalBody(url, { responseType: "text", timeoutMs, headers, preferBackground }, externalFetchDeps());
   }
   async function ensureExternalSignalCacheLoaded() {
     if (externalSignalCache) return externalSignalCache;
@@ -2089,7 +2082,7 @@
     // = + - @ tab or CR would run as a formula in Excel or Sheets, so text cells get a leading apostrophe. Numbers stay.
     let s = String(value ?? "");
     if (typeof value !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   }
   /** Venue tier for version ordering: 3 = journal, 2 = conference, 1 = preprint, 0 = other. */
@@ -2545,7 +2538,7 @@
     if (Math.abs(acceleration) < 0.05) return null;
     return { acceleration, rate1, rate2, months1: m1, months2: m2 };
   }
-  function updateCitationSnapshotInMemory(state, clusterId, citations, date) {
+  function updateCitationSnapshotInMemory(state, clusterId, citations, date, opts = {}) {
     if (!state?.citationSnapshots || !clusterId) return;
     const entry = state.citationSnapshots[clusterId] && typeof state.citationSnapshots[clusterId] === "object"
       ? state.citationSnapshots[clusterId]
@@ -2560,7 +2553,8 @@
       history.push(next);
     }
     history = history.slice(-3);
-    state.citationSnapshots[clusterId] = { citations: next.citations, date: next.date, history };
+    const spike = opts.spike ? next : entry.spike;
+    state.citationSnapshots[clusterId] = { citations: next.citations, date: next.date, history, ...(spike ? { spike } : {}) };
   }
   function computeHalfLifeYearFromYears(years) {
     if (!Array.isArray(years) || years.length === 0) return null;
@@ -3699,6 +3693,28 @@
     }
     return false;
   }
+  // Wrap keyword matches in span.su-hl by splitting text nodes, so markup (hrefs, attributes) is never touched.
+  function highlightTextNodes(root, regexes) {
+    const walker = document.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const segs = splitTextByRegexes(node.nodeValue, regexes);
+      if (!segs.some((s) => s.hit)) continue;
+      const frag = document.createDocumentFragment();
+      for (const seg of segs) {
+        if (seg.hit) {
+          const span = document.createElement("span");
+          span.className = "su-hl";
+          span.textContent = seg.text;
+          frag.appendChild(span);
+        } else {
+          frag.appendChild(document.createTextNode(seg.text));
+        }
+      }
+      node.replaceWith(frag);
+    }
+  }
   function highlightKeywords(container, state, isAuthorProfile = false) {
     const settings = state?.settings || {};
     const kws = state?.keywordHighlights || [];
@@ -3729,13 +3745,8 @@
       const baseHtml = isSnippet && applyCue
         ? applySnippetCueEmphasis(el.textContent || "")
         : el.__suOrigHTMLRaw;
-      let next = baseHtml;
-      if (regexes.length) {
-        for (const re of regexes) {
-          next = next.replace(re, '<span class="su-hl">$1</span>');
-        }
-      }
-      el.innerHTML = next;
+      el.innerHTML = baseHtml;
+      if (regexes.length) highlightTextNodes(el, regexes);
       el.dataset.suHlKey = hlKey;
     }
   }
@@ -3993,15 +4004,23 @@
     }
     container.appendChild(wrap);
   }
+  // Every result gets the same action column, in the same place: the first child of the row, floated into the
+  // slot where Scholar puts its file links. It used to sit inside whichever link line came first (the file column
+  // on some rows, the footer on others), so it moved from row to row.
   function getOrCreateSearchActionGrid(container) {
-    if (!container) return null;
-    const fl = container.querySelector(".gs_fl");
-    if (!fl) return null;
-    let grid = fl.querySelector(".su-search-action-grid");
+    if (!container || !container.querySelector(".gs_ri")) return null;
+    let grid = container.querySelector(":scope > .su-search-action-grid");
     if (!grid) {
       grid = document.createElement("div");
       grid.className = "su-search-action-grid";
-      fl.appendChild(grid);
+      grid.setAttribute("role", "group");
+      grid.setAttribute("aria-label", "Actions for this paper");
+      // Citations a year and the Emerging line: read-only figures, as plain text under the buttons.
+      const metrics = document.createElement("div");
+      metrics.className = "su-row-metrics";
+      grid.appendChild(metrics);
+      container.insertBefore(grid, container.firstChild);
+      container.classList.add("su-has-actions");
     }
     const bar = container.querySelector(".su-btnbar");
     if (bar && bar.parentElement !== grid) grid.appendChild(bar);
@@ -4009,23 +4028,143 @@
       for (const btn of bar.querySelectorAll(".su-btn[data-act]")) {
         placeInSearchActionGrid(grid, btn, btn.dataset.act || "");
       }
+      keepAbstractBeforeMore(grid);
     }
     return grid;
   }
+  // Each result shows a few actions; the rest sit in its "More" menu, with full labels, so ten results do not
+  // carry a hundred buttons between them.
   const SEARCH_ACTION_GRID_SLOTS = {
-    hide: "1 / 1",
-    addqueue: "1 / 2",
-    openpdf: "1 / 3",
-    copybib: "2 / 1",
-    copymd: "2 / 2",
-    idealineage: "2 / 3",
-    abstract: "3 / 1",
-    emerging: "3 / 2",
-    velocity: "3 / 3",
-    remove: "4 / 1"
+    openpdf: "1 / 1",
+    copybib: "1 / 2",
+    abstract: "1 / 3",
+    more: "1 / 4"
   };
+  // Figures, not actions: they go on the text line under the buttons, in this order.
+  const SEARCH_ACTION_METRIC_ORDER = { velocity: 1, spike: 2, emerging: 3 };
+  const SEARCH_ACTION_MENU_ITEMS = {
+    addqueue: { order: 1, label: "Add to reading queue" },
+    copymd: { order: 2, label: "Copy as Markdown" },
+    copydoi: { order: 3, label: "Copy DOI" },
+    idealineage: { order: 4, label: "Idea lineage" },
+    hide: { order: 5, label: "Hide…" },
+    remove: { order: 6, label: "Remove from library" }
+  };
+  /** Says a short result to screen readers through one shared polite live region (buttons also change in place). */
+  function announce(message) {
+    let region = document.getElementById("su-live-region");
+    if (!region) {
+      region = document.createElement("div");
+      region.id = "su-live-region";
+      region.className = "su-visually-hidden";
+      region.setAttribute("role", "status");
+      region.setAttribute("aria-live", "polite");
+      document.body.appendChild(region);
+    }
+    // Clear first, so the same message twice in a row is read twice.
+    region.textContent = "";
+    setTimeout(() => { region.textContent = message; }, 50);
+  }
+  let openActionMenu = null;
+  function closeActionMenu({ focusToggle = false } = {}) {
+    const m = openActionMenu;
+    if (!m) return;
+    openActionMenu = null;
+    m.menu.hidden = true;
+    m.toggle.closest(".gs_r")?.classList.remove("su-row-menu-open");
+    m.toggle.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", m.onDocClick, true);
+    document.removeEventListener("keydown", m.onKey, true);
+    window.removeEventListener("scroll", m.onScroll);
+    if (focusToggle) m.toggle.focus();
+  }
+  function getOrCreateActionMenu(grid) {
+    let menu = grid.querySelector(".su-action-menu");
+    if (menu) return menu;
+    // The toggle and the menu go inside the button bar, so the bar's one click handler still runs every action.
+    const bar = grid.querySelector(".su-btnbar") || grid;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "su-btn su-action-more";
+    toggle.dataset.slot = "more";
+    toggle.textContent = "More ▾";
+    toggle.title = "More actions for this paper";
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    menu = document.createElement("div");
+    menu.className = "su-action-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "More actions");
+    toggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const wasOpen = openActionMenu?.menu === menu;
+      closeActionMenu();
+      closeBadgePopover();
+      if (wasOpen) return;
+      menu.hidden = false;
+      // Lift this result above the ones after it, which otherwise paint over the open menu.
+      toggle.closest(".gs_r")?.classList.add("su-row-menu-open");
+      // Placed against the window, not the result: Scholar's rows stack above one another, so a menu inside one
+      // row would slide under the next row's buttons.
+      const r = toggle.getBoundingClientRect();
+      const w = menu.offsetWidth || 200;
+      menu.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))}px`;
+      const h = menu.offsetHeight || 200;
+      menu.style.top = `${r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4}px`;
+      toggle.setAttribute("aria-expanded", "true");
+      const onDocClick = (ev) => {
+        if (menu.contains(ev.target)) {
+          // An action ran. Copy actions show their result on the button for a moment before the menu closes.
+          const act = ev.target?.closest?.("button[data-act]")?.dataset.act || "";
+          if (/^copy/.test(act) || act === "addqueue") setTimeout(() => { if (openActionMenu?.menu === menu) closeActionMenu(); }, 900);
+          else closeActionMenu();
+          return;
+        }
+        if (ev.target !== toggle) closeActionMenu();
+      };
+      const onKey = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); closeActionMenu({ focusToggle: true }); } };
+      const onScroll = () => closeActionMenu();
+      openActionMenu = { menu, toggle, onDocClick, onKey, onScroll };
+      document.addEventListener("click", onDocClick, true);
+      document.addEventListener("keydown", onKey, true);
+      window.addEventListener("scroll", onScroll, { passive: true, once: true });
+      menu.querySelector("button:not([hidden]):not([style*='display: none'])")?.focus();
+    });
+    bar.appendChild(toggle);
+    bar.appendChild(menu);
+    placeInSearchActionGrid(grid, toggle, "more");
+    return menu;
+  }
   function placeInSearchActionGrid(grid, el, slotName) {
     if (!grid || !el || !slotName) return;
+    const item = SEARCH_ACTION_MENU_ITEMS[slotName];
+    if (item) {
+      const menu = getOrCreateActionMenu(grid);
+      if (el.parentElement !== menu) {
+        el.textContent = item.label;
+        el.dataset.menuOrder = String(item.order);
+        el.classList.add("su-action-menu-item");
+        el.classList.remove("su-search-grid-item", "su-btn-md", "su-queue-btn");
+        el.style.gridArea = "";
+        const after = Array.from(menu.children).find((c) => Number(c.dataset.menuOrder || 0) > item.order);
+        menu.insertBefore(el, after || null);
+      }
+      return;
+    }
+    const metricOrder = SEARCH_ACTION_METRIC_ORDER[slotName];
+    if (metricOrder) {
+      const metrics = grid.querySelector(":scope > .su-row-metrics");
+      if (!metrics) return;
+      el.dataset.metricOrder = String(metricOrder);
+      el.classList.add("su-row-metric");
+      el.style.gridArea = "";
+      if (el.parentElement !== metrics) {
+        const after = Array.from(metrics.children).find((c) => Number(c.dataset.metricOrder || 0) > metricOrder);
+        metrics.insertBefore(el, after || null);
+      }
+      return;
+    }
     const area = SEARCH_ACTION_GRID_SLOTS[slotName];
     if (!area) return;
     if (!el.classList.contains("su-search-grid-item")) el.classList.add("su-search-grid-item");
@@ -4033,6 +4172,16 @@
     if (el.parentElement !== grid && !grid.contains(el)) {
       grid.appendChild(el);
     }
+    if (slotName === "abstract" || slotName === "more") keepAbstractBeforeMore(grid);
+  }
+  // The grid places the buttons visually; keyboard order follows the DOM, so keep Abstract just before More there too.
+  function keepAbstractBeforeMore(grid) {
+    const bar = grid.querySelector(":scope > .su-btnbar");
+    const abstract = grid.querySelector(".su-abstract-toggle");
+    if (!bar || !abstract) return;
+    const more = bar.querySelector(":scope > .su-action-more");
+    if (abstract.parentElement === bar && abstract.nextElementSibling === more) return;
+    bar.insertBefore(abstract, more);
   }
   function resolveScholarRedirectUrl(url) {
     try {
@@ -4158,6 +4307,135 @@
       }
     }
   }
+  // The one accent colour on a row is kept for the top grade of a list (ABS 4*, ABDC A*, VHB A+, FT50, ...): strength 1
+  // in badge-prefs.js. Every other badge stays neutral.
+  function isTopTierBadge(b) {
+    try {
+      return !!badgePrefsMod?.badgeStrength && badgePrefsMod.badgeStrength(b) >= 1;
+    } catch {
+      return false;
+    }
+  }
+  /** Source and year of a ranking ("ABDC Journal Quality List 2022: rank A*"), from badge-prefs.js; "" if not loaded. */
+  function rankingSourceLine(b, state) {
+    try {
+      const meta = { quartilesMeta: state?.quartilesMeta, jcrMeta: state?.jcrMeta };
+      return badgePrefsMod?.badgeTooltip ? String(badgePrefsMod.badgeTooltip(b, meta) || "") : "";
+    } catch {
+      return "";
+    }
+  }
+  /**
+   * At most two ranking badges on the row, from the reader's preferred lists; the rest go behind "+N". Pre-print and
+   * ACL Findings labels are facts about the paper, not rankings: they stay on the row, outside the two.
+   */
+  function splitRowBadges(list, state) {
+    if (!badgePrefsMod?.splitBadges) return { primary: list, rest: [] };
+    try {
+      const key = badgePrefsMod.RANKING_PREFS_KEY || "primaryRankings";
+      const prefs = state?.settings?.[key] ?? badgePrefsMod.DEFAULT_PRIMARY;
+      const out = badgePrefsMod.splitBadges(list, prefs) || {};
+      if (!Array.isArray(out.primary) || !Array.isArray(out.rest)) return { primary: list, rest: [] };
+      return { primary: out.primary.concat(out.status || []), rest: out.rest };
+    } catch {
+      return { primary: list, rest: [] };
+    }
+  }
+  function buildMoreBadgesControl(rest, hasPrimary, state) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "su-badge su-badge-more";
+    const n = rest.length;
+    btn.textContent = hasPrimary ? `+${n}` : `${n} ranking${n === 1 ? "" : "s"}`;
+    btn.title = "Show every ranking for this venue, with its source and year";
+    btn.setAttribute("aria-label", `${hasPrimary ? `${n} more` : n} ranking${n === 1 ? "" : "s"}: ${rest.map((b) => b.text).join(", ")}`);
+    btn.setAttribute("aria-haspopup", "dialog");
+    btn.setAttribute("aria-expanded", "false");
+    btn.dataset.kinds = rest.map((b) => b.kind).join(" ");
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (openBadgePopover?.trigger === btn) closeBadgePopover({ focusTrigger: true });
+      else openRankingsPopover(btn, rest, state);
+    });
+    return btn;
+  }
+  let openBadgePopover = null;
+  function closeBadgePopover({ focusTrigger = false } = {}) {
+    const p = openBadgePopover;
+    if (!p) return;
+    openBadgePopover = null;
+    p.panel.hidden = true;
+    p.trigger.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", p.onDocClick, true);
+    document.removeEventListener("keydown", p.onKey, true);
+    window.removeEventListener("scroll", p.onScroll);
+    if (focusTrigger && p.trigger.isConnected) p.trigger.focus();
+  }
+  /** The full ranking list for one row, anchored under its "+N" button. One panel serves every row. */
+  function openRankingsPopover(trigger, badgesList, state) {
+    closeBadgePopover();
+    closeActionMenu();
+    let panel = document.getElementById("su-rankings-popover");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "su-rankings-popover";
+      panel.className = "su-rankings-popover";
+      panel.setAttribute("role", "dialog");
+      panel.tabIndex = -1;
+      document.body.appendChild(panel);
+    }
+    panel.textContent = "";
+    const venue = trigger.closest(".su-quality")?.getAttribute("data-su-venue") || "";
+    panel.setAttribute("aria-label", venue ? `Rankings for ${venue}` : "Rankings for this venue");
+    const heading = document.createElement("div");
+    heading.className = "su-rankings-popover-title";
+    heading.textContent = "All rankings";
+    panel.appendChild(heading);
+    const list = document.createElement("ul");
+    list.className = "su-rankings-popover-list";
+    for (const b of badgesList) {
+      const li = document.createElement("li");
+      const tag = document.createElement("span");
+      tag.className = `su-badge su-${b.kind}${isTopTierBadge(b) ? " su-badge-top" : ""}`;
+      tag.textContent = b.text;
+      const src = document.createElement("span");
+      src.className = "su-rankings-popover-source";
+      src.textContent = rankingSourceLine(b, state) || b.metadata?.system || "";
+      li.append(tag, src);
+      list.appendChild(li);
+    }
+    panel.appendChild(list);
+    panel.hidden = false;
+    const r = trigger.getBoundingClientRect();
+    const w = panel.offsetWidth || 300;
+    const h = panel.offsetHeight || 200;
+    panel.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
+    const below = r.bottom + 6 + h <= window.innerHeight - 8;
+    panel.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
+    panel.style.transformOrigin = below ? "top left" : "bottom left";
+    trigger.setAttribute("aria-expanded", "true");
+    trigger.setAttribute("aria-controls", panel.id);
+    const onDocClick = (ev) => {
+      if (panel.contains(ev.target) || ev.target === trigger) return;
+      closeBadgePopover();
+    };
+    const onKey = (ev) => {
+      if (ev.key === "Escape") {
+        ev.stopPropagation();
+        closeBadgePopover({ focusTrigger: true });
+      } else if (ev.key === "Tab" && (panel.contains(document.activeElement) || document.activeElement === panel)) {
+        // Nothing in the panel takes focus: put focus back on the trigger, and the Tab itself then moves on from there.
+        closeBadgePopover({ focusTrigger: true });
+      }
+    };
+    const onScroll = () => closeBadgePopover();
+    openBadgePopover = { panel, trigger, onDocClick, onKey, onScroll };
+    document.addEventListener("click", onDocClick, true);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", onScroll, { passive: true, once: true });
+    panel.focus();
+  }
   function renderQuality(container, paper, state, isAuthorProfile = false) {
     const venueKey = paper?.venue || "";
     let retracted = false;
@@ -4255,6 +4533,7 @@
       }
     }
     // Remove ALL existing quality badges to prevent duplicates
+    if (openBadgePopover && container.contains(openBadgePopover.trigger)) closeBadgePopover();
     const existingBadges = getCachedElements(container, ".su-quality");
     existingBadges.forEach(badge => badge.remove());
     if (state.settings.showRetractionWatch && state.retractionBloom) {
@@ -4338,7 +4617,9 @@
       }
       return true;
     }
-    if (!badges.length && !showLookupButton && !addToList) {
+    // Search rows keep the badge line even when it is empty, so Save and Cite sit at the same height on every row.
+    const reserveSlot = !isAuthorProfile && state.settings.showQualityBadges;
+    if (!badges.length && !showLookupButton && !addToList && !reserveSlot) {
       return false;
     }
     // Create new badge container
@@ -4391,15 +4672,21 @@
       }
     };
     if (state.settings.showQualityBadges) {
-      for (const b of badges) {
-        if (!isValidBadgeText(b)) continue;
+      // Search rows show the reader's preferred lists (at most two); the rest wait behind "+N". Profile rows keep all.
+      const valid = badges.filter(isValidBadgeText);
+      let primaryBadges = valid;
+      let restBadges = [];
+      if (!isAuthorProfile) ({ primary: primaryBadges, rest: restBadges } = splitRowBadges(valid, state));
+      for (const b of primaryBadges) {
         const span = document.createElement("span");
         const extraClass = b.kind === "if" ? " su-jcr" : "";
         span.className = `su-badge su-${b.kind}${extraClass}`;
+        if (!isAuthorProfile && isTopTierBadge(b)) span.classList.add("su-badge-top");
         span.textContent = b.text;
-        span.title = badgeKindTitles[b.kind] || (b.metadata?.system ? `${b.text}: ${b.metadata.system}` : b.text);
+        span.title = rankingSourceLine(b, state) || badgeKindTitles[b.kind] || (b.metadata?.system ? `${b.text}: ${b.metadata.system}` : b.text);
         if (b.metadata?.nearMatch) {
-          span.title += b.metadata.nearMatchVetted ? ` Listed as "${b.metadata.nearMatch}".` : ` Close match, not exact: list entry "${b.metadata.nearMatch}".`;
+          // badgeTooltip already names the near match; the older wording adds it only when that is missing.
+          if (!rankingSourceLine(b, state)) span.title += b.metadata.nearMatchVetted ? ` Listed as "${b.metadata.nearMatch}".` : ` Close match, not exact: list entry "${b.metadata.nearMatch}".`;
           if (!b.metadata.nearMatchVetted) span.classList.add("su-badge-near-match");
         }
         // Add tooltip with metrics if metadata is available
@@ -4462,15 +4749,15 @@
         }
         root.appendChild(span);
       }
+      if (restBadges.length) root.appendChild(buildMoreBadgesControl(restBadges, primaryBadges.length > 0, state));
     }
     if (showLookupButton) {
       const lookupBtn = document.createElement("button");
       lookupBtn.type = "button";
-      lookupBtn.className = "su-venue-lookup-btn su-badge";
-      lookupBtn.textContent = "?";
-      lookupBtn.title = "Look up venue ranking (fetch full venue name from citation)";
-      lookupBtn.setAttribute("aria-label", "Look up venue ranking");
-      lookupBtn.style.cssText = "margin-left:4px;padding:0 5px;font-weight:bold;cursor:pointer;min-width:22px;";
+      lookupBtn.className = "su-venue-lookup-btn";
+      lookupBtn.textContent = "Find ranking";
+      lookupBtn.title = "Scholar shortened this venue's name. Click to read the full name from the citation and look up its ranking.";
+      lookupBtn.setAttribute("aria-label", "Find ranking for this venue");
       lookupBtn.addEventListener("click", async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -4488,12 +4775,13 @@
           await ensureResultUI(container, state, isAuthorProfile);
         } catch {
           lookupBtn.disabled = false;
-          lookupBtn.textContent = "?";
+          lookupBtn.textContent = "Find ranking";
         }
       });
       root.appendChild(lookupBtn);
     }
     if (addToList) root.appendChild(addToList);
+    if (!root.childElementCount) root.classList.add("su-quality-empty");
     // For author profile pages, insert after the .gsc_a_c element
     // For search results, insert after .gs_a or fallback element
     if (isAuthorProfile) {
@@ -4660,42 +4948,40 @@
   }
   function renderCitationSpikeBadge(container, paper, state, citations, isAuthorProfile) {
     if (!state.settings.showCitationSpike || !paper?.clusterId || citations == null || citations < 0) return;
-    const thresholdPct = Math.max(0, Number(state.settings.citationSpikeThresholdPct) || 50);
-    const months = Math.max(1, Math.min(24, Number(state.settings.citationSpikeMonths) || 6));
     const snap = state.citationSnapshots?.[paper.clusterId];
-    if (!snap || typeof snap.citations !== "number" || snap.citations < 1) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
+    const decision = citationSpikeDecision(snap, citations, new Date(), state.settings);
+    // "keep": the baseline is younger than the window, so leave it alone until it is old enough to compare.
+    // An entry saved before the spike badge had its own baseline gets one now, so the Emerging badge's
+    // 30-day re-stamp cannot keep moving it.
+    if (decision.action === "keep") {
+      if (snap && !snap.spike && decision.base) {
+        setCitationSpikeBaseline(paper.clusterId, decision.base).catch(() => {});
+        snap.spike = { citations: decision.base.citations, date: decision.base.date };
+      }
       return;
     }
-    const prevDate = new Date(snap.date);
-    const now = new Date();
-    const monthsAgo = (now.getFullYear() - prevDate.getFullYear()) * 12 + (now.getMonth() - prevDate.getMonth());
-    if (monthsAgo < Math.max(1, months - 1)) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
+    if (decision.action === "seed" || decision.action === "rebase") {
+      setCitationSnapshot(paper.clusterId, citations, undefined, { spike: true }).catch(() => {});
+      updateCitationSnapshotInMemory(state, paper.clusterId, citations, undefined, { spike: true });
       return;
     }
-    const minCurrent = snap.citations * (1 + thresholdPct / 100);
-    if (citations <= minCurrent) {
-      setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-      updateCitationSnapshotInMemory(state, paper.clusterId, citations);
-      return;
-    }
-    const pct = Math.round(((citations - snap.citations) / snap.citations) * 100);
+    const { pct, monthsAgo, base } = decision;
     const existing = container.querySelector(".su-citation-spike-badge");
     if (existing) existing.remove();
     const badge = document.createElement("span");
-    badge.className = "su-citation-spike-badge su-btn";
+    badge.className = isAuthorProfile ? "su-citation-spike-badge su-btn" : "su-citation-spike-badge";
     badge.textContent = `↑${pct}% in ${monthsAgo}mo`;
-    badge.title = `Citations increased by ${pct}% since ${monthsAgo} months ago (${snap.citations} → ${citations}). Inputs: Scholar citations on this page plus the stored baseline snapshot from ${snap.date || "the prior visit"}. Formula: percent change = (current - baseline) / baseline.`;
+    badge.title = `Citations increased by ${pct}% since ${monthsAgo} months ago (${base.citations} → ${citations}). Inputs: Scholar citations on this page plus the stored baseline snapshot from ${base.date || "the prior visit"}. Formula: percent change = (current - baseline) / baseline.`;
+    const actionGrid = !isAuthorProfile ? getOrCreateSearchActionGrid(container) : null;
     const anchor = isAuthorProfile ? container.querySelector(".gsc_a_c") : container.querySelector(".gs_fl");
-    if (anchor) {
+    if (actionGrid) {
+      placeInSearchActionGrid(actionGrid, badge, "spike");
+    } else if (anchor) {
       anchor.appendChild(document.createTextNode(" "));
       anchor.appendChild(badge);
     }
-    setCitationSnapshot(paper.clusterId, citations).catch(() => {});
-    updateCitationSnapshotInMemory(state, paper.clusterId, citations);
+    setCitationSnapshot(paper.clusterId, citations, undefined, { spike: true }).catch(() => {});
+    updateCitationSnapshotInMemory(state, paper.clusterId, citations, undefined, { spike: true });
   }
   function getOrCreateQualityContainer(container, isAuthorProfile) {
     let root = container.querySelector(".su-quality");
@@ -4747,8 +5033,9 @@
   const AUTHOR_BADGE_GRID_SLOTS = {
     abstract: { column: "1", row: "1" },
     lineage: { column: "2", row: "1" },
-    emerging: { column: "1", row: "2" },
-    velocity: { column: "2", row: "2" }
+    // Velocity under Abstract; Emerging, when it says something, gets a row of its own so its label is not cut.
+    velocity: { column: "1", row: "2" },
+    emerging: { column: "1 / 3", row: "3" }
   };
   function placeInAuthorBadgeGrid(grid, el, slotName) {
     if (!grid || !el) return;
@@ -4806,17 +5093,15 @@
     if (localEntry?.sampled) return "sampled";
     return "local";
   }
-  function buildEmergingBadgeTitle(data) {
-    const confidence = formatEmergingConfidenceLabel(data.confidenceKind);
-    const citations = Number.isFinite(data.citations) ? data.citations : "—";
-    const expected = Number.isFinite(data.expectedCites) ? Math.round(data.expectedCites) : "—";
-    const expectedPerYear = Number.isFinite(data.expectedCitesPerYear) ? data.expectedCitesPerYear.toFixed(1) : "—";
-    return [
-      `Confidence: ${confidence}.`,
-      `Inputs: ${citations} Scholar citations over ${data.yearsAgo || "—"} years; expected ${expected} total and ${expectedPerYear}/yr.`,
-      "Score shows relative performance vs venue/year peers; if expected totals are sparse, it falls back to early momentum (citations/year vs expected citations/year).",
-      `Source: ${data.sourceLabel || "—"}.`
-    ].join(" ");
+  /** The Emerging line's words, from badge-prefs.js: { short, explain }, or null when there is nothing to show. */
+  function emergingWording(input) {
+    if (!badgePrefsMod?.emergingText || !Number.isFinite(input?.pct)) return null;
+    try {
+      const w = badgePrefsMod.emergingText(input);
+      return w && w.short ? { short: String(w.short), explain: String(w.explain || w.short) } : null;
+    } catch {
+      return null;
+    }
   }
   function buildEmergingTooltipHtml(data) {
     const citations = Number.isFinite(data.citations) ? data.citations : null;
@@ -4897,9 +5182,16 @@
       expectedCites,
       expectedPerYear
     );
-    const badgeText = displayPct != null
-      ? `Emerging ${localInsufficient ? "~" : ""}${formatPct(displayPct)}`
-      : "Emerging —";
+    // A score of about zero, or no score, says nothing: leave it out.
+    if (displayPct == null || Math.round(Math.abs(displayPct)) === 0) return;
+    // Plain wording from badge-prefs.js ("Cited more than peers", ...) instead of "Emerging ~-29%"; none means hide.
+    let wording = emergingWording({
+      pct: displayPct,
+      basis: Number.isFinite(relativePct) ? "total" : "rate",
+      source: "local",
+      lowConfidence: localInsufficient
+    });
+    if (!wording) return;
     const root = isAuthorProfile
       ? getOrCreateAuthorBadgeGrid(container)
       : getOrCreateSearchActionGrid(container) || getOrCreateQualityContainer(container, isAuthorProfile);
@@ -4910,7 +5202,7 @@
     badge.style.cursor = "help";
     const label = document.createElement("span");
     label.className = "su-emerging-label";
-    label.textContent = badgeText;
+    label.textContent = wording.short;
     badge.appendChild(label);
     const tooltip = document.createElement("div");
     tooltip.className = "su-badge-tooltip";
@@ -4939,14 +5231,7 @@
       lowConfidence: localInsufficient,
       openalexRateLimited: isOpenAlexRateLimited()
     });
-    badge.title = buildEmergingBadgeTitle({
-      confidenceKind: initialConfidenceKind,
-      citations,
-      expectedCites,
-      expectedCitesPerYear: expectedPerYear,
-      yearsAgo: vel.yearsAgo,
-      sourceLabel
-    });
+    badge.title = wording.explain;
     badge.dataset.suConfidence = initialConfidenceKind;
     const positionTooltip = () => {
       tooltip.style.display = "block";
@@ -5015,10 +5300,18 @@
         nextExpectedPerYear
       );
       if (nextDisplayPct != null && (!Number.isFinite(displayPct) || dataSource === "openalex" || useOpenAlexExpected || sampledLocalEntry?.sampled)) {
-        const prefix = (!openalexExpected && sampledLocalInsufficient) ? "Emerging ~" : "Emerging ";
-        label.textContent = `${prefix}${formatPct(nextDisplayPct)}`;
-      } else if (displayPct != null && sampledLocalInsufficient) {
-        label.textContent = `Emerging ~${formatPct(displayPct)}`;
+        // The better estimate can say nothing (about zero): then the line goes, rather than keep a stale claim.
+        wording = emergingWording({
+          pct: nextDisplayPct,
+          basis: Number.isFinite(nextRelativePct) ? "total" : "rate",
+          source: useOpenAlexExpected || (dataSource === "openalex" && openalexExpected) ? "openalex" : "local",
+          lowConfidence: !openalexExpected && sampledLocalInsufficient
+        });
+        if (!wording) {
+          badge.remove();
+          return;
+        }
+        label.textContent = wording.short;
       }
       let halfLifeYear = null;
       if (allowOpenAlexHalfLife && oaWork?.countsByYear?.length) {
@@ -5048,14 +5341,7 @@
         lowConfidence: !openalexExpected && sampledLocalInsufficient,
         openalexRateLimited: isOpenAlexRateLimited() && !openalexExpected && !halfLifeYear
       });
-      badge.title = buildEmergingBadgeTitle({
-        confidenceKind: nextConfidenceKind,
-        citations,
-        expectedCites: nextExpectedCites,
-        expectedCitesPerYear: nextExpectedPerYear,
-        yearsAgo: vel.yearsAgo,
-        sourceLabel: nextSource
-      });
+      badge.title = wording.explain;
       badge.dataset.suConfidence = nextConfidenceKind;
     };
     badge.addEventListener("mouseenter", () => {
@@ -5143,19 +5429,96 @@
     authorEl.textContent = "";
     authorEl.appendChild(fragment);
   }
+  /**
+   * The row's own small links (Code, Quick read), at the end of Scholar's footer line next to Save and Cite, so
+   * they look and sit the same on every row. Returns null on rows without that line.
+   */
+  function getOrCreateRowLinks(container) {
+    const footer = container.querySelector(".gs_ri > .gs_fl");
+    if (!footer) return null;
+    let links = footer.querySelector(":scope > .su-row-links");
+    if (!links) {
+      links = document.createElement("span");
+      links.className = "su-row-links";
+      // Scholar separates its footer links with a space; do the same so "Related articles" and "Code" do not touch.
+      footer.append(" ", links);
+    }
+    return links;
+  }
+  function placeRowLink(links, el, order) {
+    el.dataset.linkOrder = String(order);
+    const after = Array.from(links.children).find((c) => Number(c.dataset.linkOrder || 0) > order);
+    links.insertBefore(el, after || null);
+  }
+  /**
+   * Scholar's Quick read link lives in its file column, which the action column replaces. Offer it in the footer
+   * line instead, on every row that has one; the click goes to Scholar's own link, so its reader opens as before.
+   */
+  function renderRowLinks(container) {
+    const links = getOrCreateRowLinks(container);
+    if (!links) return;
+    links.querySelector(".su-quickread-link")?.remove();
+    const scholarLink = Array.from(container.querySelectorAll(".gs_ggs a, .gs_or_ggsm a")).find(isQuickReadLink);
+    if (scholarLink) {
+      const a = document.createElement("a");
+      a.className = "su-row-link su-quickread-link";
+      a.href = scholarLink.href;
+      a.textContent = "Quick read";
+      a.title = "Open Scholar's Quick read for this paper";
+      a.addEventListener("click", (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        scholarLink.click();
+      });
+      placeRowLink(links, a, 2);
+    }
+    if (!links.childElementCount) {
+      if (links.previousSibling?.nodeType === Node.TEXT_NODE && links.previousSibling.textContent === " ") links.previousSibling.remove();
+      links.remove();
+    }
+  }
+  /** The first link in the row that points at a code host (GitHub, GitLab, ...), or "". */
+  function findCodeUrl(container) {
+    const hosts = [/github\.com/i, /gitlab\.com/i, /bitbucket\.org/i, ...(reproSignalsMod ? reproSignalsMod.CODE_HOST_REGEXES : [])];
+    for (const a of container.querySelectorAll(".gs_ri a[href], .gs_rs a[href]")) {
+      const href = a.href || "";
+      if (isHttpUrl(href) && hosts.some((h) => h.test(href))) return href;
+    }
+    return "";
+  }
   function renderArtifactBadges(container, state) {
-    const existing = container.querySelector(".su-artifact-badge");
-    if (existing) existing.remove();
+    container.querySelectorAll(".su-artifact-badge").forEach((el) => el.remove());
     if (!state.settings.showArtifactBadge) return;
+    const isSearchRow = !!container.querySelector(".gs_ri");
     const titleEl = container.querySelector(".gs_rt") || container.querySelector(".gsc_a_at");
     if (!titleEl) return;
     const { code } = detectArtifacts(container);
     if (!code) return;
+    if (isSearchRow) {
+      // A small link in the footer line rather than a pill on the title, which made titles wrap.
+      const links = getOrCreateRowLinks(container);
+      if (links) {
+        const url = findCodeUrl(container);
+        const el = document.createElement(url ? "a" : "span");
+        el.className = "su-row-link su-artifact-badge";
+        el.textContent = "Code";
+        if (url) {
+          el.href = url;
+          el.target = "_blank";
+          el.rel = "noopener";
+          el.title = `Code for this paper: ${url}`;
+        } else {
+          el.title = "This result mentions code or a repository; no link to it is on this page.";
+        }
+        placeRowLink(links, el, 1);
+        return;
+      }
+    }
     const wrap = document.createElement("span");
     wrap.className = "su-artifact-badge";
-    wrap.setAttribute("aria-label", "Has code/link");
-    wrap.textContent = " 💻";
-    wrap.title = "Code/repository (e.g. GitHub) detected";
+    wrap.setAttribute("aria-label", "Code or repository link found");
+    wrap.textContent = "Code";
+    wrap.title = "This result links to code or a repository (for example GitHub).";
     titleEl.appendChild(wrap);
   }
   function renderExternalSignalBadges(container, state, isAuthorProfile, opts = {}) {
@@ -5483,7 +5846,7 @@
   // --- Quality index session cache helpers ---
   async function refreshState(state) {
     // Batch all storage reads into a single call
-    const [storageData, persistentLocalCohort] = await Promise.all([
+    const [storageData, persistentLocalCohort, seenData] = await Promise.all([
       batchGetStorage({
         savedPapers: {},
         settings: DEFAULT_SETTINGS,
@@ -5497,8 +5860,16 @@
         hiddenAuthors: [],
         customVenueList: null
       }),
-      getLocalCohortCache()
+      getLocalCohortCache(),
+      // The opened history is read once per page; later refreshes keep the in-memory copy.
+      state.seenLoaded ? null : batchGetStorage({ seenPapers: {} })
     ]);
+    if (seenData) {
+      const stored = seenData.seenPapers && typeof seenData.seenPapers === "object" ? seenData.seenPapers : {};
+      // Visits clicked before this read finished are still pending; keep them.
+      state.seen = seenMod.mergeVisits(stored, state.seenPending || {});
+      state.seenLoaded = true;
+    }
     const saved = storageData.savedPapers || {};
     const settings = { ...DEFAULT_SETTINGS, ...(storageData.settings || {}) };
     // The user's own venue list (options page). Kept apart from the quality index so changing it never rebuilds that cache.
@@ -5614,7 +5985,7 @@
   // Theme choice: "auto" (Follow system), "light" or "dark". An explicit Light or Dark always wins over the
   // system setting. Keep in step with resolveTheme in src/common/theme.js (content scripts cannot import it).
   function themeButtonLabel(theme) {
-    return theme === "dark" ? "Dark" : theme === "light" ? "Light" : "System";
+    return theme === "dark" ? "Theme: Dark" : theme === "light" ? "Theme: Light" : "Theme: System";
   }
   function themeButtonTitle(theme) {
     const now = theme === "dark" ? "Dark" : theme === "light" ? "Light" : "Follow system";
@@ -5642,6 +6013,146 @@
       : "soft";
     if (document.body) document.body.setAttribute("data-su-badge-palette", value);
     if (document.documentElement) document.documentElement.setAttribute("data-su-badge-palette", value);
+  }
+  // --- Seen markers: opened, saved and screened state on each result row ---
+  // The opened history lives in chrome.storage.local under "seenPapers" and never leaves the device.
+  // Clicks are recorded by one delegated listener (see initSeenTracking) and written in batches.
+  function seenRowInfo(paper) {
+    return { key: paper.key, clusterId: paper.clusterId || "", title: paper.title || "" };
+  }
+  function renderSeenMarkers(container, paper, state) {
+    if (!seenMod || !container || !paper) return;
+    const settings = state.settings || {};
+    const show = settings.showSeenMarkers !== false;
+    const info = seenRowInfo(paper);
+    const entry = show ? seenMod.lookupSeen(state.seen, info) : null;
+    const markers = show
+      ? seenMod.selectMarkers({
+          seenEntry: entry,
+          saved: !!state.saved?.[paper.key],
+          screenedStatus: seenMod.lookupScreened(state.screened, info)
+        })
+      : [];
+    container.classList.toggle("su-opened-dim", !!settings.dimOpenedResults && !!entry);
+    const host = container.querySelector(".gs_ri");
+    let wrap = container.querySelector(":scope > .gs_ri > .su-seen-markers");
+    if (!markers.length) {
+      if (wrap) wrap.remove();
+      return;
+    }
+    if (!host) return;
+    const sig = markers.map((m) => `${m.label}|${m.title}`).join("\n");
+    if (wrap && wrap.dataset.suSeenSig === sig) return;
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "su-seen-markers";
+      wrap.setAttribute("role", "group");
+      wrap.setAttribute("aria-label", "Your history with this result");
+      host.insertAdjacentElement("afterbegin", wrap);
+    }
+    wrap.dataset.suSeenSig = sig;
+    wrap.textContent = "";
+    for (const m of markers) {
+      const chip = document.createElement("span");
+      chip.className = `su-seen-chip su-seen-${m.kind}${m.status ? ` su-seen-${m.status}` : ""}`;
+      chip.textContent = m.label;
+      chip.title = m.title;
+      wrap.appendChild(chip);
+    }
+  }
+  // Re-draws the markers on every row already rendered (after the screening data arrives, a click, or a setting change).
+  function refreshSeenMarkers(state) {
+    if (!seenMod) return;
+    const { results, isAuthorProfile } = scanResults();
+    if (isAuthorProfile) return;
+    for (const row of results) {
+      if (!row.dataset.suProcessed) continue;
+      const paper = getCachedPaperFast(row);
+      if (paper) renderSeenMarkers(row, paper, state);
+    }
+  }
+  // Screening decisions come from the review projects. They can be large, so they are read after the first render, not before it.
+  async function loadScreenedState(state) {
+    if (!seenMod || state.settings?.showSeenMarkers === false) { state.screened = null; return; }
+    try {
+      const projects = await getStorageMap("reviewProjects");
+      state.screened = seenMod.buildScreenedMap(projects);
+    } catch (_) {
+      state.screened = null;
+    }
+    refreshSeenMarkers(state);
+  }
+  function initSeenTracking(state) {
+    if (window.__suSeenTracking || !seenMod) return;
+    window.__suSeenTracking = true;
+    state.seenPending = state.seenPending || {};
+    let timer = null;
+    const flush = async () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      const pending = state.seenPending;
+      if (!pending || !Object.keys(pending).length) return;
+      state.seenPending = {};
+      try {
+        await withStorageLock("seenPapers", async () => {
+          const stored = await chrome.storage.local.get({ seenPapers: {} });
+          await chrome.storage.local.set({ seenPapers: seenMod.mergeVisits(stored.seenPapers, pending) });
+        });
+      } catch (e) {
+        if (!String(e?.message || "").includes("Extension context invalidated")) {
+          // Put the visits back so the next flush retries them.
+          for (const [k, v] of Object.entries(pending)) {
+            const prev = state.seenPending[k];
+            state.seenPending[k] = prev ? { firstSeen: Math.min(prev.firstSeen, v.firstSeen), lastOpened: Math.max(prev.lastOpened, v.lastOpened), opens: prev.opens + v.opens } : v;
+          }
+        }
+      }
+    };
+    const onOpen = (ev) => {
+      if (state.settings?.showSeenMarkers === false) return;
+      if (ev.type === "auxclick" && ev.button !== 1) return;
+      // The extension hides Scholar's own [PDF] link (content.css) and shows its PDF button instead, so a click on
+      // that button is the usual way a paper's file gets opened. A middle click on a button opens nothing.
+      const pdfBtn = ev.target?.closest?.('button[data-act="openpdf"]');
+      if (pdfBtn && ev.type === "auxclick") return;
+      const link = pdfBtn ? null : ev.target?.closest?.("a[href]");
+      if (!pdfBtn && !link) return;
+      const row = (pdfBtn || link).closest(".gs_r");
+      if (!row) return;
+      // The title link, or a [PDF] / [HTML] link in the file column. Not Cited by, Related, Cite or our other buttons.
+      if (link && !link.closest(".gs_rt") && !link.closest(".gs_ggs, .gs_or_ggsm")) return;
+      const paper = getCachedPaperFast(row);
+      const key = paper ? seenMod.seenKey(seenRowInfo(paper)) : "";
+      if (!key) return;
+      const now = Date.now();
+      seenMod.recordVisit(state.seenPending, key, now);
+      state.seen = seenMod.mergeVisits(state.seen, { [key]: { firstSeen: now, lastOpened: now, opens: 1 } });
+      renderSeenMarkers(row, paper, state);
+      if (!timer) timer = setTimeout(flush, 800);
+    };
+    // One listener on the results column covers every row, including rows Scholar adds later.
+    const root = document.getElementById("gs_res_ccl_mid") || document.body;
+    root.addEventListener("click", onOpen);
+    root.addEventListener("auxclick", onOpen);
+    // A same-tab click leaves the page right away: write what is pending before it goes.
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+  }
+  // The toolbar button for "Dim results I have opened"; hidden when the markers are switched off.
+  function syncDimToggle(state) {
+    const el = document.getElementById("su-dim-toggle");
+    if (!el) return;
+    const on = !!state.settings?.dimOpenedResults;
+    el.hidden = state.settings?.showSeenMarkers === false;
+    // It belongs with the other results-page tools, in the Tools menu, not floating in a corner.
+    const menu = document.querySelector(".su-tools-menu");
+    if (menu && el.parentElement !== menu) {
+      el.className = "su-filter-clear su-dim-toggle su-tools-item";
+      menu.appendChild(el);
+    }
+    syncToolsMenu();
+    el.textContent = on ? "Dim opened results: on" : "Dim opened results: off";
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.title = on ? "Opened results are dimmed. Click to show them normally." : "Click to dim results you have already opened.";
   }
   async function ensureResultUI(container, state, isAuthorProfile = false, opts = {}) {
     const inViewport = opts.inViewport !== false;
@@ -5691,6 +6202,7 @@
     const isSaved = !!state.saved[paper.key];
     if (isSaved && state.settings.highlightSaved) container.classList.add("su-saved");
     else container.classList.remove("su-saved");
+    if (!isAuthorProfile) renderSeenMarkers(container, paper, state);
     if (!isAuthorProfile) {
       getOrCreateSearchActionGrid(container);
     }
@@ -5776,9 +6288,12 @@
     const titleLink = isAuthorProfile
       ? getCachedElement(container, ".gsc_a_at")
       : getCachedElement(container, ".gs_rt a");
+    // On a search row, the footer link line (Save, Cite, Cited by). The first .gs_fl can be Scholar's file column,
+    // which the action column replaces, so notices placed there would not show.
     const fl = isAuthorProfile
       ? getCachedElement(container, ".gsc_a_c")
-      : getCachedElement(container, ".gs_fl");
+      : (container.querySelector(".gs_ri > .gs_fl") || getCachedElement(container, ".gs_fl"));
+    if (!isAuthorProfile) renderRowLinks(container);
     let citeTarget = null;
     if (!isAuthorProfile && fl) {
       const flLinks = Array.from(fl.querySelectorAll("a"));
@@ -5883,7 +6398,9 @@
             btn.disabled = true;
             const found = await findBibTeXForPaper(p, container);
             await navigator.clipboard.writeText(found.bib);
-            btn.textContent = "Copied!";
+            btn.textContent = "Copied";
+            announce("BibTeX copied to the clipboard.");
+            importModuleWithRetry("dist/common/rating-prompt.js").then((m) => m.recordWin()).catch(() => {});
             // Scholar's entry (or one built from the row) can drop an author or cut a surname to one letter.
             // With a DOI, ask Crossref for the author list now, on this click only, and offer a fix.
             clearBibAuthorNotice(fl);
@@ -5892,6 +6409,7 @@
             }
           } catch {
             btn.textContent = "Failed";
+            announce("Could not copy the BibTeX.");
           }
           setTimeout(() => {
             btn.textContent = label;
@@ -5901,7 +6419,8 @@
           const label = btn.textContent;
           try {
             await navigator.clipboard.writeText(btn.dataset.doi || "");
-            btn.textContent = "Copied!";
+            btn.textContent = "Copied";
+            announce("DOI copied to the clipboard.");
           } catch {
             btn.textContent = "Failed";
           }
@@ -6130,6 +6649,7 @@
         } else if (act === "article-bib") {
           await navigator.clipboard.writeText(A.articleBibTeX(article, doi || ""));
           say("BibTeX copied.");
+          importModuleWithRetry("dist/common/rating-prompt.js").then((m) => m.recordWin()).catch(() => {});
         } else if (act === "article-ris") {
           await navigator.clipboard.writeText(A.articleRis(article, doi || ""));
           say("RIS copied.");
@@ -6182,7 +6702,9 @@
     } else {
       // For search results, get all .gs_r elements
       // This includes both main results and version results (gs_r gs_or gs_scl)
-      const allResults = Array.from(document.querySelectorAll(".gs_r"));
+      // Scholar also gives its "Related searches" block, the alert footer and the "User profiles for" block the gs_r class;
+      // a paper result has a title and a result body (gs_ri) or a cluster id.
+      const allResults = Array.from(document.querySelectorAll(".gs_r")).filter((r) => r.querySelector(".gs_rt") && (r.querySelector(".gs_ri") || r.dataset.cid));
       return {
         results: allResults,
         isAuthorProfile: false
@@ -6448,12 +6970,17 @@
     }
     return tokens.join(" ");
   }
+  // Credentials that are also family names (Yong Ma, Quan Do, Wei Peng). With no comma before them they count as a
+  // credential only when written with dots ("M.A."); after a comma stripNameCredentials removes them as before.
+  const SU_SURNAME_CREDENTIALS = new Set(["ma", "do", "ba", "pa", "pe", "peng", "meng", "beng"]);
   function stripTrailingCredentialsNoComma(name) {
     const tokens = String(name || "").trim().split(/\s+/).filter(Boolean);
     if (tokens.length <= 1) return String(name || "").trim();
     while (tokens.length > 1) {
-      const last = tokens[tokens.length - 1].replace(/[.,]+$/, "");
-      if (isCredentialToken(last)) {
+      const raw = tokens[tokens.length - 1];
+      const last = raw.replace(/[.,]+$/, "");
+      const maybeSurname = SU_SURNAME_CREDENTIALS.has(normalizeNameToken(last)) && !/[a-z]\.[a-z]/i.test(raw);
+      if (isCredentialToken(last) && !maybeSurname) {
         tokens.pop();
         continue;
       }
@@ -6704,6 +7231,12 @@
       }
       // Track co-authors
       const isSolo = coAuthors.length === 0;
+      // Exclusive buckets for the collaboration-shape bar (the counts above overlap: first includes sole-authored).
+      if (!stats.__shape) stats.__shape = { solo: 0, first: 0, last: 0, middle: 0 };
+      if (isSolo) stats.__shape.solo++;
+      else if (isFirstAuthor) stats.__shape.first++;
+      else if (isLastAuthor) stats.__shape.last++;
+      else stats.__shape.middle++;
       if (isSolo) {
         // Solo authored (only the profile author)
         stats.soloAuthored++;
@@ -6778,16 +7311,18 @@
         if (!stats.__roleByYear) stats.__roleByYear = [];
         stats.__roleByYear.push({ year: paper.year, role });
       }
+      // Lists this paper's venue is on, as keys the profile report understands (see QUALITY_ROWS in tenure-packet.js).
+      const paperLists = [];
       // Track venues
       if (paper.venue) {
         const venueDisplay = normalizeProceedingsVenue(paper.venue);
         const venueKey = normalizeVenueKey(venueDisplay);
+        // An unusable venue key only skips venue counting. (It used to `continue` the whole loop, which dropped the
+        // paper from the publication list, the h-index citations and the quality counts.)
+        const existingVenue = venueKey ? stats.venues.get(venueKey) : null;
         if (!venueKey) {
-          // Skip unusable/empty venue keys
-          continue;
-        }
-        const existingVenue = stats.venues.get(venueKey);
-        if (existingVenue) {
+          // nothing to count
+        } else if (existingVenue) {
           existingVenue.count += 1;
           const nextDisplay = pickVenueDisplay(existingVenue.display, venueDisplay);
           if (nextDisplay !== existingVenue.display) existingVenue.display = nextDisplay;
@@ -6796,6 +7331,10 @@
         }
         // Get badges for this venue
         const badges = qualityBadgesForVenue(paper.venue, state.qIndex);
+        for (const badge of badges) {
+          const k = reportListKey(badge);
+          if (k && !paperLists.includes(k)) paperLists.push(k);
+        }
         // Count quality badges
         for (const badge of badges) {
           if (badge.kind === "quartile") {
@@ -6831,6 +7370,10 @@
         citations: Number.isFinite(citations) ? citations : (parseInt(citations, 10) || 0),
         authorsCount: Math.max(1, authors.length || 1),
         authorsText: (authors || []).join(", "),
+        venue: paper.venue ? normalizeProceedingsVenue(paper.venue) : "",
+        lists: paperLists,
+        // Author position as the profile counts it: first includes sole-authored and "*"-marked papers.
+        role: { first: !!isFirstAuthor, last: !!isLastAuthor, solo: !!isSolo },
         doi: paper.doi || "",
         url: paper.url || "",
         clusterId: paper.clusterId || ""
@@ -6872,10 +7415,9 @@
     } else {
       stats.topTitleTokens = [];
     }
-    // Middle-author count: not solo, not first, not last
-    if (stats.totalPublications > 0) {
-      stats.middleAuthor = Math.max(0, stats.totalPublications - stats.soloAuthored - stats.firstAuthor - stats.lastAuthor);
-    }
+    // Middle-author count: not solo, not first, not last, counted per paper. (Derived as total - solo - first - last
+    // it subtracted sole-authored papers twice, since first author already includes them.)
+    stats.middleAuthor = stats.__shape ? stats.__shape.middle : 0;
     // Authorship drift: compare early vs late role distribution
     if (stats.__roleByYear && stats.__roleByYear.length >= 6) {
       try {
@@ -7801,125 +8343,33 @@
     return `${t.formula}<br>${t.description}<br>${t.good}`;
   }
   /**
-   * Auto-generated research narrative (ScholarFolio-style, but sourced from
-   * our richer stats — including journal-quality counts). Pure template
-   * prose from already-computed stats; no API calls, no LLM.
+   * Summary panel (was "Narrative CV"): a short research summary drafted from the same snapshot the tenure packet uses
+   * (src/common/research-summary.js, carried by content-author.js). Plain template prose, no network, no model.
+   * Returns the panel's inner HTML, or a "Preparing" line while the module loads (it then fills itself in).
    */
-  function generateResearchNarrative(stats) {
-    if (!stats || !stats.totalPublications) return "";
-    const currentYear = new Date().getFullYear();
-    const name = (window.suState?.authorVariations?.[0] || getScholarAuthorName() || "This researcher").trim();
-    const lastName = name.split(/\s+/).pop() || name;
-    const paras = [];
-    const s = (n) => (n === 1 ? "" : "s");
-
-    // 1. Career overview + topics
-    {
-      const bits = [];
-      if (stats.firstYear) {
-        bits.push(`${escapeHtml(lastName)}'s publication record spans ${Math.max(1, currentYear - stats.firstYear)} years, from ${stats.firstYear} to ${stats.lastYear || currentYear}.`);
-      }
-      const topics = (stats.topTitleTokens || []).slice(0, 4).map((t) => t.display || t.token).filter(Boolean);
-      if (topics.length >= 2) {
-        bits.push(`Based on publication titles, the work centers on ${escapeHtml(topics.slice(0, -1).join(", "))} and ${escapeHtml(topics[topics.length - 1])}.`);
-      }
-      bits.push(`In total, ${escapeHtml(lastName)} has published ${stats.totalPublications} work${s(stats.totalPublications)} accumulating ${stats.totalCitations.toLocaleString()} citations (h-index ${stats.hIndex || 0}${stats.h5Index ? `, h5 ${stats.h5Index}` : ""}).`);
-      if (stats.mostCitedPaper?.title) {
-        bits.push(`The most cited work, “${escapeHtml(stats.mostCitedPaper.title)},” has received ${Number(stats.mostCitedPaper.citations).toLocaleString()} citations.`);
-      }
-      paras.push(bits.join(" "));
+  function narrativeInnerHtml(stats) {
+    if (!_authorModule || typeof _authorModule.researchSummary !== "function") {
+      getAuthorModule().then(() => refreshNarrativePanel()).catch(() => {});
+      return '<p class="su-narrative-para">Preparing the summary…</p>';
     }
-
-    // 2. Trajectory: acceleration + topic drift
-    {
-      const bits = [];
-      if (stats.pubAccel && stats.pubAccel.recent !== stats.pubAccel.earlier) {
-        const dir = stats.pubAccel.recent > stats.pubAccel.earlier ? "accelerating" : "slowing";
-        bits.push(`Publication output has been ${dir}, averaging ${stats.pubAccel.recent} publications per year recently versus ${stats.pubAccel.earlier} earlier in the career.`);
-      }
-      if (stats.topicDrift && (stats.topicDrift.early.length || stats.topicDrift.recent.length)) {
-        const e = stats.topicDrift.early.join(", ");
-        const r = stats.topicDrift.recent.join(", ");
-        if (e && r) bits.push(`Earlier work emphasized ${escapeHtml(e)}, while recent publications have shifted toward ${escapeHtml(r)}.`);
-      }
-      if (stats.citationHalfLifeYear != null) {
-        bits.push(`The citation half-life is ${stats.citationHalfLifeYear} year${s(stats.citationHalfLifeYear)}.`);
-      }
-      const ageNorm = stats.careerAge >= 1 ? Math.round((stats.totalCitations / stats.careerAge) * 10) / 10 : null;
-      if (ageNorm != null && ageNorm > 0) {
-        bits.push(`Age-normalized, that is roughly ${ageNorm} citations per career year.`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    // 3. Venue quality — our differentiator over ScholarFolio
-    {
-      const bits = [];
-      const qc = stats.qualityCounts || {};
-      const qualParts = [];
-      if (qc.ft50) qualParts.push(`${qc.ft50} in FT50 journals`);
-      if (qc.utd24) qualParts.push(`${qc.utd24} in UTD24 journals`);
-      if (qc.a) qualParts.push(`${qc.a} in ABDC A/A* outlets`);
-      if (qc.q1) qualParts.push(`${qc.q1} in Q1 journals`);
-      if (qualParts.length) {
-        bits.push(`The record includes ${qualParts.slice(0, 3).join(", ")}.`);
-      }
-      const venueEntries = Array.from((stats.venues || new Map()).values())
-        .sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 2)
-        .filter((v) => (v.count || 0) >= 2);
-      if (venueEntries.length) {
-        bits.push(`Frequent outlets include ${venueEntries.map((v) => `${escapeHtml(v.display)} (${v.count})`).join(" and ")}.`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    // 4. Collaboration
-    {
-      const bits = [];
-      if (stats.totalPublications >= 5 && stats.coAuthored != null) {
-        const coPct = Math.round((stats.coAuthored / stats.totalPublications) * 100);
-        bits.push(`${coPct}% of publications are co-authored${stats.avgTeamSize ? `, averaging ${stats.avgTeamSize} authors per paper` : ""}${stats.uniqueCoAuthors ? ` across ${stats.uniqueCoAuthors} unique co-author${s(stats.uniqueCoAuthors)}` : ""}.`);
-      }
-      const topCo = Array.from((stats.coAuthors || new Map()).values())
-        .sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 3)
-        .filter((c) => (c.count || 0) >= 2);
-      if (topCo.length) {
-        bits.push(`The most frequent collaborator${s(topCo.length)}: ${topCo.map((c) => `${escapeHtml(c.name)} (${c.count})`).join(", ")}.`);
-      }
-      if (stats.citationGini != null) {
-        const desc = stats.citationGini >= 0.7 ? "highly concentrated" : stats.citationGini >= 0.5 ? "moderately concentrated" : "evenly spread";
-        bits.push(`Citations are ${desc} across the portfolio (Gini ${stats.citationGini}).`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    // 5. Field-normalized impact + OA (available after async computePIndex)
-    {
-      const bits = [];
-      if (stats.fwci != null) {
-        bits.push(`The mean Field-Weighted Citation Impact is ${stats.fwci}${stats.fwciMedian != null ? ` (median ${stats.fwciMedian})` : ""}, relative to a world average of 1.00.`);
-      }
-      if (stats.top10Share != null) {
-        bits.push(`${stats.top10Share}% of classified publications rank among the top 10% most-cited in their field and year (world baseline: 10%).`);
-      }
-      if (stats.pIndex != null) {
-        bits.push(`The p-index of ${stats.pIndex}% indicates the papers ${stats.pIndex > 55 ? "consistently outperform" : stats.pIndex >= 45 ? "perform in line with" : "trail"} same-journal, same-year peers in citations.`);
-      }
-      if (stats.influentialRate != null) {
-        bits.push(`Per Semantic Scholar's classifier, ${stats.influentialRate}% of citations are influential — the citing work substantively built on the paper.`);
-      }
-      if (stats.rcrMean != null) {
-        bits.push(`Among PubMed-indexed work (${stats.rcrPapers} papers), the mean Relative Citation Ratio is ${stats.rcrMean} (1.0 = median NIH-funded paper).`);
-      }
-      if (stats.oaBreakdown) {
-        const c = stats.oaBreakdown.counts;
-        const detail = ["gold", "green", "hybrid", "bronze"].filter((k) => c[k]).map((k) => `${c[k]} ${k}`).join(", ");
-        bits.push(`${stats.oaBreakdown.openPct}% of indexed publications are openly accessible${detail ? ` (${detail})` : ""}.`);
-      }
-      if (bits.length) paras.push(bits.join(" "));
-    }
-
-    return paras.map((p) => `<p class="su-narrative-para">${p}</p>`).join("");
+    let paras;
+    let checks = [];
+    try {
+      const snapshot = collectTenureSnapshot(stats);
+      paras = _authorModule.researchSummary(snapshot, { person: window.suNarrativePerson === "first" ? "first" : "third" });
+      checks = typeof _authorModule.summaryChecks === "function" ? _authorModule.summaryChecks(snapshot) : [];
+    } catch (_) { paras = []; }
+    if (!paras.length) return '<p class="su-narrative-para">Not enough publications are loaded to write a summary.</p>';
+    const person = window.suNarrativePerson === "first" ? "first" : "third";
+    const btn = (p, label) => `<button type="button" class="su-narrative-opt" data-narrative-person="${p}" aria-pressed="${person === p}">${label}</button>`;
+    return `<div class="su-narrative-bar"><div class="su-narrative-seg" role="group" aria-label="Voice">${btn("third", "Third person")}${btn("first", "First person")}</div><button type="button" class="su-narrative-copy" data-narrative-copy="1">Copy text</button></div>`
+      + (checks.length ? `<div class="su-narrative-check" role="note"><strong>Check before use:</strong> ${checks.map(escapeHtml).join(" ")}</div>` : "")
+      + `<div class="su-narrative-text">${paras.map((p) => `<p class="su-narrative-para">${escapeHtml(p)}</p>`).join("")}</div>`
+      + `<div class="su-narrative-note">Drafted from this profile's figures. Check it against the profile and edit it before you use it.</div>`;
+  }
+  function refreshNarrativePanel() {
+    const panel = document.getElementById("su-narrative");
+    if (panel && window.suFullAuthorStats) panel.innerHTML = narrativeInnerHtml(window.suFullAuthorStats);
   }
 
   async function renderAuthorStatsWithGrowth(fullStats) {
@@ -8112,7 +8562,27 @@
           window.suNarrativeOpen = !window.suNarrativeOpen;
           const panel = document.getElementById("su-narrative");
           if (panel) panel.classList.toggle("su-narrative-hidden", !window.suNarrativeOpen);
-          narrativeToggle.textContent = window.suNarrativeOpen ? "Hide narrative" : "Narrative";
+          narrativeToggle.textContent = window.suNarrativeOpen ? "Hide summary" : "Summary";
+          return;
+        }
+        const personBtn = e.target.closest("[data-narrative-person]");
+        if (personBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          window.suNarrativePerson = personBtn.getAttribute("data-narrative-person") === "first" ? "first" : "third";
+          refreshNarrativePanel();
+          document.querySelector(`#su-narrative [data-narrative-person="${window.suNarrativePerson}"]`)?.focus();
+          return;
+        }
+        const copyBtn = e.target.closest("[data-narrative-copy]");
+        if (copyBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          const text = Array.from(document.querySelectorAll("#su-narrative .su-narrative-para")).map((p) => p.textContent.trim()).join("\n\n");
+          navigator.clipboard.writeText(text).then(
+            () => { copyBtn.textContent = "Copied"; setTimeout(() => { copyBtn.textContent = "Copy text"; }, 1600); },
+            () => { copyBtn.textContent = "Select the text to copy"; }
+          );
           return;
         }
         const trialBtn = e.target.closest("[data-start-trial]");
@@ -8936,10 +9406,12 @@
     // Collaboration shape: % solo / % first / % middle / % last
     if (show("collabShape") && (stats.totalPublications || 0) > 0) {
       const total = stats.totalPublications || 1;
-      const soloPct = Math.round(((stats.soloAuthored || 0) / total) * 100);
-      const firstPct = Math.round(((stats.firstAuthor || 0) / total) * 100);
-      let middlePct = Math.round(((stats.middleAuthor || 0) / total) * 100);
-      let lastPct = Math.round(((stats.lastAuthor || 0) / total) * 100);
+      // Exclusive buckets (sole, first but not sole, last but not first, other), so the four parts add up to 100%.
+      const shape = stats.__shape || { solo: 0, first: 0, last: 0, middle: 0 };
+      const soloPct = Math.round((shape.solo / total) * 100);
+      const firstPct = Math.round((shape.first / total) * 100);
+      let middlePct = Math.round((shape.middle / total) * 100);
+      let lastPct = Math.round((shape.last / total) * 100);
       const sumPct = soloPct + firstPct + middlePct + lastPct;
       if (sumPct !== 100) lastPct = Math.max(0, lastPct + (100 - sumPct));
       statsParts.push(`
@@ -9032,7 +9504,7 @@
           <button type="button" class="su-compare-authors-btn" data-profile-export="csv" title="Download the publications shown on this profile as a CSV file">CSV</button>
           <span class="su-profile-export-status" role="status" aria-live="polite"></span>
         </div>`;
-      const tenureBtn = `<button type="button" class="su-compare-authors-btn" data-tenure-packet="1" title="Build a one-document summary of this profile for a tenure or promotion file">Tenure packet</button>`;
+      const tenureBtn = `<button type="button" class="su-compare-authors-btn" data-tenure-packet="1" title="Build a report on this profile for a tenure, promotion, grant or job file">Profile report</button>`;
       const activeCoauthor = String(window.suAuthorCoauthorFilter || "").trim();
       const coauthorInsights = window.suState?.authorFeatureToggles?.coauthors !== false;
       const coauthorQuery = coauthorInsights ? String(window.suCoauthorQuery || "") : "";
@@ -9089,15 +9561,15 @@
         </table>
         </div>
       ` : "";
-      const narrativeHtml = isPaidUser ? generateResearchNarrative(stats) : "";
+      const narrativeHtml = isPaidUser && stats.totalPublications ? narrativeInnerHtml(stats) : "";
       const narrativeOpen = !!window.suNarrativeOpen;
       const narrativeBlock = isPaidUser
         ? (narrativeHtml
-            ? `<div id="su-narrative" class="su-narrative${narrativeOpen ? "" : " su-narrative-hidden"}">${narrativeHtml}<div class="su-narrative-note">Auto-generated from profile data${stats.pIndexStatus !== "done" ? " · field-normalized metrics still loading…" : ""}. Copy freely.</div></div>`
+            ? `<div id="su-narrative" class="su-narrative${narrativeOpen ? "" : " su-narrative-hidden"}">${narrativeHtml}</div>`
             : "")
-        : renderLockedFeature("narrative-cv", "Narrative CV, p-index, FWCI, RCR, and Influential Citations are part of Scholar Utility Belt Pro.");
+        : renderLockedFeature("narrative-cv", "The research summary, p-index, FWCI, RCR, and Influential Citations are part of Scholar Utility Belt Pro.");
       const narrativeBtn = isPaidUser && narrativeHtml
-        ? `<button type="button" class="su-compare-authors-btn" data-narrative-toggle="1">${narrativeOpen ? "Hide narrative" : "Narrative"}</button>`
+        ? `<button type="button" class="su-compare-authors-btn" data-narrative-toggle="1" title="A short research summary drafted from this profile, to edit and paste">${narrativeOpen ? "Hide summary" : "Summary"}</button>`
         : "";
       statsContainer.innerHTML = `
         ${hasFilterBadges ? '<div class="su-filter-hint">Click a badge to filter papers.</div>' : ''}
@@ -13031,8 +13503,30 @@
    * Read what the profile page already shows plus the stats the extension has
    * already computed. Makes no requests: nothing here loads more publications.
    */
-  function collectTenureSnapshot() {
-    const stats = window.suFullAuthorStats || {};
+  /** Report key for a venue badge, matching the counts in computeAuthorStats; null for badges the report does not list. */
+  function reportListKey(badge) {
+    if (!badge) return null;
+    if (badge.kind === "quartile") {
+      const q = String(badge.text || "").toUpperCase();
+      return ["Q1", "Q2", "Q3", "Q4"].includes(q) ? q.toLowerCase() : null;
+    }
+    if (badge.kind === "abdc") {
+      const rank = String(badge.text || "").replace(/^ABDC\s+/i, "").trim().toUpperCase();
+      return rank === "A*" || rank === "A" ? "a" : null;
+    }
+    if (badge.kind === "vhb") return "vhb";
+    if (badge.kind === "utd24") return "utd24";
+    if (badge.kind === "ft50") return "ft50";
+    if (badge.kind === "abs" && badge.text === "ABS 4*") return "abs4star";
+    if (badge.kind === "core" && badge.metadata?.rank) {
+      const r = String(badge.metadata.rank).toUpperCase().replace(/\s/g, "");
+      return ["A*", "A", "B", "C"].includes(r) ? `core:${r}` : null;
+    }
+    if (badge.kind === "era") return "era";
+    return null;
+  }
+  function collectTenureSnapshot(statsArg) {
+    const stats = statsArg || window.suFullAuthorStats || {};
     const text = (n) => (n && n.textContent ? n.textContent.trim() : "");
     const sidebarRows = Array.from(document.querySelectorAll("#gsc_rsb_st tbody tr")).map((tr) => [
       text(tr.querySelector(".gsc_rsb_sc1")),
@@ -13056,7 +13550,8 @@
       sidebar: { headers: sidebarHeaders, rows: sidebarRows },
       histogram: { years, counts },
       papers: (Array.isArray(stats.papers) ? stats.papers : []).map((p) => ({
-        title: p.title, year: p.year, citations: p.citations, authorsText: p.authorsText
+        title: p.title, year: p.year, citations: p.citations, authorsText: p.authorsText, venue: p.venue || "",
+        lists: Array.isArray(p.lists) ? p.lists : undefined, role: p.role || undefined
       })),
       partial,
       qualityBadgesEnabled: window.suState?.settings?.showQualityBadges !== false,
@@ -13707,7 +14202,7 @@
         const items = results.map((w) => {
           const href = w.doi ? `https://doi.org/${encodeURIComponent(String(w.doi).replace(/^https?:\/\/doi\.org\//, ""))}` : (w.id || "#");
           const venue = w?.primary_location?.source?.display_name || "";
-          return `<div class="su-related-item"><a href="${escapeHtml(safeHref(href) || "#")}" target="_blank" rel="noopener">${escapeHtml(w.display_name || "Untitled")}</a><span class="su-related-meta">${w.publication_year || ""}${venue ? ` \u00b7 ${escapeHtml(venue)}` : ""} \u00b7 ${Number(w.cited_by_count) || 0} cites</span></div>`;
+          return `<div class="su-related-item"><a href="${escapeHtml(safeHref(href) || "#")}" target="_blank" rel="noopener">${escapeHtml(w.display_name || "Untitled")}</a><span class="su-related-meta">${Number.isFinite(Number(w.publication_year)) && w.publication_year ? Number(w.publication_year) : ""}${venue ? ` \u00b7 ${escapeHtml(venue)}` : ""} \u00b7 ${Number(w.cited_by_count) || 0} cites</span></div>`;
         }).join("");
         panel.innerHTML = `<div class="su-related-title">Related works (OpenAlex relevance)</div>${items}`;
         relatedWorksCache = { query, html: panel.innerHTML };
@@ -14042,10 +14537,18 @@
       chrome.runtime.sendMessage({ action: "openOptionsPage" });
       banner.remove();
     });
-    // A floating card, not an inline row, so it never pushes Scholar's own layout around.
     banner.setAttribute("role", "region");
     banner.setAttribute("aria-label", "Scholar Utility Belt tip");
-    document.body.appendChild(banner);
+    // One quiet line above the results, where it covers nothing. A page without Scholar's result column gets the
+    // small floating card instead.
+    // Results page: above the result list. Author profile: above the paper table.
+    const list = document.getElementById("gs_res_ccl_mid") || document.getElementById("gsc_a_tw") || document.getElementById("gsc_a_t");
+    if (list?.parentElement) {
+      banner.classList.add("su-apikey-inline");
+      list.parentElement.insertBefore(banner, list);
+    } else {
+      document.body.appendChild(banner);
+    }
   }
   function applyCitationSort() {
     const mode = window.suSearchSortByCitations;
@@ -14550,6 +15053,7 @@
       }
       openReviewOverlay();
     });
+    showReviewProgressOnButton(reviewBtn);
     const readFilterValues = () => ({
       yearMin: yearMinEl.value.trim(),
       yearMax: yearMaxEl.value.trim(),
@@ -15001,6 +15505,14 @@
       if (signalsToolbarRow) body.appendChild(signalsToolbarRow);
     }
     body.appendChild(sliderRow);
+    // Escape closes the open filter popover and puts focus back on its button.
+    document.addEventListener("keydown", (ek) => {
+      if (ek.key !== "Escape" || !bar?.classList.contains("su-filter-open")) return;
+      bar.classList.remove("su-filter-open");
+      toggleBtn.setAttribute("aria-expanded", "false");
+      updateToggleLabel();
+      toggleBtn.focus();
+    });
     toggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (bar) bar.classList.toggle("su-filter-open");
@@ -15008,6 +15520,8 @@
       toggleBtn.setAttribute("aria-expanded", String(open));
       updateToggleLabel();
       if (open) {
+        const covPanel = document.getElementById("su-coverage");
+        if (covPanel && !covPanel.hidden) importModuleWithRetry("dist/content/coverage-check.js").then((m) => m.hidePanel?.()).catch(() => {});
         const close = (e2) => {
           if (bar && !bar.contains(e2.target)) {
             bar.classList.remove("su-filter-open");
@@ -15026,6 +15540,8 @@
     triggerRow.className = "su-filter-trigger-row";
     triggerRow.appendChild(toggleBtn);
     triggerRow.appendChild(reviewBtn);
+    // The occasional tools (Related, Coverage check, Dim opened) share one menu, so Filter and Review workspace lead.
+    const tools = createToolsMenu();
     if (window.suState?.settings?.showRelatedWorks !== false) {
       const relatedBtn = document.createElement("button");
       relatedBtn.type = "button";
@@ -15033,8 +15549,34 @@
       relatedBtn.textContent = "Related (OpenAlex)";
       relatedBtn.title = "Fetch conceptually related works for this query from OpenAlex.";
       relatedBtn.addEventListener("click", () => toggleRelatedWorksPanel(relatedBtn));
-      triggerRow.appendChild(relatedBtn);
+      tools.add(relatedBtn);
     }
+    if (window.suState?.settings?.coverageCheck !== false) {
+      // Free coverage check (src/content/coverage-check.js): the panel, the comparison with the active check and the Known badges.
+      const coverageBtn = document.createElement("button");
+      coverageBtn.type = "button";
+      coverageBtn.className = "su-filter-clear su-coverage-open";
+      coverageBtn.textContent = "Coverage check";
+      coverageBtn.title = "Test this search against papers you already know are relevant.";
+      const coverageModule = importModuleWithRetry("dist/content/coverage-check.js");
+      coverageBtn.addEventListener("click", () => {
+        // One panel at a time: the filter popover would cover the coverage panel.
+        if (bar.classList.contains("su-filter-open")) {
+          bar.classList.remove("su-filter-open");
+          toggleBtn.setAttribute("aria-expanded", "false");
+          updateToggleLabel();
+        }
+        coverageModule.then((m) => m.togglePanel()).catch((e) => console.warn("[SU] coverage check failed", e));
+      });
+      coverageModule
+        .then((m) => m.initCoverageCheck({ button: coverageBtn, anchor: bar }))
+        .catch((e) => {
+          coverageBtn.hidden = true;
+          console.warn("[SU] coverage check failed", e);
+        });
+      tools.add(coverageBtn);
+    }
+    triggerRow.appendChild(tools.wrap);
     bar.appendChild(triggerRow);
     bar.appendChild(body);
     const origUpdate = updateStateAndApply;
@@ -15053,6 +15595,109 @@
       bar.classList.add("su-within-results-filter-floating");
       document.body.appendChild(bar);
     }
+  }
+  /**
+   * "Review workspace (18/42)": how far the review the workspace opens on (its first project) has got. Read from local
+   * storage only; nothing shows before a review has papers.
+   */
+  async function showReviewProgressOnButton(btn) {
+    try {
+      if (!seenMod?.reviewProgress || !getStorageMap) return;
+      const projects = await getStorageMap("reviewProjects");
+      const first = projects && Object.values(projects)[0];
+      const progress = seenMod.reviewProgress(first);
+      if (!progress.total || !btn.isConnected) return;
+      btn.textContent = `Review workspace (${progress.screened}/${progress.total})`;
+      btn.title = `${seenMod.reviewProgressLine(progress)}. Open the systematic review workspace for screening and extraction.`;
+    } catch {
+      // The plain label stays.
+    }
+  }
+  /**
+   * The toolbar's "Tools" button and its menu. The items are the tools' own buttons, so their code (labels,
+   * aria-expanded, panels) works unchanged. Esc closes the menu and returns focus to "Tools"; so does a tool that
+   * closes its panel while its button sits in the closed menu.
+   */
+  function createToolsMenu() {
+    const wrap = document.createElement("div");
+    wrap.className = "su-tools";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "su-filter-clear su-tools-toggle";
+    toggle.textContent = "Tools ▾";
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    const menu = document.createElement("div");
+    menu.className = "su-tools-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "Tools");
+    menu.hidden = true;
+    const items = () => Array.from(menu.querySelectorAll("button")).filter((b) => !b.hidden && !b.disabled);
+    const close = ({ focusToggle = false } = {}) => {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", onDocClick, true);
+      if (focusToggle) toggle.focus();
+    };
+    const onDocClick = (ev) => {
+      if (ev.target === toggle) return;
+      // A tool ran (or a click landed elsewhere): the menu has done its job.
+      close();
+    };
+    toggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!menu.hidden) { close(); return; }
+      closeActionMenu();
+      closeBadgePopover();
+      menu.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      document.addEventListener("click", onDocClick, true);
+      items()[0]?.focus();
+    });
+    wrap.addEventListener("keydown", (ev) => {
+      if (menu.hidden) return;
+      if (ev.key === "Escape") {
+        ev.stopPropagation();
+        close({ focusToggle: true });
+        return;
+      }
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        const list = items();
+        if (!list.length) return;
+        ev.preventDefault();
+        const i = list.indexOf(document.activeElement);
+        const next = ev.key === "ArrowDown" ? (i + 1) % list.length : (i - 1 + list.length) % list.length;
+        list[next].focus();
+      }
+    });
+    // Focus leaving the menu (Tab past the last item) closes it.
+    wrap.addEventListener("focusout", (ev) => {
+      if (!wrap.contains(ev.relatedTarget)) close();
+    });
+    wrap.append(toggle, menu);
+    const add = (btn) => {
+      btn.classList.add("su-tools-item");
+      menu.appendChild(btn);
+      // A tool's panel that closes and puts focus back on its own (now hidden) button: send focus to Tools.
+      // Only a real close (true -> false), not the button being set up as closed.
+      new MutationObserver((records) => {
+        const closed = records.some((r) => r.oldValue === "true") && btn.getAttribute("aria-expanded") === "false";
+        if (!closed || !menu.hidden) return;
+        requestAnimationFrame(() => {
+          if (document.activeElement === btn || document.activeElement === document.body) toggle.focus();
+        });
+      }).observe(btn, { attributes: true, attributeFilter: ["aria-expanded"], attributeOldValue: true });
+      syncToolsMenu();
+    };
+    return { wrap, toggle, menu, add };
+  }
+  /** Hide "Tools" when every tool in it is switched off. */
+  function syncToolsMenu() {
+    const wrap = document.querySelector(".su-tools");
+    if (!wrap) return;
+    const any = Array.from(wrap.querySelectorAll(".su-tools-menu button")).some((b) => !b.hidden);
+    wrap.hidden = !any;
   }
   const FILTER_STORAGE_KEY = "su-filter-client";
   function loadClientFilterFromStorage() {
@@ -15146,6 +15791,9 @@
       state.trajectoryVenueExpected = {};
       state.localCohortPersistent = {};
     }
+    initSeenTracking(state);
+    // Not awaited: the first render must not wait for the review projects.
+    loadScreenedState(state);
     if (window.matchMedia && !window.__suThemeListener) {
       window.__suThemeListener = true;
       window.matchMedia("(prefers-color-scheme: dark)").addListener(() => {
@@ -15561,6 +16209,15 @@
         }
       }
       state.criticalRenderUntil = performance.now() + 400;
+      // "New since your last visit": every row of the page, rendered or not, so the visit is recorded whole.
+      if (newSinceMod && !isAuthorProfile && state.settings?.showSeenMarkers !== false) {
+        const rows = [];
+        for (const r of results) {
+          const paper = getCachedPaperFast(r);
+          if (paper) rows.push({ el: r, ...seenRowInfo(paper) });
+        }
+        newSinceMod.applyNewSinceMarkers(rows, getScholarSearchQuery()).catch(() => {});
+      }
       if (initialRowsForPrefetch.length > 0) {
         scheduleEmergingPrefetch(initialRowsForPrefetch, state, isAuthorProfile);
       }
@@ -15586,7 +16243,8 @@
           try {
             if (!sameFlatObject(state.pdfUrlToMetadataCache, pdfUrlToMetadata)) {
               state.pdfUrlToMetadataCache = pdfUrlToMetadata;
-              chrome.storage.session.set({ pdfUrlToMetadata });
+              // Merge into the shared map so a download from another open search still finds its name.
+              await addPdfMetadata(pdfUrlToMetadata);
             }
           } catch (e) {
             if (!String(e?.message || "").includes("Extension context invalidated")) throw e;
@@ -15878,12 +16536,15 @@
             try {
               if (area !== "local") return;
               if (changes.readingQueue) await ensureReadingQueueSidebar();
+              if (changes.reviewProjects) loadScreenedState(state);
               const hiddenChanged = changes.hiddenPapers || changes.hiddenVenues || changes.hiddenAuthors;
               // The quartile and impact lists are written by the service worker (first install, update, Options import),
               // often after this page has already rendered. Without this, badges stay without Q1/Q2 until a reload.
               const listsChanged = changes.qualityQuartilesIndex || changes.qualityQuartilesMeta || changes.qualityJcrIndex || changes.qualityJcrMeta;
               if (!changes.savedPapers && !changes.settings && !changes.customVenueList && !hiddenChanged && !listsChanged) return;
               await refreshState(state);
+              if (changes.settings && state.screened == null) loadScreenedState(state);
+              syncDimToggle(state);
               if (changes.savedPapers || changes.settings) await ensureSemanticExpansionPanel(state);
               scheduleProcess({ full: true });
               const guideBtn = document.getElementById("su-reading-guide-toggle");
@@ -16281,6 +16942,21 @@
     }
     themeToggleEl.textContent = themeLabel(state.settings.theme);
     themeToggleEl.title = themeButtonTitle(state.settings.theme);
+    if (!document.getElementById("su-dim-toggle") && !document.querySelector("#gsc_prf_in, #gsc_prf")) {
+      const dimEl = document.createElement("button");
+      dimEl.id = "su-dim-toggle";
+      dimEl.className = "su-theme-toggle su-dim-toggle";
+      dimEl.type = "button";
+      dimEl.addEventListener("click", async () => {
+        const next = !state.settings.dimOpenedResults;
+        state.settings.dimOpenedResults = next;
+        syncDimToggle(state);
+        refreshSeenMarkers(state);
+        await setSettings({ dimOpenedResults: next });
+      });
+      toolbarEl.appendChild(dimEl);
+    }
+    syncDimToggle(state);
     let settingsToggleEl = document.getElementById("su-settings-toggle");
     if (!settingsToggleEl) {
       settingsToggleEl = document.createElement("button");

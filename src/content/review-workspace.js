@@ -43,6 +43,35 @@ import {
   MAX_SNAPSHOTS, MAX_LOG_ENTRIES, OVERRIDE_REVIEWER, takeSnapshot, addSnapshot, deleteSnapshot, restoreSnapshot,
   appendLog, logToCsv, approxBytes
 } from "../common/review-snapshots.js";
+import { reviewProgress, reviewProgressLine, shouldResumeReview } from "../common/seen-markers.js";
+
+// The toolbar can show the count without loading this module: content.js already has seen-markers.js.
+export { reviewProgress, reviewProgressLine };
+
+export const BLIND_CONFLICTS_NOTE = "Blind screening is on, so individual votes are hidden. Turn blind mode off to list and resolve disagreements.";
+
+// Reviewer summary line. While blind, only the screen total is shown: the include/exclude split would
+// reveal how each reviewer voted.
+export function reviewerStatLine(r, blind) {
+  return blind
+    ? `${r.total} screens`
+    : `${r.total} screens · ${r.include} include · ${r.exclude} exclude`;
+}
+
+// Screening-list filters that look at the unblinded consensus. They are ignored while blind so the list
+// cannot be used to find disagreements.
+export function applyConflictFilters(rows, { blind, decisionFilter, conflictOnly }) {
+  let out = rows;
+  if (decisionFilter !== "all") {
+    if (decisionFilter === "conflict") {
+      if (!blind) out = out.filter((r) => r.consensus === "conflict");
+    } else {
+      out = out.filter((r) => r.status === decisionFilter);
+    }
+  }
+  if (conflictOnly && !blind) out = out.filter((r) => r.consensus === "conflict");
+  return out;
+}
 
 export function createReviewWorkspace(deps) {
   const {
@@ -377,6 +406,9 @@ export function createReviewWorkspace(deps) {
     const papers = project.papers || {};
     for (const id of Object.keys(papers)) {
       const decision = normalizeDecisionEntry(project.decisions?.[id]);
+      // A conflict someone already resolved (overrideStatus) is settled: the statistics count it as resolved,
+      // so the Team tab must not list it as an open conflict.
+      if (decision.overrideStatus) continue;
       const votes = Array.isArray(decision.votes) ? decision.votes : [];
       if (votes.length < 2) continue;
       const consensus = getConsensusStatus(votes);
@@ -882,7 +914,7 @@ export function createReviewWorkspace(deps) {
         <tbody>${cats.map((r) => `<tr><th>${r}</th>${cats.map((c) => `<td>${result.matrix[r][c]}</td>`).join("")}</tr>`).join("")}</tbody>
       </table></div>` : "";
     const conflictsHtml = blind
-      ? '<div class="su-review-muted">Blind screening is on, so individual votes are hidden. Turn blind mode off to list and resolve disagreements.</div>'
+      ? `<div class="su-review-muted">${BLIND_CONFLICTS_NOTE}</div>`
       : (result.conflicts.length ? result.conflicts.map((c) => {
         const paper = project.papers[c.paperId] || {};
         const last = latestResolution(log, c.paperId);
@@ -1324,11 +1356,7 @@ export function createReviewWorkspace(deps) {
         const tags = Array.isArray(project.tags?.[id]) ? project.tags[id] : [];
         return { id, p, decision, status, consensus, score, vote, tags };
       });
-      if (decisionFilter !== "all") {
-        if (decisionFilter === "conflict") rows = rows.filter((r) => r.consensus === "conflict");
-        else rows = rows.filter((r) => r.status === decisionFilter);
-      }
-      if (conflictOnly) rows = rows.filter((r) => r.consensus === "conflict");
+      rows = applyConflictFilters(rows, { blind: !!project.blindMode, decisionFilter, conflictOnly });
       if (searchFilter) rows = rows.filter((r) => (r.p.title || "").toLowerCase().includes(searchFilter));
       if (tagFilters.length) rows = rows.filter((r) => {
         const tagSet = new Set((r.tags || []).map((t) => String(t || "").toLowerCase()));
@@ -1349,7 +1377,15 @@ export function createReviewWorkspace(deps) {
         rows.sort((a, b) => b.score - a.score);
       }
       const limited = rows.slice(0, 80);
+      // Opened to resume: keep the last screened paper in the list even when it sorts past the first 80.
+      const resumeKey = state.lastScreenedKey || "";
+      if (resumeKey && !limited.some((r) => r.id === resumeKey)) {
+        const hit = rows.find((r) => r.id === resumeKey);
+        if (hit) limited.push(hit);
+      }
+      const progressLine = reviewProgressLine(reviewProgress(project));
       content.innerHTML = `
+        ${progressLine ? `<div class="su-review-progress-meta" data-review-progress-line>${escapeHtml(progressLine)}</div>` : ""}
         <div class="su-review-filters">
           <select id="su-review-filter-status">
             <option value="all">All</option>
@@ -1357,7 +1393,7 @@ export function createReviewWorkspace(deps) {
             <option value="include">Include</option>
             <option value="exclude">Exclude</option>
             <option value="maybe">Maybe</option>
-            <option value="conflict">Conflict</option>
+            ${project.blindMode ? "" : '<option value="conflict">Conflict</option>'}
           </select>
           <select id="su-review-filter-sort">
             <option value="score">Sort: active learning</option>
@@ -1367,7 +1403,7 @@ export function createReviewWorkspace(deps) {
           </select>
           <input id="su-review-filter-search" class="su-review-input" placeholder="Search title" />
           <input id="su-review-filter-tag" class="su-review-input" placeholder="Tags (comma-separated)" />
-          <label class="su-review-filter-check"><input type="checkbox" id="su-review-filter-conflict" ${conflictOnly ? "checked" : ""} /> Conflicts</label>
+          ${project.blindMode ? "" : `<label class="su-review-filter-check"><input type="checkbox" id="su-review-filter-conflict" ${conflictOnly ? "checked" : ""} /> Conflicts</label>`}
           <input id="su-review-filter-p" class="su-review-input" placeholder="P: population" />
           <input id="su-review-filter-i" class="su-review-input" placeholder="I: intervention" />
           <input id="su-review-filter-c" class="su-review-input" placeholder="C: comparator" />
@@ -1391,6 +1427,7 @@ export function createReviewWorkspace(deps) {
                     ${safeHref(r.p.url) ? `<a href="${escapeHtml(safeHref(r.p.url))}" target="_blank" rel="noopener">${escapeHtml(r.p.title || "Untitled")}</a>` : escapeHtml(r.p.title || "Untitled")}
                   </span>
                   <span class="su-review-meta">${r.p.year || "—"} · ${r.p.citations || 0} cites · score ${r.score}</span>
+                  ${r.id === resumeKey ? '<span class="su-review-muted" data-review-last-screened>Where you left off</span>' : ""}
                   <span class="su-review-badges">
                     <span class="su-review-status ${statusClass}">${r.status}</span>
                     ${suggestion ? `<span class="su-review-suggest su-review-suggest-${suggestion}">AI: ${suggestion}</span>` : ""}
@@ -1458,7 +1495,7 @@ export function createReviewWorkspace(deps) {
         </div>
       `;
       const statusSel = content.querySelector("#su-review-filter-status");
-      if (statusSel) statusSel.value = decisionFilter;
+      if (statusSel) statusSel.value = project.blindMode && decisionFilter === "conflict" ? "all" : decisionFilter;
       const sortSel = content.querySelector("#su-review-filter-sort");
       if (sortSel) sortSel.value = sortMode;
       const searchInput = content.querySelector("#su-review-filter-search");
@@ -1654,7 +1691,8 @@ export function createReviewWorkspace(deps) {
     }
     if (tab === "team") {
       const reviewerStats = computeReviewerStats(project);
-      const conflicts = getConflictPapers(project);
+      const blindTeam = !!project.blindMode;
+      const conflicts = blindTeam ? [] : getConflictPapers(project);
       content.innerHTML = `
         <div class="su-review-team-controls">
           <input id="su-review-reviewer-name" class="su-review-input" placeholder="Add reviewer name" />
@@ -1666,13 +1704,13 @@ export function createReviewWorkspace(deps) {
           ${reviewerStats.length ? reviewerStats.map((r) => `
             <div class="su-review-team-item">
               <strong>${escapeHtml(r.name || r.id)}</strong>
-              <span>${r.total} screens · ${r.include} include · ${r.exclude} exclude</span>
+              <span>${reviewerStatLine(r, !!project.blindMode)}</span>
             </div>
           `).join("") : '<div class="su-review-muted">No reviewers yet.</div>'}
         </div>
         <div class="su-review-conflicts">
           <div class="su-review-card-title">Conflicts</div>
-          ${conflicts.length ? conflicts.map((c) => `
+          ${blindTeam ? `<div class="su-review-muted">${BLIND_CONFLICTS_NOTE}</div>` : conflicts.length ? conflicts.map((c) => `
             <div class="su-review-conflict-item" data-review-id="${escapeHtml(c.id)}">
               <div class="su-review-conflict-title">${escapeHtml(c.paper?.title || "Untitled")}</div>
               <div class="su-review-conflict-votes">
@@ -2299,7 +2337,23 @@ export function createReviewWorkspace(deps) {
     if (blindToggle) blindToggle.checked = !!project?.blindMode;
     overlay.classList.add("su-visible");
     await refreshProFeatures(state);
+    // Resume: with papers still unscreened, open the screening list at the last paper screened.
+    const progress = reviewProgress(project);
+    state.lastScreenedKey = shouldResumeReview(progress) ? progress.lastKey : "";
+    if (state.lastScreenedKey) state.tab = "screening";
     renderReviewOverlay(getActiveReviewProject());
+    if (state.lastScreenedKey) scrollToReviewRow(overlay, state.lastScreenedKey);
+  }
+  // Brings one screening row into view and moves focus to it. Ids hold ":" and title text, so the row is
+  // found by comparing data-review-id, not by building a selector. No smooth scrolling, so nothing moves
+  // for people who asked for reduced motion.
+  function scrollToReviewRow(overlay, id) {
+    const row = Array.from(overlay.querySelectorAll("[data-review-id]")).find((el) => el.dataset.reviewId === id);
+    if (!row) return false;
+    if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
+    const summary = row.querySelector("summary");
+    if (summary && typeof summary.focus === "function") summary.focus({ preventScroll: true });
+    return true;
   }
 
   return { open: openReviewOverlay };

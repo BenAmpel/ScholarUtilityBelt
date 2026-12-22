@@ -192,9 +192,10 @@ describe("free trial", () => {
     assert.deepEqual(result, { paid: true, tier: "trial", purchased: true, trialEndsAt: started.getTime() + TRIAL_DAYS * DAY });
   });
 
-  it("falls back to free once the trial has ended", () => {
-    const result = describeEntitlement({ grandfathered: false, extpayUser: { paid: false, trialStartedAt: new Date(now - 20 * DAY) }, now });
-    assert.deepEqual(result, { paid: false, tier: "free", purchased: false });
+  it("falls back to free once the trial has ended, saying when it ended", () => {
+    const started = new Date(now - 20 * DAY);
+    const result = describeEntitlement({ grandfathered: false, extpayUser: { paid: false, trialStartedAt: started }, now });
+    assert.deepEqual(result, { paid: false, tier: "free", purchased: false, trialEndedAt: started.getTime() + TRIAL_DAYS * DAY });
   });
 
   it("a real purchase outranks a trial", () => {

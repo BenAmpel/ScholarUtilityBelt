@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search string translator - Scholar Utility Belt</title>
+    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="tool-pages.css" />
+  </head>
+  <body>
+    <header>
+      <div class="left">
+        <h1>Search string translator</h1>
+        <div class="sub">Write the concept blocks once, copy the syntax for each database</div>
+      </div>
+      <div class="right">
+        <a class="btn" href="library.html">Back to library</a>
+      </div>
+    </header>
+
+    <main class="tool-main">
+      <section class="tool-card" aria-labelledby="buildTitle">
+        <h2 class="tool-h" id="buildTitle">Concept blocks</h2>
+        <p class="sub">Each block is one concept. Put its synonyms on separate lines or separate them with semicolons. Terms in a block are joined with OR and blocks with AND. Use quotes or just spaces for a phrase, and * at the end of a word for truncation. Nothing on this page is sent anywhere.</p>
+        <div id="blocks" class="st-blocks"></div>
+        <div class="tool-row">
+          <button id="addBlock" class="btn" type="button">Add block</button>
+        </div>
+
+        <fieldset class="st-block st-not">
+          <legend>Exclude (NOT)</legend>
+          <label class="st-label" for="notTerms">Terms to exclude</label>
+          <textarea id="notTerms" class="tool-text" rows="2" spellcheck="false" placeholder="One term per line. Optional."></textarea>
+          <label class="st-label" for="notScope">Search in</label>
+          <select id="notScope">
+            <option value="tiab">Title and abstract</option>
+            <option value="title">Title only</option>
+          </select>
+        </fieldset>
+
+        <div class="st-options">
+          <label class="st-label" for="scopusPhrase">Scopus phrase matching</label>
+          <select id="scopusPhrase">
+            <option value="loose">Loose, in double quotes</option>
+            <option value="exact">Exact, in braces</option>
+          </select>
+        </div>
+        <details class="st-details">
+          <summary>Google Scholar variants for truncated terms</summary>
+          <p class="tool-note">Scholar has no truncation. For a term like model*, type the forms you want, one line per term: <code>model* = model | models | modelling</code>. Only what you type is used.</p>
+          <label class="sr-only" for="variants">Scholar variants</label>
+          <textarea id="variants" class="tool-text" rows="3" spellcheck="false"></textarea>
+        </details>
+      </section>
+
+      <section class="tool-card" aria-labelledby="outTitle">
+        <h2 class="tool-h" id="outTitle">Search strings</h2>
+        <p id="emptyNote" class="tool-note" hidden>Add terms to a block to see the strings.</p>
+        <div id="outputs"></div>
+      </section>
+
+      <section class="tool-card" aria-labelledby="saveTitle">
+        <h2 class="tool-h" id="saveTitle">Saved searches</h2>
+        <p class="sub">Kept in this browser only, up to 50. Saving a search under an existing name replaces it.</p>
+        <div class="tool-row">
+          <label class="sr-only" for="searchName">Name for this search</label>
+          <input id="searchName" type="text" maxlength="120" placeholder="Name for this search" autocomplete="off" />
+          <button id="saveSearch" class="btn" type="button">Save</button>
+          <span id="saveStatus" class="sub" role="status"></span>
+        </div>
+        <ul id="savedList" class="st-saved"></ul>
+        <div class="tool-row">
+          <button id="exportJson" class="btn" type="button">Export JSON</button>
+          <label class="btn" for="importFile">Import JSON</label>
+          <input id="importFile" type="file" accept=".json,application/json" hidden />
+          <label for="mdDate" class="sub">Date for the methods text</label>
+          <input id="mdDate" type="date" />
+          <button id="copyMarkdown" class="btn" type="button">Copy all as Markdown</button>
+        </div>
+      </section>
+
+      <section class="tool-card" aria-labelledby="notesTitle">
+        <h2 class="tool-h" id="notesTitle">Syntax notes</h2>
+        <p class="tool-note">Rules used by this page, written from the vendors' search help as of 2026-12. Databases change their syntax, so check the interpretation each one shows (PubMed Search details, the Scopus and Web of Science query previews) before you rely on a string.</p>
+        <ul class="st-notes">
+          <li><strong>Google Scholar.</strong> OR in capitals, a space means AND, a minus sign excludes. Title scope uses <code>allintitle:</code> when every block is title only, otherwise <code>intitle:</code> on each title term. There is no truncation, no abstract field and no reliable grouping, so no parentheses are written. Queries over about 256 characters may be cut or refused.</li>
+          <li><strong>PubMed.</strong> Each term carries a field tag: <code>[ti]</code> for title, <code>[tiab]</code> for title and abstract. Phrases go in double quotes, * works at the end of a word only, and AND, OR and NOT must be capitals. A field tag turns off automatic term mapping, so MeSH headings are not added.</li>
+          <li><strong>Scopus.</strong> <code>TITLE(...)</code> or <code>TITLE-ABS-KEY(...)</code> around each block, joined with AND and AND NOT. Double quotes give a loose phrase match, braces an exact one. * and ? are wildcards, and wildcards do not work inside braces.</li>
+          <li><strong>Web of Science.</strong> <code>TI=(...)</code> for title, <code>TS=(...)</code> for topic, which covers title, abstract, author keywords and Keywords Plus. Phrases go in double quotes, * and ? are wildcards, and the operators are AND, OR and NOT.</li>
+          <li><strong>Plain Boolean.</strong> Parentheses, quotes, AND, OR and AND NOT, with no field names.</li>
+          <li><strong>Characters.</strong> Parentheses and double quotes inside a term, plus square brackets for PubMed and braces for Scopus, cannot be escaped, so they are replaced by spaces and a warning is shown. Words that look like operators (and, or, not, near, same) and words with punctuation are put in quotes.</li>
+        </ul>
+      </section>
+    </main>
+
+    <script type="module" src="search-translator.js"></script>
+  </body>
+</html>

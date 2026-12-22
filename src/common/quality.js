@@ -27,12 +27,19 @@ export function normalizeVenueName(s) {
   if (NORMALIZED_VENUE_CACHE.size < NORMALIZED_VENUE_CACHE_MAX) NORMALIZED_VENUE_CACHE.set(key, t);
   return t;
 }
+const TRAILING_ABBREVS = new Set(["tois", "isr", "isj", "jmis", "misq", "ejis", "jais", "jsis", "dss", "kais", "tkdd", "tocs", "tods", "tis"]);
+// True when the string's last character is an ASCII digit. Every trailing-number rule below needs one, so the
+// (unanchored, whole-string) regexes only run on names that can match them.
+function endsWithDigit(t) {
+  const c = t.charCodeAt(t.length - 1);
+  return c >= 48 && c <= 57;
+}
 function normalizeVenueNameUncached(s) {
+  // After the character-class replace the string holds only a-z, 0-9 and single spaces.
   let t = String(s || "")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\s+/g, " ")
     .trim();
   // Strip "Proceedings of the" / "Proceedings of" so "Proceedings of the 30th ACM SIGKDD Conference..." matches
   t = t.replace(/^proceedings of the\s+/, "").replace(/^proceedings of\s+/, "").trim();
@@ -47,20 +54,22 @@ function normalizeVenueNameUncached(s) {
   t = t.replace(LEADING_WORD_ORDINAL_ANNUAL, "").trim();
   // Strip leading year so "2019 IEEE International Conference..." matches "IEEE International Conference..."
   t = t.replace(/^(19|20)\d{2}\s+/, "").trim();
-  // Strip a trailing letter-prefixed article number ("Heliyon, e12345", "Results in Engineering, e113331"): journals
-  // that number articles instead of pages. Needs 4+ digits so a name ending in a short code is left alone.
-  t = t.replace(/\s+e\d{4,}(?=(?:\s+\d+)*$)/, "").trim();
-  // Strip trailing page/date fragment ", N-N" or ", N N" so "Conference (AMCIS), 1-10" matches
-  t = t.replace(/\s+\d+\s*-\s*\d+$/, "").trim();
-  // Strip trailing number pairs (pages, then volume/issue) so "IEEE Internet of Things Journal 7 (9), 9128 - 9143" → "ieee internet of things journal"
-  while (/^\S.*\s+\d+\s+\d+$/.test(t)) {
-    t = t.replace(/\s+\d+\s+\d+$/, "").trim();
+  if (endsWithDigit(t)) {
+    // Strip a trailing letter-prefixed article number ("Heliyon, e12345", "Results in Engineering, e113331"): journals
+    // that number articles instead of pages. Needs 4+ digits so a name ending in a short code is left alone.
+    t = t.replace(/\s+e\d{4,}(?=(?:\s+\d+)*$)/, "").trim();
+    // Strip trailing page/date fragment ", N-N" or ", N N" so "Conference (AMCIS), 1-10" matches
+    t = t.replace(/\s+\d+\s*-\s*\d+$/, "").trim();
+    // Strip trailing number pairs (pages, then volume/issue) so "IEEE Internet of Things Journal 7 (9), 9128 - 9143" → "ieee internet of things journal"
+    while (endsWithDigit(t) && /^\S.*\s+\d+\s+\d+$/.test(t)) {
+      t = t.replace(/\s+\d+\s+\d+$/, "").trim();
+    }
+    // Strip trailing single number (e.g. volume "59" in "Hawaii ... 59 516 525" after pages stripped)
+    if (endsWithDigit(t)) t = t.replace(/\s+\d+$/, "").trim();
   }
-  // Strip trailing single number (e.g. volume "59" in "Hawaii ... 59 516 525" after pages stripped)
-  t = t.replace(/\s+\d+$/, "").trim();
   // Strip trailing parenthetical abbreviation (TOIS), (ISR), etc. so "ACM Transactions on Information Systems (TOIS) 27 (2), 1-19" → "acm transactions on information systems"
-  const parentheticalAbbrevs = /\s+(?:tois|isr|isj|jmis|misq|ejis|jais|jsis|dss|kais|tkdd|tocs|tods|tis)$/i;
-  t = t.replace(parentheticalAbbrevs, "").trim();
+  const sp = t.lastIndexOf(" ");
+  if (sp > 0 && TRAILING_ABBREVS.has(t.slice(sp + 1))) t = t.slice(0, sp).trim();
   return t;
 }
 
@@ -1024,4 +1033,42 @@ export function makeBadgePopoverAccessible(badge, popover, { open, close }) {
     if (expanded) close();
   });
   return setOpen;
+}
+
+/**
+ * What the citation-spike badge should do with this paper's stored snapshot.
+ *  seed   no usable snapshot: store today's count as the baseline
+ *  keep   baseline is younger than the window: leave it, so it can age to a full window
+ *  rebase window elapsed, growth under the threshold: store today's count as the new baseline
+ *  badge  window elapsed and growth over the threshold: show the badge, then rebase
+ * @param {{citations:number,date:string}|undefined} snap
+ * @param {number} citations - current count
+ * @param {Date} now
+ * @param {{citationSpikeThresholdPct?:number, citationSpikeMonths?:number}} settings
+ * @returns {{action:"seed"|"keep"|"rebase"|"badge", pct?:number, monthsAgo?:number}}
+ */
+/**
+ * The baseline the spike badge compares against. The Emerging badge re-stamps the shared snapshot every
+ * 30 days, so the spike badge keeps its own baseline in snap.spike. Entries saved before that existed fall
+ * back to the oldest history point, then to the snapshot itself.
+ */
+export function spikeBaselineOf(snap) {
+  if (!snap || typeof snap !== "object") return null;
+  const ok = (e) => e && typeof e.citations === "number" && e.citations >= 1 && e.date && Number.isFinite(Date.parse(e.date));
+  if (ok(snap.spike)) return snap.spike;
+  const hist = Array.isArray(snap.history) ? snap.history.filter(ok) : [];
+  if (hist.length) return hist.reduce((a, b) => (Date.parse(b.date) < Date.parse(a.date) ? b : a));
+  return ok(snap) ? { citations: snap.citations, date: snap.date } : null;
+}
+
+export function citationSpikeDecision(snap, citations, now, settings = {}) {
+  const thresholdPct = Math.max(0, Number(settings.citationSpikeThresholdPct) || 50);
+  const months = Math.max(1, Math.min(24, Number(settings.citationSpikeMonths) || 6));
+  const base = spikeBaselineOf(snap);
+  if (!base) return { action: "seed" };
+  const prevDate = new Date(base.date);
+  const monthsAgo = (now.getFullYear() - prevDate.getFullYear()) * 12 + (now.getMonth() - prevDate.getMonth());
+  if (monthsAgo < Math.max(1, months - 1)) return { action: "keep", monthsAgo, base };
+  if (citations <= base.citations * (1 + thresholdPct / 100)) return { action: "rebase", monthsAgo, base };
+  return { action: "badge", monthsAgo, base, pct: Math.round(((citations - base.citations) / base.citations) * 100) };
 }

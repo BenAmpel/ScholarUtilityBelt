@@ -1,5 +1,6 @@
 // Centralized storage helpers.
 // Design goal: no network calls; everything is derived from the currently loaded Scholar DOM.
+import { recordWin } from "./rating-prompt.js";
 
 // ── Write ordering ───────────────────────────────────────────────────────────
 // Almost every setter below reads a whole map, changes one entry and writes the map back.
@@ -133,6 +134,9 @@ export const DEFAULT_SETTINGS = {
     h5: true,
     findings: true
   },
+  // Ranking lists shown inline on each result, in order (at most two; badge-prefs.js). The rest go in the row's
+  // popover. "business" means the first of ABS, ABDC, VHB, FNEGE, FT50, UTD24 that lists the venue.
+  primaryRankings: ["quartile", "business"],
 
   // Quality index: user-pasted lists. Newline separated for lists, CSV for ranks.
   showQualityBadges: true,
@@ -164,6 +168,8 @@ export const DEFAULT_SETTINGS = {
   showReadingGuide: true,
   showRetractionWatch: true,
   showTorturedPhrases: true,
+  // Free "Integrity check" button on the Library page (src/library/integrity-check.js).
+  showIntegrityCheck: true,
   showRelatedWorks: true,
   openalexApiKey: "",
   showHoverSummary: true,
@@ -180,6 +186,7 @@ export const DEFAULT_SETTINGS = {
   showAdvancedFilters: true,
   showTrendTracker: true,
   top2pctPanel: true, // free top-2% panel on profile pages (src/content/top2pct.js)
+  coverageCheck: true, // free search coverage check on result pages (src/content/coverage-check.js)
   groupVersions: true,
   versionOrder: "journal-first", // "journal-first" | "conference-first" | "preprint-first"
 
@@ -220,8 +227,44 @@ export const DEFAULT_SETTINGS = {
     coauthors: true,
     collabShape: true,
     drift: true
-  }
+  },
+
+  // Seen markers on result pages (opened history is kept only in chrome.storage.local)
+  showSeenMarkers: true,
+  dimOpenedResults: false,
+
+  // Search string translator: show its links in the popup and the Library header (the page itself stays free)
+  showSearchTranslator: true
 };
+
+// Search string translator: named searches the user saved on its page. Capped at 50 by the page logic.
+const SEARCH_TRANSLATOR_KEY = "searchTranslatorSaved";
+
+export async function getTranslatorSearches() {
+  try {
+    if (!chrome?.storage?.local?.get) return [];
+    const { [SEARCH_TRANSLATOR_KEY]: list } = await chrome.storage.local.get({ [SEARCH_TRANSLATOR_KEY]: [] });
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    if (isContextInvalidated(e)) return [];
+    throw e;
+  }
+}
+
+/** Read-modify-write under a lock. `fn` gets the current list and returns the next list; the result is stored and returned. */
+export async function updateTranslatorSearches(fn) {
+  try {
+    return await withStorageLock(SEARCH_TRANSLATOR_KEY, async () => {
+      const next = fn(await getTranslatorSearches());
+      if (!Array.isArray(next)) return await getTranslatorSearches();
+      await chrome.storage.local.set({ [SEARCH_TRANSLATOR_KEY]: next });
+      return next;
+    });
+  } catch (e) {
+    if (isContextInvalidated(e)) return [];
+    throw e;
+  }
+}
 
 const DEFAULT_LIBRARY_STATE = {
   collections: [],
@@ -263,10 +306,13 @@ export async function getSettings() {
 
 export async function setSettings(next) {
   try {
-    const current = await getSettings();
-    const merged = { ...current, ...next };
-    if (sameJsonValue(current, merged)) return;
-    await chrome.storage.local.set({ settings: merged });
+    // Read-merge-write under a lock: quick successive toggles must not overwrite each other.
+    await withStorageLock("settings", async () => {
+      const current = await getSettings();
+      const merged = { ...current, ...next };
+      if (sameJsonValue(current, merged)) return;
+      await chrome.storage.local.set({ settings: merged });
+    });
   } catch (e) {
     if (isContextInvalidated(e)) return;
     throw e;
@@ -340,6 +386,8 @@ export async function upsertPaper(paper) {
       };
       savedPapers[paper.key] = merged;
       await chrome.storage.local.set({ savedPapers });
+      // A paper saved for the first time is a success the popup's rating card waits for. Local, never throws.
+      if (!existing) recordWin().catch(() => {});
       return merged;
     });
   } catch (e) {
@@ -771,7 +819,25 @@ export async function getCitationSnapshots() {
   }
 }
 
-export async function setCitationSnapshot(clusterId, citations, date) {
+/** Store only the citation-spike baseline (entry.spike), leaving the shared snapshot and its date alone. */
+export async function setCitationSpikeBaseline(clusterId, base) {
+  if (!clusterId || !base || typeof base.citations !== "number" || !base.date) return;
+  try {
+    return await withStorageLock(CITATION_SNAPSHOTS_KEY, async () => {
+      const snap = await getCitationSnapshots();
+      const entry = snap[clusterId];
+      if (!entry || typeof entry !== "object" || entry.spike) return;
+      snap[clusterId] = { ...entry, spike: { citations: base.citations, date: base.date } };
+      await chrome.storage.local.set({ [CITATION_SNAPSHOTS_KEY]: snap });
+    });
+  } catch (e) {
+    if (isContextInvalidated(e)) return;
+    throw e;
+  }
+}
+
+// opts.spike: also make this the citation-spike baseline (entry.spike). Other callers carry it forward unchanged.
+export async function setCitationSnapshot(clusterId, citations, date, opts = {}) {
   try {
     return await withStorageLock(CITATION_SNAPSHOTS_KEY, async () => {
       const snap = await getCitationSnapshots();
@@ -787,6 +853,8 @@ export async function setCitationSnapshot(clusterId, citations, date) {
       }
       const trimmed = history.slice(-3);
       const nextEntry = { citations: next.citations, date: next.date, history: trimmed };
+      const spike = opts && opts.spike ? next : entry.spike;
+      if (spike) nextEntry.spike = spike;
       if (sameJsonValue(entry, nextEntry)) return;
       snap[clusterId] = nextEntry;
       const recent = capRecordCount(snap, CITATION_SNAPSHOTS_MAX, (e) => Date.parse(e && e.date) || 0);
@@ -1096,4 +1164,51 @@ export function uniqTags(tags) {
     out.push(k);
   }
   return out;
+}
+
+// ── Claim a time slot, undo it when the work fails ───────────────────────────
+// claim() marks the slot used (so other tabs skip it), run() does the work. If run() throws or answers
+// { ok: false }, restore() puts the previous value back so the next try is not locked out for the whole period.
+export async function runWithSlotClaim({ claim, restore, run }) {
+  await claim();
+  let res;
+  try {
+    res = await run();
+  } catch (err) {
+    await restore();
+    throw err;
+  }
+  if (!res || res.ok !== true) await restore();
+  return res;
+}
+
+// ── PDF smart-rename metadata ────────────────────────────────────────────────
+// url -> { author, year, title, t } in chrome.storage.session, read by the worker's onDeterminingFilename.
+// Every Scholar tab adds its own results here; replacing the map would drop the other tabs' PDFs.
+export const PDF_METADATA_MAX = 500;
+export function mergePdfMetadata(existing, incoming, now = Date.now(), max = PDF_METADATA_MAX) {
+  const merged = {};
+  const base = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+  for (const [url, meta] of Object.entries(base)) {
+    if (meta && typeof meta === "object") merged[url] = meta;
+  }
+  for (const [url, meta] of Object.entries(incoming && typeof incoming === "object" ? incoming : {})) {
+    if (meta && typeof meta === "object") merged[url] = { ...meta, t: now };
+  }
+  const keep = Object.entries(merged)
+    .sort((a, b) => (Number(b[1].t) || 0) - (Number(a[1].t) || 0))
+    .slice(0, max);
+  return Object.fromEntries(keep);
+}
+export async function addPdfMetadata(incoming) {
+  const session = typeof chrome !== "undefined" ? chrome.storage?.session : null;
+  if (!session?.get || !session?.set) return;
+  try {
+    await withStorageLock("pdfUrlToMetadata", async () => {
+      const st = await session.get("pdfUrlToMetadata");
+      await session.set({ pdfUrlToMetadata: mergePdfMetadata(st?.pdfUrlToMetadata, incoming) });
+    });
+  } catch {
+    // Context invalidated or quota: the next page load tries again.
+  }
 }

@@ -15,6 +15,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const EXT = path.resolve(ROOT, process.env.EXT_DIR || ".");
 const EDGE = process.env.EDGE_PATH || "/Volumes/Extreme SSD/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
 const FX = (n) => fs.readFileSync(path.join(ROOT, "tests/e2e/fixtures", n), "utf8");
+// Page 2 of the same search, numbered as Scholar numbers it: data-rp counts from the top of the whole search (10-19),
+// as in saved real page-2 HTML. Row 4 is a paper only page 2 has.
+const PAGE2 = FX("scholar-results.html").replace(/fx(\d)/g, "fy$1").replace(/data-rp="(\d)"/g, 'data-rp="1$1"')
+  .replace(/(<h3 class="gs_rt"[^>]*><a [^>]*>)([^<]+)/g, (m, a, t) => `${a}Page two: ${t}`)
+  .replace(/(<a id="fy3"[^>]*>)[^<]+/, "$1Working memory results that only page two has");
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
 
@@ -35,6 +40,9 @@ await ctx.route("**/*", (route) => {
         ? FX("scholar-results.html").replace(/>Cited by (\d+)</g, ">Zitiert von: $1<").replace(/>Related articles</g, ">Ähnliche Artikel<").replace(/>All (\d+) versions</g, ">Alle $1 Versionen<")
         : FX("scholar-results.html");
       return route.fulfill({ status: 200, contentType: "text/html", body });
+    }
+    if (u.pathname === "/scholar" && u.searchParams.get("start") === "10" && u.searchParams.get("q") === "sleep deprivation working memory") {
+      return route.fulfill({ status: 200, contentType: "text/html", body: PAGE2 });
     }
     if (u.pathname === "/citations" && u.searchParams.get("view_op") === "view_citation") {
       // A real "View article" page. retracted=1 points its title at the DOI of a paper The Lancet retracted.
@@ -110,6 +118,75 @@ try {
   const bibLabel = ((await bibBtn.textContent().catch(() => "")) || "").trim();
   const bibMs = Date.now() - bibT0;
   check("Copy Bib finishes when Crossref never answers", bibLabel !== "…" && bibMs < 20000, `"${bibLabel}" after ${(bibMs / 1000).toFixed(1)} s`);
+  check("Copy Bib says Copied (or Failed) in place and to screen readers", /^(Copied|Failed)$/.test(bibLabel) && await p.evaluate(() => { const r = document.getElementById("su-live-region"); return !!r && r.getAttribute("aria-live") === "polite"; }), `"${bibLabel}"`);
+  // Results row layout (1.6): one action column per row in the same place, at most two ranking badges plus "+N",
+  // figures as plain text, Code and Quick read as footer links, the Tools menu.
+  const rowShape = await p.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or")].map((r) => {
+    const g = r.querySelector(":scope > .su-search-action-grid");
+    const ranking = [...r.querySelectorAll(".su-quality > .su-badge:not(.su-badge-more):not(.su-preprint):not(.su-findings):not(.su-retraction-neutral)")];
+    return {
+      x: g ? Math.round(g.getBoundingClientRect().left) : null,
+      buttons: g ? [...g.querySelectorAll("button[data-act], .su-abstract-toggle, .su-action-more")].filter((b) => b.offsetParent).map((b) => b.dataset.act || (b.classList.contains("su-action-more") ? "more" : "abstract")).join(",") : "",
+      inline: ranking.length,
+      more: r.querySelector(".su-badge-more")?.textContent || "",
+      titles: ranking.every((b) => /: /.test(b.title)) && (!ranking.length || ranking.some((b) => /\d{4}/.test(b.title))),
+      metricBoxes: [...(g?.querySelectorAll(".su-row-metrics > *") || [])].filter((m) => parseFloat(getComputedStyle(m).borderTopWidth) > 0).length,
+      codeInTitle: !!r.querySelector(".gs_rt .su-artifact-badge"),
+    };
+  }));
+  check("every row's action column sits at the same x", rowShape.every((r) => r.x != null && r.x === rowShape[0].x), JSON.stringify(rowShape.map((r) => r.x)));
+  check("rows show PDF, Copy Bib, Abstract and More, in that order", rowShape.every((r) => r.buttons === "openpdf,copybib,abstract,more"), rowShape[0].buttons);
+  check("rows show at most two ranking badges inline, with source and year on hover, and +N for the rest", rowShape.every((r) => r.inline <= 2 && r.titles) && rowShape.some((r) => /^\+\d+$/.test(r.more)), JSON.stringify(rowShape.map((r) => `${r.inline}${r.more}`)));
+  check("citations a year are plain text, not boxes", rowShape.every((r) => r.metricBoxes === 0), JSON.stringify(rowShape.map((r) => r.metricBoxes)));
+  const footerLinks = await p.evaluate(() => ({ code: document.querySelectorAll(".gs_fl .su-row-links .su-artifact-badge").length, quick: document.querySelectorAll(".gs_fl .su-row-links .su-quickread-link").length, scholarChipShown: [...document.querySelectorAll(".gs_or_aia")].some((a) => a.offsetParent) }));
+  check("Code and Quick read are footer links, never title pills or a floating chip", rowShape.every((r) => !r.codeInTitle) && footerLinks.code > 0 && footerLinks.quick > 0 && !footerLinks.scholarChipShown, JSON.stringify(footerLinks));
+  const more = p.locator(".gs_r .su-badge-more").first();
+  await more.focus();
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(300);
+  const pop = await p.evaluate(() => { const el = document.getElementById("su-rankings-popover"); return el && !el.hidden ? [...el.querySelectorAll(".su-rankings-popover-source")].map((s) => s.textContent) : null; });
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(200);
+  const popAfter = await p.evaluate(() => ({ hidden: document.getElementById("su-rankings-popover")?.hidden, focus: document.activeElement?.classList.contains("su-badge-more"), expanded: document.activeElement?.getAttribute("aria-expanded") }));
+  check("+N opens every ranking with its source (and year where the list has one); Esc closes it and returns focus", !!pop && pop.length > 0 && pop.every((t) => /: /.test(t)) && pop.some((t) => /\d{4}/.test(t)) && popAfter.hidden && popAfter.focus && popAfter.expanded === "false", JSON.stringify({ pop, popAfter }));
+  await p.locator("button.su-tools-toggle").click().catch(() => {});
+  const toolsItems = await p.evaluate(() => [...document.querySelectorAll(".su-tools-menu button")].filter((b) => !b.hidden).map((b) => b.textContent.trim()));
+  await p.keyboard.press("Escape");
+  const toolsAfter = await p.evaluate(() => ({ hidden: document.querySelector(".su-tools-menu")?.hidden, focus: document.activeElement?.classList.contains("su-tools-toggle") }));
+  const toolbar = await p.evaluate(() => [...document.querySelectorAll(".su-filter-trigger-row > button, .su-filter-trigger-row > .su-tools > button")].filter((b) => !b.hidden).map((b) => b.textContent.trim().replace(/\s+/g, " ")));
+  check("toolbar leads with Filter and Review workspace; Related and Coverage check sit in Tools; Esc closes Tools", /^Filter/.test(toolbar[0]) && /^Review workspace/.test(toolbar[1]) && toolItemsOk(toolsItems) && toolsAfter.hidden && toolsAfter.focus, JSON.stringify({ toolbar, toolsItems, toolsAfter }));
+  // Review workspace shows how far the review has got, read from local storage only.
+  await sw.evaluate(() => chrome.storage.local.set({ reviewProjects: { fxreview: { id: "fxreview", name: "Fixture review", papers: { a: { title: "A" }, b: { title: "B" }, c: { title: "C" } }, decisions: { a: { status: "include", votes: [{ reviewerId: "you", status: "include", at: Date.now() }] } } } } }));
+  const rv = await ctx.newPage();
+  await rv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
+  await rv.waitForSelector("button.su-review-workspace", { timeout: 20000 }).catch(() => {});
+  await rv.waitForTimeout(800);
+  const rvLabel = ((await rv.locator("button.su-review-workspace").first().textContent().catch(() => "")) || "").trim();
+  await rv.close();
+  await sw.evaluate(() => chrome.storage.local.remove("reviewProjects"));
+  check("Review workspace shows the review's progress", rvLabel === "Review workspace (1/3)", `"${rvLabel}"`);
+  function toolItemsOk(items) { return items.includes("Related (OpenAlex)") && items.some((t) => /^Coverage check/.test(t)); }
+  // Opened marker: a click on a title link is remembered, shown as text, and stored locally. Navigation is cancelled so the page stays.
+  await p.evaluate(() => document.addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); }));
+  const seenBefore = await p.evaluate(() => document.querySelectorAll(".su-seen-chip").length);
+  const seenHitsBefore = scholarHits.length;
+  await p.locator("#fx0").click();
+  await p.waitForSelector(".gs_r .su-seen-opened", { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(1200);
+  const openedChip = await p.evaluate(() => { const c = document.querySelector(".su-seen-opened"); return c ? { text: c.textContent, title: c.title } : null; });
+  const seenStored = await sw.evaluate(async () => Object.values((await chrome.storage.local.get("seenPapers")).seenPapers || {}));
+  check("clicking a result's title shows an Opened marker and stores the visit locally", seenBefore === 0 && openedChip?.text === "Opened" && /^Opened \d{4}-\d{2}-\d{2}/.test(openedChip.title) && seenStored.length === 1 && seenStored[0].opens === 1, JSON.stringify({ openedChip, stored: seenStored.length }));
+  check("recording an opened result sends no request to Scholar", scholarHits.length === seenHitsBefore, `${scholarHits.length - seenHitsBefore} extra`);
+  // The extension hides Scholar's [PDF] link and shows its own PDF button: a click on that button counts as opened too.
+  // The button opens the file in a new tab, which the route blocks; close it so the page under test stays in front.
+  const pdfPopup = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+  await p.locator(".gs_r").nth(2).locator('button[data-act="openpdf"]').click();
+  (await pdfPopup)?.close().catch(() => {});
+  await p.waitForTimeout(1200);
+  const pdfChip = await p.locator(".gs_r").nth(2).locator(".su-seen-opened").count();
+  const seenAfterPdf = await sw.evaluate(async () => Object.keys((await chrome.storage.local.get("seenPapers")).seenPapers || {}).length);
+  check("clicking the extension's PDF button marks the result Opened too", pdfChip === 1 && seenAfterPdf === 2, `${pdfChip} marker, ${seenAfterPdf} stored`);
+  await sw.evaluate(() => chrome.storage.local.remove("seenPapers"));
   await p.close();
 
   // 1b. Your own journal list and the Quick read filter.
@@ -118,8 +195,9 @@ try {
   await q.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
   await q.waitForSelector(".su-badge", { timeout: 20000 }).catch(() => {});
   await q.waitForTimeout(2000);
-  const custom = await q.locator(".su-custom").count();
-  check("custom journal list adds its badges", custom >= 2, `${custom} custom badges`);
+  // A row shows two preferred lists inline; "Your own list" is not one of them by default, so its badge may sit behind "+N".
+  const custom = await q.locator(".gs_r .su-quality .su-custom, .gs_r .su-badge-more[data-kinds~='custom']").count();
+  check("custom journal list adds its badges", custom >= 2, `${custom} custom badges (inline or behind +N)`);
   const filterBtn = q.locator("button", { hasText: /^Filter/ }).first();
   await filterBtn.click().catch(() => {});
   await q.waitForTimeout(500);
@@ -130,6 +208,47 @@ try {
   check("Quick read filter keeps only the 3 rows with Quick read", visibleRows === 3, `${visibleRows} visible`);
   await sw.evaluate(() => chrome.storage.local.remove("customVenueList"));
   await q.close();
+
+  // 1b2. Coverage check (free): an active check marks known papers, records where they were found, and asks Scholar for nothing.
+  await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
+  const covHitsBefore = scholarHits.length;
+  const cv = await ctx.newPage();
+  await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory");
+  await cv.waitForSelector("button.su-coverage-open", { timeout: 20000, state: "attached" }).catch(() => {});
+  await cv.locator("button.su-tools-toggle").click().catch(() => {}); await cv.locator("button.su-coverage-open").click().catch(() => {});
+  await cv.locator("#su-coverage-list").fill("10.1038/nature14539\nDecision support systems in practice\nWorking memory results that only page two has\n").catch(() => {});
+  await cv.locator("#su-coverage button", { hasText: /^Start check/ }).click().catch(() => {});
+  await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
+  await cv.waitForTimeout(500);
+  const covHead = ((await cv.locator(".su-coverage-headline").first().textContent().catch(() => "")) || "").trim();
+  const covBadges = await cv.locator(".su-known-badge").count();
+  const covRows = await cv.evaluate(() => [...document.querySelectorAll(".su-coverage-table tbody tr")].map((tr) => [...tr.cells].map((c) => c.textContent.trim().slice(0, 60))));
+  check("coverage check finds 2 of 3 known papers on page 1 and says what it covers", covHead === "Found 2 of 3 on the pages you opened (page 1).", covHead);
+  check("coverage check marks the found papers with a Known badge", covBadges === 2, `${covBadges} badges`);
+  check("coverage check table shows status, query, page and rank", covRows.length === 3 && covRows[0][1] === "Found" && /page 1, rank 5/.test(covRows[0][2]) && covRows[2][1] === "Not found yet", JSON.stringify(covRows));
+  const covStored = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return coverageChecks; });
+  check("coverage check keeps the list and the hits in local storage", covStored?.checks?.length === 1 && covStored.checks[0].hits.length === 2 && covStored.activeId === covStored.checks[0].id, JSON.stringify(covStored).slice(0, 160));
+  // Sorting the page by citations moves the rows; the ranks already recorded must not change.
+  const covOrderBefore = await cv.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or .gs_rt")].map((h) => h.textContent.trim().slice(0, 12)).join("|"));
+  await cv.locator("button", { hasText: /^Filter/ }).first().click().catch(() => {});
+  await cv.locator("select.su-filter-sort-citations").selectOption("low").catch(() => {});
+  await cv.waitForTimeout(1500);
+  const covAfterSort = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return coverageChecks?.checks?.[0]?.hits?.map((h) => h.rank).sort((a, b) => a - b); });
+  const covOrderAfter = await cv.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or .gs_rt")].map((h) => h.textContent.trim().slice(0, 12)).join("|"));
+  const covBadgesAfterSort = await cv.locator(".su-known-badge").count();
+  const covTitlesClean = await cv.evaluate(() => ![...document.querySelectorAll(".gs_rt")].some((h) => /Known|Possible match/.test(h.textContent)));
+  check("coverage check keeps its ranks and badges when the page is sorted, and leaves titles alone", covOrderBefore !== covOrderAfter && JSON.stringify(covAfterSort) === "[5,8]" && covBadgesAfterSort === 2 && covTitlesClean, `${JSON.stringify(covAfterSort)}, ${covBadgesAfterSort} badges, titles clean ${covTitlesClean}, rows moved ${covOrderBefore !== covOrderAfter}`);
+  check("coverage check sends no extra Scholar requests", scholarHits.slice(covHitsBefore).filter((h) => !h.startsWith("/scholar?hl=en&q=")).length === 0, scholarHits.slice(covHitsBefore).join(", "));
+  // Page 2: Scholar's data-rp already counts from the top of the search, so the page-2 paper is rank 14 on page 2.
+  await cv.goto("https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory&start=10");
+  await cv.waitForSelector(".su-known-badge", { timeout: 15000 }).catch(() => {});
+  await cv.locator("button.su-tools-toggle").click().catch(() => {}); await cv.locator("button.su-coverage-open").click().catch(() => {});
+  await cv.waitForSelector(".su-coverage-headline", { timeout: 10000 }).catch(() => {});
+  const covHead2 = ((await cv.locator(".su-coverage-headline").first().textContent().catch(() => "")) || "").trim();
+  const covHit2 = await sw.evaluate(async () => { const { coverageChecks } = await chrome.storage.local.get("coverageChecks"); return (coverageChecks?.checks?.[0]?.hits || []).filter((h) => h.page === 2).map((h) => [h.page, h.rank]); });
+  check("coverage check on page 2 ranks the page-2 paper 14 and says page 2", covHead2 === "Found 3 of 3 on the pages you opened (pages 1-2)." && JSON.stringify(covHit2) === "[[2,14]]", `${covHead2} ${JSON.stringify(covHit2)}`);
+  await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
+  await cv.close();
 
   // 1c. Pro review workspace: import a PubMed and a Scopus file and check the search log and duplicate matching.
   // Pro comes from ExtensionPay's own offline cache (an active trial), which the worker trusts when it cannot reach
