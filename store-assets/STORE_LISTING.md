@@ -17,7 +17,7 @@ More than 1,400 researchers use it every week. It is open source.
 FREE FOR EVERYONE
 
 JOURNAL QUALITY BADGES
-See journal quality as color-coded badges, taken from established ranking lists for business, computing and other fields, plus quartile rankings, on every search result and author profile page. Instantly identify top-tier publications without leaving Scholar.
+See journal quality as color-coded badges, taken from established ranking lists for business, computing and other fields, plus quartile rankings, on every search result and author profile page. Instantly identify top-tier publications without leaving Scholar. Impact factors and SCImago quartiles come from lists published once a year. This version carries the 2024 editions. Point at a badge, or open the +N list, to see its year. Newer editions arrive with an extension update.
 
 SEARCH COVERAGE CHECK
 Before a literature review, test whether your Google Scholar search finds the papers you already know are relevant. Paste DOIs, titles or BibTeX, then open your result pages: the extension marks known papers, lists which are found, possible or not found yet by query, page and rank, compares two queries, and exports the table as CSV or Markdown. It only knows about the pages you open, makes no network request, and keeps your list on your device.

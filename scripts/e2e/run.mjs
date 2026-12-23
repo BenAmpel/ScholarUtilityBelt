@@ -174,6 +174,7 @@ try {
   await p.keyboard.press("Enter");
   await p.waitForTimeout(300);
   const pop = await p.evaluate(() => { const el = document.getElementById("su-rankings-popover"); return el && !el.hidden ? [...el.querySelectorAll(".su-rankings-popover-source")].map((s) => s.textContent) : null; });
+  check("the impact factor in the +N list names its data year", !!pop?.some((s) => /Journal Impact Factor.*\b20\d{2}\b/.test(s)), JSON.stringify(pop));
   await p.keyboard.press("Escape");
   await p.waitForTimeout(200);
   const popAfter = await p.evaluate(() => ({ hidden: document.getElementById("su-rankings-popover")?.hidden, focus: document.activeElement?.classList.contains("su-badge-more"), expanded: document.activeElement?.getAttribute("aria-expanded") }));
