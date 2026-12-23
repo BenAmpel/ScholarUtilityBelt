@@ -95,6 +95,35 @@ try {
   check("Copy DOIs copies the page's DOIs", /Copied 1 DOI/.test(copyLabel) && clip.trim() === "10.1038/nature14539", `"${copyLabel.trim()}" clipboard "${clip.trim()}"`);
   check("DOI button appears only where the result shows a DOI", doiBtns.length === 1 && doiBtns[0] === "10.1038/nature14539", JSON.stringify(doiBtns));
   check("results page shows badges", badges > 0, `${badges} badges, ${rowsWithQuality}/10 rows with a ranking badge, first after ${firstBadgeMs} ms`);
+  // Quartiles come from storage (written by the service worker) and impact factors from a bundled file, so each is
+  // counted on its own. A row shows two badges at most, so a ranking behind the +N button counts too.
+  const rankRows = (pg) => pg.evaluate(() => {
+    const rows = [...document.querySelectorAll(".gs_r.gs_or")];
+    const has = (r, kind) => !!r.querySelector(`.su-${kind}`) || (r.querySelector(".su-badge-more")?.dataset.kinds || "").split(" ").includes(kind);
+    return { rows: rows.length, q: rows.filter((r) => has(r, "quartile")).length, if: rows.filter((r) => has(r, "if")).length };
+  });
+  const allRanked = (c) => c.rows === 10 && c.q === 10 && c.if === 10;
+  const coldRank = await rankRows(p);
+  check("first page after a browser start shows Q1-Q4 and IF on every row", allRanked(coldRank), JSON.stringify(coldRank));
+  // Scholar's own filters (dates, sort by date, reviews, no citations) reload the page with extra parameters.
+  const filtered = await Promise.all(["as_ylo=2025", "as_ylo=2020&as_yhi=2024", "scisbd=1", "as_rr=1", "as_vis=1"].map(async (param) => {
+    const f = await ctx.newPage();
+    await f.goto(`https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory&${param}`);
+    await f.waitForFunction(() => document.querySelectorAll(".gs_r.gs_or .su-quartile").length >= 10, null, { timeout: 15000 }).catch(() => {});
+    const counts = await rankRows(f);
+    if (param === "as_ylo=2025") {
+      // The same results put in place without a page load must be badged again.
+      await f.evaluate((html) => {
+        const fresh = new DOMParser().parseFromString(html, "text/html").querySelector("#gs_res_ccl_mid");
+        document.querySelector("#gs_res_ccl_mid").replaceWith(document.importNode(fresh, true));
+      }, FX("scholar-results.html"));
+      await f.waitForFunction(() => document.querySelectorAll(".gs_r.gs_or .su-quartile").length >= 10, null, { timeout: 15000 }).catch(() => {});
+      counts.swapped = await rankRows(f);
+    }
+    await f.close();
+    return { param, ...counts };
+  }));
+  check("Scholar's filters keep Q1-Q4 and IF on every row", filtered.every((c) => allRanked(c) && (!c.swapped || allRanked(c.swapped))), JSON.stringify(filtered.filter((c) => !allRanked(c)).map((c) => c.param)));
   // The first page also pays for the extension's cold start (worker boot, data files), which on a busy CI runner can
   // pass 5 s; the budget applies to a second page load, as users see on every page after the first.
   console.log(`info  cold first badge after ${firstBadgeMs} ms`);
