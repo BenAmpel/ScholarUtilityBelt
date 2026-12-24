@@ -21,6 +21,9 @@ const PAGE2 = FX("scholar-results.html").replace(/fx(\d)/g, "fy$1").replace(/dat
   .replace(/(<h3 class="gs_rt"[^>]*><a [^>]*>)([^<]+)/g, (m, a, t) => `${a}Page two: ${t}`)
   .replace(/(<a id="fy3"[^>]*>)[^<]+/, "$1Working memory results that only page two has");
 const results = [];
+// The first ranking badge of the first fixture row is a SCImago quartile.
+const SCIMAGO = "https://www.scimagojr.com/journalrank.php";
+const SOURCE_TEXT = "Check at the source: open the SCImago list page";
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
 
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "sub-e2e-"));
@@ -206,7 +209,7 @@ try {
       return {
         shown: !panel.hidden && !!note && !note.hidden && first.height > 0,
         inView: !!first && first.top >= box.top && first.bottom <= box.bottom,
-        github: !!note?.querySelector("a") || /github/i.test(note?.textContent || ""),
+        github: !!note?.querySelector('a[href*="github"]') || /github/i.test(note?.textContent || ""),
         inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
         box: [box.top, box.bottom, innerHeight, box.left, box.right, innerWidth].map(Math.round),
         issue: report ? new URL(report.href).searchParams.get("body") : "",
@@ -223,6 +226,31 @@ try {
     check(`"+N" row's "Wrong journal matched?" carries the venue, list, edition and version, and no page URL or query (${height}px)`,
       /Scholar shows: (?!Not available)./.test(open.issue) && /Matched in the list: (?!Not available)./.test(open.issue) && /Edition: (?!Not available)./.test(open.issue) && /Extension version: \d/.test(open.issue) && !/scholar\.google|sleep\+deprivation|sleep deprivation working/i.test(decodeURIComponent(open.href)),
       open.issue.replace(/\n+/g, " | "));
+    // The source link, on the rows of a list with a page (Norwegian Register) and one without (ERA), by keyboard.
+    const inNote = [];
+    ctx.on("request", seen);
+    requests.length = 0;
+    for (const list of ["Norwegian Register", "(ERA)"]) {
+      await more.focus();
+      await p.keyboard.press("Enter");
+      const row = p.locator("#su-rankings-popover li", { hasText: list });
+      await row.locator(".su-row-choices-toggle").focus();
+      await p.keyboard.press("Enter");
+      await row.locator(".su-badge-differs-toggle").focus();
+      // The note stays open from an earlier pass: open it only if it is shut.
+      if (await p.evaluate(() => document.activeElement?.getAttribute("aria-expanded") !== "true")) await p.keyboard.press("Enter");
+      await p.keyboard.press("Tab");
+      await p.waitForTimeout(500);
+      inNote.push(await p.evaluate(() => { const a = document.activeElement; return { text: a?.textContent, href: a?.getAttribute("href"), name: a?.getAttribute("aria-label") || "", target: a?.getAttribute("target"), rel: a?.getAttribute("rel"), ring: getComputedStyle(a).outlineStyle }; }));
+      await p.keyboard.press("Escape");
+    }
+    ctx.off("request", seen);
+    const [link, none] = inNote;
+    const linkText = "Check at the source: open the Norwegian Register list page";
+    check(`"+N" row's note has a "Check at the source" link, next in the keyboard order, only where the list has a page, with nothing requested (${height}px)`,
+      link.href === "https://kanalregister.hkdir.no/" && link.text === linkText && link.name.startsWith(`${linkText}: `) && link.target === "_blank" && link.rel === "noopener noreferrer" && link.ring !== "none"
+        && !none.href && none.text === "Open Options" && !requests.length,
+      JSON.stringify({ inNote, requests }));
   }
   // Tab past either end closes the panel and moves on from the +N button.
   for (const [key, times] of [["Shift+Tab", 1], ["Tab", 40]]) {
@@ -310,13 +338,26 @@ try {
         expanded: b.getAttribute("aria-expanded"),
         shown: !note.hidden && note.getBoundingClientRect().height > 0,
         inView: (() => { const r = note.querySelector("p").getBoundingClientRect(); return !!box && r.top >= box.top && r.bottom <= box.bottom; })(),
-        github: !!note.querySelector("a") || /github/i.test(note.textContent),
+        github: !!note.querySelector('a[href*="github"]') || /github/i.test(note.textContent),
         inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
         box: [box.top, box.bottom, innerHeight, box.left, box.right, innerWidth].map(Math.round),
       } : null;
     });
+    await p.keyboard.press("Tab");
+    const source = await p.evaluate(() => { const a = document.activeElement; return a?.matches(".su-badge-tooltip a.su-badge-differs-source") ? { href: a.getAttribute("href"), text: a.textContent, target: a.target, rel: a.rel, ring: getComputedStyle(a).outlineStyle } : null; });
+    await p.waitForTimeout(500);
     ctx.off("request", seen);
+    check(`The popover's note has a "Check at the source" link to the list's page, next in the keyboard order, with nothing requested (${height}px)`,
+      source?.href === SCIMAGO && source.text === SOURCE_TEXT && source.target === "_blank" && source.rel === "noopener noreferrer" && source.ring !== "none" && !requests.length,
+      JSON.stringify({ source, requests }));
     if (height === 900) {
+      // Activating it opens the page in a new tab. The request is aborted by the route above, so nothing leaves.
+      const asked = ctx.waitForEvent("request", { predicate: (r) => r.url() === SCIMAGO, timeout: 5000 }).then((r) => r.url(), () => "");
+      const tab = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+      await p.keyboard.press("Enter");
+      check("Enter on the popover's source link opens that page in a new tab", (await asked) === SCIMAGO, await asked);
+      await (await tab)?.close().catch(() => {});
+      await p.bringToFront();
       const opened = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
       await p.keyboard.press("Tab");
       await p.keyboard.press("Enter");

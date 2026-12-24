@@ -800,7 +800,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
 // and the build scripts in scripts/. It lives in this module (not a new file) so no new web-accessible resource is needed.
 export const LIST_EDITIONS = {
   quartile: { label: "SCImago Journal Rank", edition: "2024", source: "SCImago Journal Rank CSV export (scripts/build_scimago_quartiles.py)", sourceUrl: "https://www.scimagojr.com/journalrank.php" },
-  abdc: { label: "ABDC Journal Quality List", edition: "2025", source: "ABDC Journal Quality List 2025 workbook (abdc.edu.au)", sourceUrl: "https://abdc.edu.au/" },
+  abdc: { label: "ABDC Journal Quality List", edition: "2025", source: "ABDC Journal Quality List 2025 workbook (abdc.edu.au)", sourceUrl: "https://abdc.edu.au/abdc-journal-quality-list/" },
   abs: { label: "Chartered ABS Academic Journal Guide", edition: "2024", source: "Chartered ABS Academic Journal Guide 2024 (journalranking.org)", sourceUrl: "https://journalranking.org/" },
   vhb: { label: "VHB JOURQUAL", edition: "2024", source: "VHB JOURQUAL 2024, official VHB area-rating PDFs", sourceUrl: "https://www.vhbonline.org/en/services/vhb-rating-2024/rating-structure" },
   fnege: { label: "FNEGE journal ranking", edition: "2025, as given in the Harzing Journal Quality List, 72nd edition", source: "FNEGE 2025 column of the Harzing Journal Quality List, 72nd edition (JQL journal set only)", sourceUrl: "https://harzing.com/resources/journal-quality-list" },
@@ -812,7 +812,7 @@ export const LIST_EDITIONS = {
   ccf: { label: "China Computer Federation (CCF) recommended venues", edition: null, source: "CCF recommended conference list, parsed from saved CCF pages (scripts/parse_ccf_mhtml.py)" },
   era: { label: "Excellence in Research for Australia (ERA) journal list", edition: "2023", source: "ERA 2023 journal list workbook (scripts/convert_era_xlsx_to_txt.py)" },
   // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.js does not record one.
-  norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.js)" },
+  norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.js)", sourceUrl: "https://kanalregister.hkdir.no/" },
   h5: { label: "Google Scholar Metrics, 5-year h-index", edition: "2025", source: "Google Scholar Metrics pages (scripts/scrape_scholar_h5.py)" },
   if: { label: "Journal Impact Factor", edition: "2024", source: "JIF 2024 column of the bundled journal_impact_2024.csv.gz" },
 };
@@ -993,7 +993,8 @@ export function renderWrongMatchLink(doc, badge, meta = {}) {
 }
 
 // "Rank looks different elsewhere": the second choice in the badge popover, for a right journal with a rank the reader
-// saw differently somewhere else. It explains in place: no link, no issue, no request.
+// saw differently somewhere else. It explains in place, with no issue and no request, and ends in one link to the
+// list's own site that loads nothing until the reader activates it.
 
 // Lists whose text box in Options (Quality Badges) the index is built from, so a newer copy can be pasted there.
 const PASTE_BOXES = {
@@ -1043,6 +1044,46 @@ export function rankDiffersText(badge) {
   return out;
 }
 
+// Who runs the page behind each list's sourceUrl, as the link names it.
+const SOURCE_SITE_NAMES = {
+  quartile: "SCImago",
+  abdc: "ABDC",
+  abs: "journalranking.org",
+  vhb: "VHB",
+  fnege: "Harzing",
+  ft50: "Financial Times",
+  utd24: "UT Dallas",
+  core: "CORE",
+  norwegian: "Norwegian Register",
+};
+
+// Lists whose site has a search address that was checked to show the venue. The others get the list's page.
+// CORE wants every word to appear, in any order, so "and" is left out: its titles write it as "and" or as "&".
+const SOURCE_SEARCHES = {
+  core: (venue) => {
+    const words = venue.replace(/&|\band\b/gi, " ").replace(/\s+/g, " ").trim();
+    return words && `https://portal.core.edu.au/conf-ranks/?search=${encodeURIComponent(words)}&by=all&source=all`;
+  },
+};
+
+/**
+ * Pure: the "Check at the source" link for one badge, or null where there is no page to name (no sourceUrl, the
+ * reader's own list, an imported JCR file). `search` says whether it searches for the venue or opens the list's page.
+ * Only the venue goes into the address: the list entry the badge matched, else the venue Scholar showed.
+ */
+export function sourceCheckLink(badge) {
+  const kind = badge?.kind;
+  const page = LIST_EDITIONS[kind]?.sourceUrl;
+  const site = SOURCE_SITE_NAMES[kind];
+  if (!site || !/^https:\/\//.test(page || "")) return null;
+  const m = badge.metadata || {};
+  const venue = String(m.nearMatch || m.venueMatched || m.venueShown || m.venueRead || "").trim();
+  const searchUrl = venue ? SOURCE_SEARCHES[kind]?.(venue) : "";
+  return searchUrl
+    ? { href: searchUrl, search: true, text: `Check at the source: search ${site} for this venue` }
+    : { href: page, search: false, text: `Check at the source: open the ${site} list page` };
+}
+
 let rankNoteSeq = 0;
 
 /**
@@ -1069,6 +1110,18 @@ export function renderRankDiffers(doc, badge, { onOpenOptions, onToggle } = {}) 
     const p = doc.createElement("p");
     p.textContent = sentence;
     note.appendChild(p);
+  }
+  const check = sourceCheckLink(badge);
+  if (check) {
+    const a = doc.createElement("a");
+    a.className = "su-badge-differs-source";
+    a.setAttribute("href", check.href);
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener noreferrer");
+    a.textContent = check.text;
+    // Kept from Scholar's row behind the popover; the link still opens.
+    a.addEventListener("click", (e) => e.stopPropagation());
+    note.appendChild(a);
   }
   // A click inside the popover must not reach Scholar's row behind it.
   const onClick = (button, action) => button.addEventListener("click", (e) => {
@@ -1135,8 +1188,9 @@ export function renderRowChoices(doc, badge, { meta = {}, onOpenOptions, onToggl
   differs = renderRankDiffers(doc, badge, { onOpenOptions, onToggle: () => onToggle?.(differs, differs.children[0]) });
   const [differsToggle, note] = differs.children;
   name(differsToggle);
-  const options = onOpenOptions ? note.children[note.children.length - 1] : null;
-  if (options) name(options);
+  for (const control of note.children) {
+    if (control.className === "su-badge-differs-source" || control.className === "su-badge-differs-options") name(control);
+  }
   body.appendChild(report);
   body.appendChild(differs);
   wrap.appendChild(toggle);
