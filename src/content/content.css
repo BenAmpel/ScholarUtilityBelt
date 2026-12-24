@@ -6547,6 +6547,14 @@ body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more[aria-expanded=
 .su-rankings-popover[hidden] {
   display: none;
 }
+/* A row's choices can make the panel taller than the window: it scrolls inside, and the wheel does not pass to the page
+   (which would close it). */
+.su-rankings-popover {
+  box-sizing: border-box;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .su-rankings-popover:not([hidden]) {
   animation: su-popover-in 140ms ease-out;
 }
@@ -6582,6 +6590,34 @@ body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more[aria-expanded=
 .su-rankings-popover-source {
   color: #5f6368;
 }
+/* The row's two choices: one quiet toggle under the source line, everything else only once it is opened. */
+.su-rankings-popover .su-row-choices { grid-column: 2; }
+.su-rankings-popover .su-row-choices button {
+  font: inherit;
+  font-size: 11px;
+  color: #5f6368;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  padding: 1px 0;
+  cursor: pointer;
+}
+.su-rankings-popover .su-row-choices button:hover { color: #202124; text-decoration: underline; }
+.su-rankings-popover .su-row-choices-toggle::after { content: " \25BE" / ""; }
+.su-rankings-popover .su-row-choices-toggle[aria-expanded="true"]::after { content: " \25B4" / ""; }
+.su-rankings-popover .su-row-choices-body[hidden],
+.su-rankings-popover .su-badge-differs-note[hidden] { display: none; }
+.su-rankings-popover .su-row-choices-body { max-width: 300px; }
+.su-rankings-popover .su-badge-report,
+.su-rankings-popover .su-badge-differs { margin-top: 4px; }
+.su-rankings-popover .su-badge-report a,
+.su-rankings-popover .su-badge-report a:visited { color: #1a56c4; text-decoration: underline; }
+.su-rankings-popover .su-badge-differs button { color: #1a56c4; font-size: inherit; text-align: left; }
+.su-rankings-popover .su-badge-differs button:hover { color: #174ea6; }
+.su-rankings-popover .su-badge-differs-note p { margin: 4px 0 0; }
+.su-rankings-popover .su-badge-differs-note button { margin-top: 4px; text-decoration: underline; }
+.su-rankings-popover .su-row-choices button:focus-visible,
+.su-rankings-popover .su-row-choices a:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
 body[data-su-theme="dark"] .su-rankings-popover {
   background: #292a2d;
   color: #e8eaed;
@@ -6591,6 +6627,15 @@ body[data-su-theme="dark"] .su-rankings-popover {
 body[data-su-theme="dark"] .su-rankings-popover-title { color: #e8eaed; }
 body[data-su-theme="dark"] .su-rankings-popover .su-badge { background: transparent; border-color: #5f6368; color: #e8eaed; }
 body[data-su-theme="dark"] .su-rankings-popover-source { color: #bdc1c6; }
+/* !important: the page-wide dark button rules set fill and text colour with it. */
+body[data-su-theme="dark"] .su-rankings-popover .su-row-choices button { color: #bdc1c6 !important; background: transparent !important; }
+body[data-su-theme="dark"] .su-rankings-popover .su-row-choices button:hover { color: #e8eaed !important; }
+body[data-su-theme="dark"] .su-rankings-popover .su-badge-report a,
+body[data-su-theme="dark"] .su-rankings-popover .su-badge-report a:visited,
+body[data-su-theme="dark"] .su-rankings-popover .su-badge-differs button { color: #8ab4f8 !important; }
+body[data-su-theme="dark"] .su-rankings-popover .su-badge-differs button:hover { color: #aecbfa !important; }
+body[data-su-theme="dark"] .su-rankings-popover .su-row-choices button:focus-visible,
+body[data-su-theme="dark"] .su-rankings-popover .su-row-choices a:focus-visible { outline-color: #8ab4f8; }
 
 /* Unranked rows: "Find ranking" is a text link in the badge slot, the weight of Save and Cite. */
 .gs_r .su-quality button.su-venue-lookup-btn {
