@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { titlesMatch, pickOpenAlexWork, summarizeFwci } from "../src/common/openalex-match.js";
+import { titlesMatch, pickOpenAlexWork, summarizeFwci, topDecileStatus } from "../src/common/openalex-match.js";
 
 const work = (title, year, authors = []) => ({
   display_name: title,
@@ -29,16 +29,43 @@ describe("OpenAlex title match", () => {
   });
 });
 
+const scored = (value, extra = {}) => ({ type: "article", year: 2015, citationPercentile: { value, top10: value >= 0.9 }, ...extra });
+
+describe("top 10% of field and year", () => {
+  const dec2026 = new Date(2026, 11, 23);
+  it("reads OpenAlex's flag, and 0 is a real value", () => {
+    assert.equal(topDecileStatus(scored(0.95), dec2026), true);
+    assert.equal(topDecileStatus(scored(0), dec2026), false);
+    assert.equal(topDecileStatus({ ...scored(0), citationPercentile: { value: 0.9 } }, dec2026), true);
+  });
+  it("does not judge a paper with no value, no year, or a type that is not compared", () => {
+    assert.equal(topDecileStatus(scored(0.95, { citationPercentile: null }), dec2026), null);
+    assert.equal(topDecileStatus(scored(0.95, { year: null }), dec2026), null);
+    for (const type of ["preprint", "book", "book-chapter", ""]) assert.equal(topDecileStatus(scored(0.95, { type }), dec2026), null);
+  });
+  it("waits until the publication year and the next three are over", () => {
+    assert.equal(topDecileStatus(scored(0.95, { year: 2022 }), dec2026), true);
+    assert.equal(topDecileStatus(scored(0.95, { year: 2023 }), dec2026), null);
+    assert.equal(topDecileStatus(scored(0.95, { year: 2023 }), new Date(2027, 0, 1)), true);
+  });
+  it("leaves unjudged papers out of the share and says how many were judged", () => {
+    const s = summarizeFwci([scored(0.95), scored(0.2), scored(0), scored(0.99, { type: "preprint" }), scored(0.99, { year: 2025 })], 3, dec2026);
+    assert.equal(s.top10Share, 33);
+    assert.equal(s.top10Assessed, 3);
+    assert.equal(summarizeFwci([scored(0.95), scored(0.2)], 3, dec2026).top10Share, null);
+  });
+});
+
 describe("FWCI summary", () => {
   it("uses OpenAlex's fwci, not the citation percentile", () => {
-    const s = summarizeFwci([{ fwci: 122.4, percentile: 99 }, { fwci: 3, percentile: 95 }, { fwci: 0.6, percentile: 50 }]);
+    const s = summarizeFwci([scored(0.99, { fwci: 122.4 }), scored(0.95, { fwci: 3 }), scored(0.5, { fwci: 0.6 })]);
     assert.equal(s.fwci, 42);
     assert.equal(s.fwciMedian, 3);
     assert.equal(s.fwciArticles, 3);
     assert.equal(s.top10Share, 67);
   });
   it("needs three papers with an fwci", () => {
-    const s = summarizeFwci([{ fwci: 2, percentile: 90 }, { fwci: null, percentile: 80 }, { percentile: 70 }]);
+    const s = summarizeFwci([scored(0.9, { fwci: 2 }), scored(0.8, { fwci: null }), scored(0.7)]);
     assert.equal(s.fwci, null);
     assert.equal(s.top10Share, 33);
   });
