@@ -200,6 +200,7 @@ export const DEFAULT_SETTINGS = {
   // neighbouring Scholar pages in the background, which adds to a user's Scholar traffic. It now uses OpenAlex instead.
   emergingSampleScholarPages: false,
   showCitationSpike: true,
+  showTopDecileLabels: false, // "Top 10% cited" on author-profile rows; opt-in because strong profiles would have it on most rows
   citationSpikeThresholdPct: 50,
   citationSpikeMonths: 6,
   showEmergingScore: true,

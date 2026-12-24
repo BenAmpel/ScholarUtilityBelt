@@ -71,6 +71,10 @@
   let buildNameSearch;
   let findNameIndices;
   let summarizeFwci;
+  let pickOpenAlexAuthor;
+  let cleanProfileName;
+  let topDecileWorks;
+  let topDecileForPapers;
   let getCachedElement;
   let getCachedElements;
   let splitTextByRegexes;
@@ -177,7 +181,7 @@
     seenMod = seenMarkers;
     newSinceMod = newSince;
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
-    ({ pickOpenAlexWork, summarizeFwci } = openalexMatch);
+    ({ pickOpenAlexWork, summarizeFwci, pickOpenAlexAuthor, cleanProfileName, topDecileWorks, topDecileForPapers } = openalexMatch);
     ({ buildNameSearch, findNameIndices } = genealogySearch);
     ({ isQuickReadLink, firstFileColumnLink, classifyScholarResponse, scholarCooldownLeft, findResultDoi, safeHref, scholarRowLinkKind, citedByCount, scholarCooldownNotice, clearScholarCooldown, unpaywallBadge, fetchExternalBody } = scholarLinks);
     cooldownNoticeUi = reloadBanner;
@@ -976,6 +980,7 @@
     datacite: 90 * 24 * 60 * 60 * 1000,
     unpaywall: 30 * 24 * 60 * 60 * 1000,
     openalex: 30 * 24 * 60 * 60 * 1000,
+    topdecile: 30 * 24 * 60 * 60 * 1000,
     arxiv: 60 * 24 * 60 * 60 * 1000,
     epmc: 30 * 24 * 60 * 60 * 1000,
     ncbi: 30 * 24 * 60 * 60 * 1000,
@@ -3614,11 +3619,19 @@
   function extractPaperFromResultFast(gsR) {
     return extractPaperFromResult(gsR, { allowCrossResult: false, deepScan: false });
   }
+  // A profile row's title without the "Code" badge, which renderArtifactBadges puts inside the title link.
+  function profileRowTitle(gscTr) {
+    const titleEl = gscTr.querySelector(".gsc_a_at");
+    if (!titleEl?.querySelector(".su-artifact-badge")) return text(titleEl).trim();
+    const copy = titleEl.cloneNode(true);
+    copy.querySelectorAll(".su-artifact-badge").forEach((el) => el.remove());
+    return text(copy).trim();
+  }
   function extractPaperFromAuthorProfile(gscTr) {
     // Author profile pages use .gsc_a_tr table rows
     const titleEl = gscTr.querySelector(".gsc_a_at");
     const titleLink = titleEl;
-    const title = text(titleEl).trim();
+    const title = profileRowTitle(gscTr);
     const url = tryGetHref(titleLink);
     // Author profile pages structure:
     // - Title is in .gsc_a_at (within td.gsc_a_t)
@@ -5050,7 +5063,8 @@
     lineage: { column: "2", row: "1" },
     // Velocity under Abstract; Emerging, when it says something, gets a row of its own so its label is not cut.
     velocity: { column: "1", row: "2" },
-    emerging: { column: "1 / 3", row: "3" }
+    emerging: { column: "1 / 3", row: "3" },
+    topDecile: { column: "1 / 3", row: "4" }
   };
   function placeInAuthorBadgeGrid(grid, el, slotName) {
     if (!grid || !el) return;
@@ -6230,7 +6244,7 @@
     const isDetailed = state.settings.viewMode !== "minimal";
     if (isRetracted) {
       container
-        .querySelectorAll(".su-velocity, .su-artifact-badge, .su-external, .su-citation-spike-badge, .su-code-badge, .su-emerging-badge, .su-claim-chips, .su-repro-signals")
+        .querySelectorAll(".su-velocity, .su-artifact-badge, .su-external, .su-citation-spike-badge, .su-code-badge, .su-emerging-badge, .su-claim-chips, .su-repro-signals, .su-top-decile-badge")
         .forEach((el) => el.remove());
     } else {
       renderEmergingScore(container, paper, state, isAuthorProfile);
@@ -7862,6 +7876,72 @@
    * OWPI: Abbas (2011) weighting by author position.
    * FWCI: Field-Weighted Citation Impact — mean of OpenAlex's per-work fwci (1.0 = world avg).
    */
+  // The profile's works on OpenAlex that can be judged for the top 10%, as { title key: [year, 1 | 0] }.
+  // Up to 11 requests per profile every 30 days. works is null when no single OpenAlex author fits the profile;
+  // the whole result is null when a request failed, and is then tried again after 10 minutes.
+  async function fetchProfileTopDecile(scholarId, papers) {
+    const provider = "topdecile";
+    const key = `gs:${scholarId}`;
+    await ensureExternalSignalCacheLoaded();
+    const cached = getExternalSignalEntry(key, provider);
+    if (cached) return cached.data;
+    const name = cleanProfileName(getScholarAuthorName());
+    if (!name) return null;
+    const get = (path) => fetchExternalJson(formatOpenAlexUrl(`https://api.openalex.org/${path}`), { timeoutMs: 20000 });
+    const fail = () => {
+      setExternalSignalEntry(key, provider, null, { transient: true });
+      return null;
+    };
+    const found = await get(`authors?per_page=5&select=id&search=${encodeURIComponent(name)}`);
+    if (!Array.isArray(found?.results)) return fail();
+    const candidates = [];
+    for (const author of found.results) {
+      const authorId = String(author?.id || "").split("/").pop();
+      if (!/^A\d+$/.test(authorId)) continue;
+      const works = [];
+      for (let page = 1; page <= 2; page += 1) {
+        const data = await get(`works?filter=author.id:${authorId}&sort=cited_by_count:desc&per_page=100&page=${page}&select=display_name,publication_year,type,citation_normalized_percentile,authorships`);
+        if (!Array.isArray(data?.results)) return fail();
+        works.push(...data.results);
+        if (data.results.length < 100) break;
+      }
+      candidates.push({ works });
+    }
+    const author = pickOpenAlexAuthor(candidates, papers);
+    const result = { works: author ? topDecileWorks(author.works, name) : null };
+    setExternalSignalEntry(key, provider, result);
+    return result;
+  }
+  async function loadProfileTopDecile(papers) {
+    const scholarId = new URL(window.location.href).searchParams.get("user");
+    if (!scholarId) return null;
+    const result = await fetchProfileTopDecile(scholarId, papers).catch(() => null);
+    window.suTopDecile = { scholarId, works: result?.works || null };
+    return window.suTopDecile.works;
+  }
+  // Opt-in "Top 10% cited" labels on profile rows. Rows that are not judged stay blank.
+  function renderTopDecileLabels() {
+    const rows = Array.from(document.querySelectorAll(".gsc_a_tr"));
+    const works = window.suState?.settings?.showTopDecileLabels ? window.suTopDecile?.works : null;
+    const statuses = works
+      ? topDecileForPapers(rows.map((r) => ({ title: profileRowTitle(r), year: text(r.querySelector(".gsc_a_y .gsc_a_h")) })), works)
+      : [];
+    rows.forEach((row, i) => {
+      const existing = row.querySelector(".su-top-decile-badge");
+      if (statuses[i] !== true || row.querySelector(".su-retraction-neutral")) {
+        existing?.remove();
+        return;
+      }
+      if (existing) return;
+      const grid = getOrCreateAuthorBadgeGrid(row);
+      if (!grid) return;
+      const badge = document.createElement("span");
+      badge.className = "su-top-decile-badge";
+      badge.textContent = "Top 10% cited";
+      badge.title = "Among the 10% most cited papers of the same subfield, type and publication year (OpenAlex). Counts citations in the publication year and the next three.";
+      placeInAuthorBadgeGrid(grid, badge, "topDecile");
+    });
+  }
   async function computePIndex(stats) {
     if (!stats || stats.pIndexStatus === "loading" || stats.pIndexStatus === "done") return;
     const papers = Array.isArray(stats.papers) ? stats.papers : [];
@@ -7873,6 +7953,9 @@
       return;
     }
     stats.pIndexStatus = "loading";
+    // First, because it is cheap: the title searches below can use up the day's free OpenAlex allowance.
+    const topDecile = await loadProfileTopDecile(papers);
+    renderTopDecileLabels();
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // Cache venue-year citation distributions (group_by optimization)
     const distCache = new Map();
@@ -7981,6 +8064,12 @@
     stats.fwciArticles = fwciSummary.fwciArticles;
     stats.top10Share = fwciSummary.top10Share;
     stats.top10Assessed = fwciSummary.top10Assessed;
+    // The author's own list covers every paper, not only the first 40, and is what the row labels use.
+    const judged = topDecileForPapers(papers, topDecile).filter((s) => s !== null);
+    if (judged.length >= 3) {
+      stats.top10Share = Math.round((judged.filter(Boolean).length / judged.length) * 100);
+      stats.top10Assessed = judged.length;
+    }
     // Open Access breakdown (gold / green / hybrid / bronze / closed)
     if (oaTotal >= 3) {
       const open = (oaCounts.gold || 0) + (oaCounts.green || 0) + (oaCounts.hybrid || 0) + (oaCounts.bronze || 0) + (oaCounts.diamond || 0);
@@ -8330,7 +8419,7 @@
       },
       top10Share: {
         formula: "Papers among the 10% most cited of the same subfield, type and publication year / papers assessed (OpenAlex).",
-        description: "Counts citations in the publication year and the next three, so papers from the last three years are not assessed yet. Books, chapters and preprints are left out.",
+        description: "Counts citations in the publication year and the next three, so papers from the last three years are not assessed yet. Books, chapters and preprints are left out. To mark the papers themselves, open View Settings and tick Top 10% labels.",
         good: "World baseline is 10%. Covers the papers shown on this page, and Scholar lists the most cited first, so a short list reads high."
       },
       oaShare: {
@@ -8412,6 +8501,7 @@
     }
   }
   function renderAuthorStats(stats, isLoading = false) {
+    renderTopDecileLabels();
     // Find or create the stats container
     let statsContainer = document.getElementById("su-author-stats");
     if (!statsContainer) {
@@ -8752,6 +8842,15 @@
         updateCoauthorTable(window.suFullAuthorStats);
       });
       statsContainer.addEventListener("change", async (e) => {
+        const labelToggle = e.target.closest?.("[data-top-decile-toggle]");
+        if (labelToggle) {
+          const showTopDecileLabels = !!labelToggle.checked;
+          window.suKeepViewSettingsOpen = true;
+          if (window.suState?.settings) window.suState.settings = { ...window.suState.settings, showTopDecileLabels };
+          renderTopDecileLabels();
+          await setSettings({ showTopDecileLabels });
+          return;
+        }
         const toggle = e.target.closest?.("[data-panel-toggle]");
         if (!toggle) return;
         const key = String(toggle.dataset.panelToggle || "");
@@ -9372,6 +9471,7 @@
         <div class="su-metrics-panel" role="menu"><div class="su-metrics-panel-scroll">${metricsItems.join("")}</div></div>
       </span>`
         : "";
+    const topDecileUnavailable = !!window.suTopDecile && !window.suTopDecile.works;
     const panelsDropdownHtml = `<span class="su-stat-item su-metrics-dropdown su-panels-dropdown su-view-settings-dropdown">
         <button type="button" class="su-metrics-trigger su-view-settings-trigger" aria-expanded="false" aria-haspopup="true">View Settings ▼</button>
         <div class="su-metrics-panel" role="menu">
@@ -9411,6 +9511,10 @@
             <label class="su-panel-toggle">
               <input type="checkbox" data-panel-toggle="researchIntel" ${featureToggles.researchIntel !== false ? "checked" : ""} />
               Research intelligence
+            </label>
+            <label class="su-panel-toggle"${topDecileUnavailable ? ` title="No single OpenAlex author matches this profile, or OpenAlex did not answer."` : ""}>
+              <input type="checkbox" data-top-decile-toggle ${window.suState?.settings?.showTopDecileLabels ? "checked" : ""} ${topDecileUnavailable ? "disabled" : ""} />
+              Top 10% labels${topDecileUnavailable ? " (not available here)" : ""}
             </label>
           </div>
         </div>

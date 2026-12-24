@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { titlesMatch, pickOpenAlexWork, summarizeFwci, topDecileStatus } from "../src/common/openalex-match.js";
+import { cleanProfileName, pickOpenAlexAuthor, topDecileWorks, topDecileForPapers, titlesMatch, pickOpenAlexWork, summarizeFwci, topDecileStatus } from "../src/common/openalex-match.js";
 
 const work = (title, year, authors = []) => ({
   display_name: title,
@@ -68,5 +68,63 @@ describe("FWCI summary", () => {
     const s = summarizeFwci([scored(0.9, { fwci: 2 }), scored(0.8, { fwci: null }), scored(0.7)]);
     assert.equal(s.fwci, null);
     assert.equal(s.top10Share, 33);
+  });
+});
+
+describe("top-10% labels on a profile's papers", () => {
+  const dec2026 = new Date(2026, 11, 23);
+  const work = (title, over = {}) => ({
+    display_name: title,
+    publication_year: 2015,
+    type: "article",
+    citation_normalized_percentile: { value: 0.95, is_in_top_10_percent: true },
+    authorships: [{ author: { display_name: "Zo\u00eb Garc\u00eda" } }],
+    ...over
+  });
+  const titles = ["Alpha beta gamma delta", "One two three four", "Red green blue yellow", "North south east west"];
+  const papers = titles.map((title, i) => ({ title, year: 2015, citations: 100 - i }));
+
+  it("picks the author whose works hold the profile's titles", () => {
+    const right = { works: titles.map((t) => work(t)) };
+    const wrong = { works: [work(titles[0])] };
+    assert.equal(pickOpenAlexAuthor([wrong, right], papers), right);
+  });
+  it("picks nobody when too few titles are found or two authors are close", () => {
+    const works = titles.map((t) => work(t));
+    assert.equal(pickOpenAlexAuthor([{ works: works.slice(0, 2) }], papers), null);
+    assert.equal(pickOpenAlexAuthor([{ works }, { works: works.slice(0, 3) }], papers), null);
+    assert.equal(pickOpenAlexAuthor([], papers), null);
+  });
+  it("judges a paper by exact title, ignoring case, accents and markup", () => {
+    const works = topDecileWorks([work("<i>Alpha</i> B\u00e9ta: Gamma, Delta")], "Zoe Garcia, PhD (she/her)", dec2026);
+    assert.deepEqual(works, { "alpha beta gamma delta": [2015, 1] });
+    assert.deepEqual(topDecileForPapers([{ title: "ALPHA BETA GAMMA DELTA", year: "2016" }], works), [true]);
+  });
+  it("says false, not null, for a judged paper outside the top 10%", () => {
+    const works = topDecileWorks([work(titles[0], { citation_normalized_percentile: { value: 0.4, is_in_top_10_percent: false } })], "Z Garcia", dec2026);
+    assert.deepEqual(topDecileForPapers(papers.slice(0, 2), works), [false, null]);
+  });
+  it("leaves out works that could be another paper or cannot be judged", () => {
+    const out = (list) => topDecileWorks(list, "Z Garcia", dec2026);
+    assert.deepEqual(out([work(titles[0]), work(titles[0], { publication_year: 2001 })]), {});
+    assert.deepEqual(out([work("Two words")]), {});
+    assert.deepEqual(out([work(titles[0], { authorships: [{ author: { display_name: "Ann Smith" } }] })]), {});
+    assert.deepEqual(out([work(titles[0], { publication_year: 2024 })]), {});
+    assert.deepEqual(out([work(titles[0], { type: "book" })]), {});
+    assert.deepEqual(out([work(titles[0], { citation_normalized_percentile: null })]), {});
+    assert.deepEqual(topDecileWorks([work(titles[0])], "", dec2026), {});
+  });
+  it("leaves out rows with a repeated title, a missing year or a year more than one away", () => {
+    const works = topDecileWorks([work(titles[0])], "Z Garcia", dec2026);
+    const row = { title: titles[0], year: 2015 };
+    assert.deepEqual(topDecileForPapers([row, row], works), [null, null]);
+    assert.deepEqual(topDecileForPapers([{ ...row, year: "" }], works), [null]);
+    assert.deepEqual(topDecileForPapers([{ ...row, year: 2017 }], works), [null]);
+    assert.deepEqual(topDecileForPapers([row], null), [null]);
+    assert.deepEqual(topDecileForPapers([{ title: "constructor", year: 2015 }], works), [null]);
+  });
+  it("cleans the profile name", () => {
+    assert.equal(cleanProfileName("Ada Lovelace, PhD (she/her)"), "Ada Lovelace");
+    assert.equal(cleanProfileName(null), "");
   });
 });

@@ -4001,6 +4001,19 @@ body[data-su-theme="dark"] .su-floating-tooltip {
   background: #e6f4ea;
   border-radius: 4px;
 }
+.su-top-decile-badge {
+  box-sizing: border-box;
+  padding: 3px 6px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  color: #0d652d;
+  background: #e6f4ea;
+  border-radius: 6px;
+}
+body[data-su-theme="dark"] .su-top-decile-badge { background: #1e3a2e; color: #81c995; }
 body[data-su-theme="dark"] .su-citation-spike-badge { background: #1e3a2e; color: #81c995; }
 /* Compare authors button */
 .su-compare-authors-row {
