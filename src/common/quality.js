@@ -344,6 +344,9 @@ export function compileQualityIndex(settings, extra = {}) {
     noteAlias(quartiles, name, q);
   }
 
+  // key -> the entry's own title (before the first "|"). The CORE portal searches titles, not the other names a row
+  // carries, so the "Check at the source" search asks for this one.
+  const coreTitles = new Map();
   for (const line of parseLines(settings.qualityCoreRanks || "")) {
     const idx = line.lastIndexOf(",");
     if (idx <= 0 || idx >= line.length - 1) continue;
@@ -352,6 +355,12 @@ export function compileQualityIndex(settings, extra = {}) {
     if (!name || !rank || !VALID_CORE.test(rank)) continue;
     addSynonymsToMap(core, name, rank);
     noteAlias(core, name, rank);
+    const title = name.split("|")[0].trim();
+    for (const syn of name.split("|")) {
+      coreTitles.set(normalizeVenueName(syn), title);
+      const head = subtitleHead(syn);
+      if (head && !coreTitles.has(head)) coreTitles.set(head, title);
+    }
   }
 
   for (const line of parseLines(settings.qualityCcfRanks || "")) {
@@ -401,7 +410,7 @@ export function compileQualityIndex(settings, extra = {}) {
   const eraMap = new Map();
   for (const entry of era) eraMap.set(entry, "listed");
 
-  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles };
+  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles };
 }
 
 
@@ -780,6 +789,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
     if (b.metadata && BADGE_SOURCE_BY_KIND[b.kind]) {
       b.metadata.venueShown = venueShown;
       b.metadata.venueMatched = nearMatch[b.kind]?.key || (b.kind === "core" && coreAliasKey) || v;
+      if (b.kind === "core") b.metadata.listTitle = qIndex.coreTitles?.get(b.metadata.venueMatched) || "";
     }
     if (nearMatch[b.kind] && b.metadata) {
       // Vetted: the venue is a full SCImago title, so findBestMatchEntry has already ruled out every other known
@@ -1058,10 +1068,10 @@ const SOURCE_SITE_NAMES = {
 };
 
 // Lists whose site has a search address that was checked to show the venue. The others get the list's page.
-// CORE wants every word to appear, in any order, so "and" is left out: its titles write it as "and" or as "&".
+// CORE wants every word to appear, in any order, so punctuation and "and" are left out: its titles write "and" or "&".
 const SOURCE_SEARCHES = {
   core: (venue) => {
-    const words = venue.replace(/&|\band\b/gi, " ").replace(/\s+/g, " ").trim();
+    const words = venue.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").replace(/\band\b/g, " ").replace(/\s+/g, " ").trim();
     return words && `https://portal.core.edu.au/conf-ranks/?search=${encodeURIComponent(words)}&by=all&source=all`;
   },
 };
@@ -1069,7 +1079,7 @@ const SOURCE_SEARCHES = {
 /**
  * Pure: the "Check at the source" link for one badge, or null where there is no page to name (no sourceUrl, the
  * reader's own list, an imported JCR file). `search` says whether it searches for the venue or opens the list's page.
- * Only the venue goes into the address: the list entry the badge matched, else the venue Scholar showed.
+ * Only the venue goes into the address: the title of the list entry the badge matched, else the venue Scholar showed.
  */
 export function sourceCheckLink(badge) {
   const kind = badge?.kind;
@@ -1077,7 +1087,7 @@ export function sourceCheckLink(badge) {
   const site = SOURCE_SITE_NAMES[kind];
   if (!site || !/^https:\/\//.test(page || "")) return null;
   const m = badge.metadata || {};
-  const venue = String(m.nearMatch || m.venueMatched || m.venueShown || m.venueRead || "").trim();
+  const venue = String(m.listTitle || m.nearMatch || m.venueMatched || m.venueShown || m.venueRead || "").trim();
   const searchUrl = venue ? SOURCE_SEARCHES[kind]?.(venue) : "";
   return searchUrl
     ? { href: searchUrl, search: true, text: `Check at the source: search ${site} for this venue` }

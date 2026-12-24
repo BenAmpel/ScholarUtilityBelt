@@ -359,7 +359,7 @@ try {
       await (await tab)?.close().catch(() => {});
       await p.bringToFront();
       const opened = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
-      await p.keyboard.press("Tab");
+      await p.locator(".su-badge-tooltip .su-badge-differs-options:visible").first().focus();
       await p.keyboard.press("Enter");
       const options = await opened;
       await options?.waitForLoadState().catch(() => {});

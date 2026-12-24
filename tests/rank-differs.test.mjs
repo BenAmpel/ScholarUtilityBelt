@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { rankDiffersText, renderRankDiffers, renderWrongMatchLink, sourceCheckLink, BADGE_SOURCES, LIST_EDITIONS } = await import("../src/common/quality.js");
+const { rankDiffersText, renderRankDiffers, renderWrongMatchLink, sourceCheckLink, compileQualityIndex, qualityBadgesForVenue, BADGE_SOURCES, LIST_EDITIONS } = await import("../src/common/quality.js");
 
 class El {
   constructor(tag) { this.tag = tag; this.children = []; this.className = ""; this.textContent = ""; this.attrs = {}; this.listeners = {}; this.hidden = false; this.focused = false; }
@@ -174,13 +174,13 @@ describe("Check at the source", () => {
     assert.equal(near.href, search("near%20entry"));
     assert.equal(near.text, "Check at the source: search CORE for this venue");
     assert.equal(sourceCheckLink(withVenue("core", { venueShown: "Shown Name", venueMatched: "matched name" })).href, search("matched%20name"));
-    assert.equal(sourceCheckLink(withVenue("core", { venueShown: "Shown Name" })).href, search("Shown%20Name"));
+    assert.equal(sourceCheckLink(withVenue("core", { venueShown: "Shown Name" })).href, search("shown%20name"));
   });
 
   it("encodes accents, ampersands and URL characters, and leaves out \"and\" and \"&\"", () => {
     const href = sourceCheckLink(withVenue("core", { venueShown: "Revue  Fran\u00e7aise & Android and C#?=1" })).href;
-    assert.equal(href, search("Revue%20Fran%C3%A7aise%20Android%20C%23%3F%3D1"));
-    assert.equal(new URL(href).searchParams.get("search"), "Revue Fran\u00e7aise Android C#?=1");
+    assert.equal(href, search("revue%20fran%C3%A7aise%20android%20c%201"));
+    assert.equal(new URL(href).searchParams.get("search"), "revue fran\u00e7aise android c 1");
     assert.deepEqual([...new URL(href).searchParams.keys()], ["search", "by", "source"]);
   });
 
@@ -206,5 +206,19 @@ describe("Check at the source", () => {
     for (const kind of ["ccf", "custom"]) {
       assert.equal(renderRankDiffers(doc, badge(kind), { onOpenOptions() {} }).all().filter((el) => el.tag === "a").length, 0, kind);
     }
+  });
+
+  it("searches CORE for the matched entry's own title, from the bundled lists, as the page matches them", () => {
+    const read = (f) => readFileSync(new URL(`../src/data/${f}`, import.meta.url), "utf8").trim();
+    const index = compileQualityIndex({ qualityCoreRanks: `${read("core_portal_ranks.csv")}\n${read("core_icore2026.csv")}\n` });
+    const href = (venue) => sourceCheckLink(qualityBadgesForVenue(venue, index).find((b) => b.kind === "core")).href;
+    // Each address below was fetched from the portal and showed the conference.
+    assert.equal(href("Hawaii International Conference on System Sciences"), search("hawaii%20international%20conference%20on%20system%20sciences"));
+    // An alias rule, a match on a row's other name, and a near match.
+    assert.equal(href("ICIS 2024 Proceedings"), search("international%20conference%20on%20information%20systems"));
+    const kdd = search("acm%20international%20conference%20on%20knowledge%20discovery%20data%20mining");
+    assert.equal(href("Proceedings of the 29th ACM SIGKDD Conference on Knowledge Discovery and Data Mining"), kdd);
+    assert.equal(href("ACM International Conference on Knowledge Discovery and Data"), kdd);
+    assert.equal(href("Conference on Neural Information Processing Systems"), search("advances%20in%20neural%20information%20processing%20systems%20was%20nips"));
   });
 });
