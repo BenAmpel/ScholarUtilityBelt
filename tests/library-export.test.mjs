@@ -24,7 +24,7 @@ globalThis.chrome = {
   }
 };
 
-const { buildLibraryExport, importLibraryPayload, parseLibraryFileText } = await import("../src/common/library-import.js");
+const { buildLibraryExport, importLibraryPayload, LIBRARY_EXPORT_NOTE, parseLibraryFileText } = await import("../src/common/library-import.js");
 
 const clear = () => { for (const k of Object.keys(store)) delete store[k]; };
 beforeEach(clear);
@@ -131,10 +131,27 @@ describe("library export", () => {
     store.settings = { askApiKey: fake, scimagoQuartiles: { x: "Q1" } };
     store.customVenueList = { name: "mine", entries: [[fake, "A"]] };
     store.libraryState.strayKey = fake;
+    // The other things a person makes, which the export note says are not in the file.
+    for (const key of ["reviewProjects", "readingQueue", "hiddenPapers", "hiddenVenues", "hiddenAuthors", "watchLists", "searchTranslatorSaved"]) store[key] = [fake];
     const text = await exportText();
     const data = JSON.parse(text);
     assert.deepEqual(Object.keys(data), ["exportedAt", "savedPapers", "libraryState"]);
     assert.deepEqual(Object.keys(data.libraryState).sort(), ["activeCollectionId", "activeSavedSearchId", "collections", "savedSearches", "showDuplicates", "watchedFolders"]);
     assert.equal(text.includes(fake), false);
+  });
+});
+
+describe("library export note", () => {
+  // A new field in the file fails here until the note names it.
+  it("names everything the file holds", async () => {
+    const data = JSON.parse(await exportText());
+    const phrases = { savedPapers: "saved papers, notes, tags", collections: "collections", savedSearches: "saved searches", watchedFolders: "watched folders" };
+    const viewState = ["activeCollectionId", "activeSavedSearchId", "showDuplicates"];
+    const held = [...Object.keys(data), ...Object.keys(data.libraryState)]
+      .filter((k) => !["exportedAt", "libraryState", ...viewState].includes(k));
+    assert.deepEqual(held.sort(), Object.keys(phrases).sort());
+    const [listed] = LIBRARY_EXPORT_NOTE.split("The rest stays in this browser");
+    assert.match(listed, /holds only/);
+    for (const phrase of Object.values(phrases)) assert.ok(listed.includes(phrase), phrase);
   });
 });

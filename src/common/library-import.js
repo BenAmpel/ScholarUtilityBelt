@@ -16,8 +16,9 @@ export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 /** Shown after a backup is written, so the person knows what the file holds before sharing it. */
 export const LIBRARY_EXPORT_NOTE =
-  "Exported JSON: saved papers with notes and tags, collections, saved searches and watched folders. " +
-  "Not included: settings (including your own SJR quartile choices) and imported ranking lists.";
+  "Exported JSON holds only saved papers, notes, tags, collections, saved searches and watched folders. " +
+  "The rest stays in this browser, including review projects, reading queue, hidden items, watch lists, " +
+  "Search translator saves, settings and SJR choices.";
 
 /**
  * The backup file written by both the popup and the Library page. Fields are listed one by one: settings can hold
