@@ -63,6 +63,16 @@ describe("+N panel rows: the two choices", () => {
     assert.doesNotMatch(body, /https?:|scholar\.google|Not available/);
   });
 
+  it("every list kind builds both, with nothing known about the badge; a custom list's name stays out of the report", () => {
+    for (const { kind } of BADGE_SOURCES) {
+      const wrap = renderRowChoices(doc, { kind, text: "My secret list: A" }, { onOpenOptions() {} });
+      assert.ok(link(wrap) && find(wrap, "Rank looks different elsewhere") && find(wrap, "Open Options"), kind);
+    }
+    const custom = renderRowChoices(doc, { kind: "custom", text: "A", metadata: { system: "My secret list" } });
+    assert.match(new URL(link(custom).attrs.href).searchParams.get("body"), /Your own list \(name not sent\)/);
+    assert.doesNotMatch(decodeURIComponent(link(custom).attrs.href), /secret/);
+  });
+
   it("an imported SJR file reports its own year", () => {
     const q = { kind: "quartile", text: "Q1", metadata: { venueShown: "A", venueMatched: "a" } };
     const url = new URL(link(renderRowChoices(doc, q, { meta: { ...meta, quartilesMeta: { year: 2031 } } })).attrs.href);
