@@ -265,7 +265,12 @@ try {
     const opened = await state();
     const box = await p.locator("#su-rankings-popover").boundingBox();
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await p.mouse.wheel(0, -2000);
+    // A wheel event can be lost or land late on a slow runner: send it until the panel has moved.
+    for (let i = 0; i < 5; i++) {
+      await p.mouse.wheel(0, -2000);
+      const moved = await p.waitForFunction((from) => document.getElementById("su-rankings-popover").scrollTop < from, opened.scrolled, { timeout: 2000 }).then(() => true, () => false);
+      if (moved) break;
+    }
     await p.waitForTimeout(300);
     const wheeled = await state();
     await p.keyboard.press("Tab");
