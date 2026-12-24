@@ -36,6 +36,8 @@ for (const scheme of ["light", "dark"]) {
     hits: [{ paperId: "p1", queryKey: "y", kind: "exact", via: "doi", page: 1, rank: 5, resultTitle: "Deep learning" }] }] } }));
   await audit("https://scholar.google.com/scholar?hl=en&q=x", "results with coverage check open", true, scheme, async (pg) => { await pg.locator("button.su-tools-toggle").click(); await pg.locator("button.su-coverage-open").click(); await pg.waitForTimeout(600); });
   await sw.evaluate(() => chrome.storage.local.remove("coverageChecks"));
+  // The "+N" panel with one row's choices and note open.
+  await audit("https://scholar.google.com/scholar?hl=en&q=x", "results with +N panel open", true, scheme, async (pg) => { await pg.locator(".gs_r .su-badge-more").first().click(); await pg.locator(".su-row-choices-toggle").first().click(); await pg.locator(".su-rankings-popover .su-badge-differs-toggle").first().click(); await pg.waitForTimeout(600); });
   await audit("https://scholar.google.com/citations?user=FIXTURE&hl=en", "profile", true, scheme);
   await audit("https://scholar.google.com/citations?view_op=view_citation&hl=en&user=eEcALuEAAAAJ&citation_for_view=eEcALuEAAAAJ:0EnyYjriUFMC", "article", true, scheme);
   for (const pg of ["options/options.html", "library/library.html", "popup/popup.html", "library/tenure-packet.html?sample=1"]) await audit(`chrome-extension://${id}/src/${pg}`, pg.includes("tenure") ? "report" : pg.split("/")[0], false, scheme);

@@ -63,6 +63,7 @@
   let listWithEdition;
   let renderWrongMatchLink;
   let renderRankDiffers;
+  let renderRowChoices;
   let compileCustomVenueIndex;
   let addVenueToStoredList;
   let buildAddToListControl;
@@ -248,6 +249,7 @@
       renderBadgeExplanation,
       renderWrongMatchLink,
       renderRankDiffers,
+      renderRowChoices,
       listWithEdition,
       citationSpikeDecision
     } = quality);
@@ -3827,6 +3829,10 @@
   function extensionVersion() {
     try { return chrome.runtime?.getManifest?.()?.version || ""; } catch { return ""; }
   }
+  /** What the popover and the "+N" rows know beyond the badge: imported file years, and the version for a report. */
+  function badgeSourceMeta(state) {
+    return { quartilesMeta: state?.quartilesMeta, jcrMeta: state?.jcrMeta, extensionVersion: extensionVersion() };
+  }
   function createBadgeTooltip(badge, sourceMeta) {
     if (!badge.metadata) return null;
     const tooltip = document.createElement("div");
@@ -4431,6 +4437,40 @@
     panel.appendChild(heading);
     const list = document.createElement("ul");
     list.className = "su-rankings-popover-list";
+    const meta = badgeSourceMeta(state);
+    // Under the "+N" button when it fits, else above. When neither side is tall enough (a row's choices are open), the
+    // larger side, or the whole window if that is too small, capped and scrolling inside.
+    const place = () => {
+      const scrolled = panel.scrollTop;
+      panel.style.maxHeight = "";
+      // Measured from the left edge: further right, a fixed box would wrap narrower than it will be.
+      panel.style.left = "8px";
+      const r = trigger.getBoundingClientRect();
+      const w = panel.offsetWidth || 300;
+      const h = panel.offsetHeight || 200;
+      panel.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
+      const roomBelow = window.innerHeight - 8 - (r.bottom + 6);
+      const roomAbove = r.top - 6 - 8;
+      let below = h <= roomBelow;
+      let top = below ? r.bottom + 6 : r.top - h - 6;
+      if (!below && h > roomAbove) {
+        below = roomBelow >= roomAbove;
+        const room = Math.max(roomBelow, roomAbove);
+        const roomy = room >= 240;
+        top = roomy && below ? r.bottom + 6 : 8;
+        panel.style.maxHeight = `${roomy ? room : window.innerHeight - 16}px`;
+      }
+      panel.style.top = `${top}px`;
+      panel.style.transformOrigin = below ? "top left" : "bottom left";
+      panel.scrollTop = scrolled;
+    };
+    // Place the panel again at once, then scroll inside it (never the window) to what was opened.
+    const onToggle = (shown, control) => {
+      place();
+      if (shown.hidden) return;
+      const end = shown.offsetTop + shown.offsetHeight + 8;
+      if (end > panel.scrollTop + panel.clientHeight) panel.scrollTop = Math.min(control.offsetTop - 6, end - panel.clientHeight);
+    };
     for (const b of badgesList) {
       const li = document.createElement("li");
       const tag = document.createElement("span");
@@ -4440,17 +4480,18 @@
       src.className = "su-rankings-popover-source";
       src.textContent = rankingSourceLine(b, state) || b.metadata?.system || "";
       li.append(tag, src);
+      const choices = renderRowChoices?.(document, b, {
+        meta,
+        onOpenOptions: () => chrome.runtime.sendMessage({ action: "openOptionsPage" }),
+        onToggle
+      });
+      if (choices) li.appendChild(choices);
       list.appendChild(li);
     }
     panel.appendChild(list);
     panel.hidden = false;
-    const r = trigger.getBoundingClientRect();
-    const w = panel.offsetWidth || 300;
-    const h = panel.offsetHeight || 200;
-    panel.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
-    const below = r.bottom + 6 + h <= window.innerHeight - 8;
-    panel.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
-    panel.style.transformOrigin = below ? "top left" : "bottom left";
+    panel.scrollTop = 0;
+    place();
     trigger.setAttribute("aria-expanded", "true");
     trigger.setAttribute("aria-controls", panel.id);
     const onDocClick = (ev) => {
@@ -4461,12 +4502,28 @@
       if (ev.key === "Escape") {
         ev.stopPropagation();
         closeBadgePopover({ focusTrigger: true });
-      } else if (ev.key === "Tab" && (panel.contains(document.activeElement) || document.activeElement === panel)) {
-        // Nothing in the panel takes focus: put focus back on the trigger, and the Tab itself then moves on from there.
-        closeBadgePopover({ focusTrigger: true });
+      } else if (ev.key === "Tab" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        const active = document.activeElement;
+        if (active !== panel && !panel.contains(active)) return;
+        // Only what is shown now; moved by hand so links are reached in every browser.
+        const stops = [...panel.querySelectorAll("button, a[href]")].filter((el) => el.getClientRects().length);
+        const from = active === panel ? (ev.shiftKey ? 0 : -1) : stops.indexOf(active);
+        const next = stops[from + (ev.shiftKey ? -1 : 1)];
+        if (next) {
+          ev.preventDefault();
+          next.focus();
+        } else {
+          // Past either end: close, put focus on the trigger, and let the Tab move on from there.
+          closeBadgePopover({ focusTrigger: true });
+        }
       }
     };
-    const onScroll = () => closeBadgePopover();
+    // The page moved under the panel: close it, without scrolling back, and do not drop keyboard focus.
+    const onScroll = () => {
+      const hadFocus = panel.contains(document.activeElement);
+      closeBadgePopover();
+      if (hadFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
     openBadgePopover = { panel, trigger, onDocClick, onKey, onScroll };
     document.addEventListener("click", onDocClick, true);
     document.addEventListener("keydown", onKey, true);
@@ -4728,7 +4785,7 @@
         }
         // Add tooltip with metrics if metadata is available
         if (b.metadata) {
-          const tooltip = createBadgeTooltip(b, { quartilesMeta: state.quartilesMeta, jcrMeta: state.jcrMeta, extensionVersion: extensionVersion() });
+          const tooltip = createBadgeTooltip(b, badgeSourceMeta(state));
           if (tooltip) {
             span.appendChild(tooltip);
             span.style.position = "relative";

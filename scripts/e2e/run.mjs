@@ -179,6 +179,112 @@ try {
   await p.waitForTimeout(200);
   const popAfter = await p.evaluate(() => ({ hidden: document.getElementById("su-rankings-popover")?.hidden, focus: document.activeElement?.classList.contains("su-badge-more"), expanded: document.activeElement?.getAttribute("aria-expanded") }));
   check("+N opens every ranking with its source (and year where the list has one); Esc closes it and returns focus", !!pop && pop.length > 0 && pop.every((t) => /: /.test(t)) && pop.some((t) => /\d{4}/.test(t)) && popAfter.hidden && popAfter.focus && popAfter.expanded === "false", JSON.stringify({ pop, popAfter }));
+  // The same two choices on each "+N" row, by keyboard, in a tall window and a short one.
+  for (const height of [900, 420]) {
+    await p.setViewportSize({ width: 1400, height });
+    await more.evaluate((b) => b.scrollIntoView({ block: "center" }));
+    await p.waitForTimeout(300);
+    await more.focus();
+    const scrollBefore = await p.evaluate(() => scrollY);
+    await p.keyboard.press("Enter");
+    const requests = [];
+    const seen = (r) => requests.push(r.url());
+    ctx.on("request", seen);
+    const active = () => p.evaluate(() => { const a = document.activeElement; return { text: a?.textContent, name: a?.getAttribute("aria-label") || "", inPanel: !!a?.closest("#su-rankings-popover") }; });
+    const tabTo = async (text) => { for (let i = 0; i < 30; i++) { await p.keyboard.press("Tab"); const a = await active(); if (a.text === text || !a.inPanel) return a; } return {}; };
+    const toggle = await tabTo("Wrong or different?");
+    await p.keyboard.press("Enter");
+    const differs = await tabTo("Rank looks different elsewhere");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(300);
+    const open = await p.evaluate(() => {
+      const panel = document.getElementById("su-rankings-popover");
+      const note = document.getElementById(document.activeElement?.getAttribute("aria-controls") || "");
+      const box = panel.getBoundingClientRect();
+      const first = note?.querySelector("p")?.getBoundingClientRect();
+      const report = panel.querySelector(".su-row-choices-body:not([hidden]) .su-badge-report a");
+      return {
+        shown: !panel.hidden && !!note && !note.hidden && first.height > 0,
+        inView: !!first && first.top >= box.top && first.bottom <= box.bottom,
+        github: !!note?.querySelector("a") || /github/i.test(note?.textContent || ""),
+        inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
+        box: [box.top, box.bottom, innerHeight, box.left, box.right, innerWidth].map(Math.round),
+        issue: report ? new URL(report.href).searchParams.get("body") : "",
+        href: report?.href || "",
+        scrollY,
+      };
+    });
+    ctx.off("request", seen);
+    await p.keyboard.press("Escape");
+    const closed = await p.evaluate(() => document.getElementById("su-rankings-popover").hidden && document.activeElement?.classList.contains("su-badge-more") && document.activeElement.getAttribute("aria-expanded") === "false");
+    check(`"+N" rows: keyboard reaches "Rank looks different elsewhere" inside a ${height}px window; the note has no GitHub link, nothing is requested; Esc returns to +N`,
+      /: .+, /.test(toggle.name || "") && !!differs.name && open.shown && open.inView && !open.github && open.inside && open.scrollY === scrollBefore && !requests.length && closed === true,
+      JSON.stringify({ toggle, differs, open: { ...open, issue: undefined, href: undefined }, requests, closed, scrollBefore }));
+    check(`"+N" row's "Wrong journal matched?" carries the venue, list, edition and version, and no page URL or query (${height}px)`,
+      /Scholar shows: (?!Not available)./.test(open.issue) && /Matched in the list: (?!Not available)./.test(open.issue) && /Edition: (?!Not available)./.test(open.issue) && /Extension version: \d/.test(open.issue) && !/scholar\.google|sleep\+deprivation|sleep deprivation working/i.test(decodeURIComponent(open.href)),
+      open.issue.replace(/\n+/g, " | "));
+  }
+  // Tab past either end closes the panel and moves on from the +N button.
+  for (const [key, times] of [["Shift+Tab", 1], ["Tab", 40]]) {
+    await more.focus();
+    await p.keyboard.press("Enter");
+    let hidden = false;
+    for (let i = 0; i < times && !hidden; i++) {
+      await p.keyboard.press(key);
+      hidden = await p.evaluate(() => document.getElementById("su-rankings-popover").hidden);
+    }
+    const left = await p.evaluate(() => { const a = document.activeElement; const m = document.querySelector(".gs_r .su-badge-more"); return a === m || a === document.body ? "" : m.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING ? "after" : "before"; });
+    check(`${key} past the end of the "+N" panel closes it and moves focus on from the button`, hidden && left === (key === "Tab" ? "after" : "before"), JSON.stringify({ hidden, left }));
+  }
+  // The last row (the impact factor) in a short window: the panel has to scroll inside, and doing so must not close it.
+  {
+    await p.setViewportSize({ width: 1400, height: 420 });
+    await more.evaluate((b) => b.scrollIntoView({ block: "center" }));
+    await p.waitForTimeout(300);
+    await more.focus();
+    await p.keyboard.press("Enter");
+    const scrollBefore = await p.evaluate(() => scrollY);
+    const row = p.locator("#su-rankings-popover li").last();
+    await row.locator(".su-row-choices-toggle").focus();
+    await p.keyboard.press("Enter");
+    await row.locator(".su-badge-differs-toggle").focus();
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(200);
+    const state = () => p.evaluate(() => {
+      const panel = document.getElementById("su-rankings-popover");
+      const box = panel.getBoundingClientRect();
+      const li = panel.querySelector("li:last-child");
+      const within = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= box.top && r.bottom <= box.bottom; };
+      return {
+        open: !panel.hidden, row: li.querySelector(".su-rankings-popover-source").textContent,
+        scrolled: panel.scrollTop, inside: box.top >= 0 && box.bottom <= innerHeight, scrollY,
+        toggle: within(li.querySelector(".su-badge-differs-toggle")), end: within(li.querySelector(".su-badge-differs-note button")),
+        focus: document.activeElement?.textContent,
+      };
+    });
+    const opened = await state();
+    const box = await p.locator("#su-rankings-popover").boundingBox();
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // A wheel event can be lost or land late on a slow runner: send it until the panel has moved.
+    for (let i = 0; i < 5; i++) {
+      await p.mouse.wheel(0, -2000);
+      const moved = await p.waitForFunction((from) => document.getElementById("su-rankings-popover").scrollTop < from, opened.scrolled, { timeout: 2000 }).then(() => true, () => false);
+      if (moved) break;
+    }
+    await p.waitForTimeout(300);
+    const wheeled = await state();
+    await p.keyboard.press("Tab");
+    await p.waitForTimeout(300);
+    const tabbed = await state();
+    check('"+N" last row at 420px: the panel scrolls inside to show the note, and wheel and Tab keep it open',
+      /Impact Factor/.test(opened.row) && opened.open && opened.inside && opened.scrolled > 0 && opened.toggle && opened.end && opened.scrollY === scrollBefore
+        && wheeled.open && wheeled.scrolled < opened.scrolled && tabbed.open && tabbed.focus === "Open Options" && tabbed.end && tabbed.scrollY === scrollBefore,
+      JSON.stringify({ opened, wheeled, tabbed, scrollBefore }));
+    await p.keyboard.press("Escape");
+    // Leave the pointer off the result titles, so no hover affects the checks that follow.
+    await p.mouse.move(1, 1);
+    await p.setViewportSize({ width: 1400, height: 900 });
+  }
   // The badge popover's two choices, by keyboard, in a short window too: the note explains in place, with no GitHub link
   // and no request, and the grown popover stays inside the window.
   for (const height of [900, 420]) {

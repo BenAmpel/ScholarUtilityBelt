@@ -1028,7 +1028,8 @@ export function rankDiffersText(badge) {
     out.push("The edition of the list behind this badge is not recorded. Lists are revised, so another copy can differ.");
   } else {
     const list = ANNUAL_LISTS.has(kind) ? "a yearly list" : "a list that is revised from time to time";
-    out.push(`This badge comes from one edition of ${list}, named under Edition above. A newer or older edition can differ.`);
+    // The note is shown where there is an Edition row and where there is none (the "+N" panel): point at neither.
+    out.push(`This badge comes from one edition of ${list}. A newer or older edition can differ.`);
   }
   if (kind === "quartile") {
     out.push("SJR ranks a journal in each subject category. The badge shows the best of those quartiles.");
@@ -1092,6 +1093,54 @@ export function renderRankDiffers(doc, badge, { onOpenOptions, onToggle } = {}) 
   }
   wrap.appendChild(toggle);
   wrap.appendChild(note);
+  return wrap;
+}
+
+let rowChoicesSeq = 0;
+
+/**
+ * The two popover choices for one row of the "+N" panel, behind one quiet "Wrong or different?" toggle so that several
+ * rows stay calm. `meta` is what renderWrongMatchLink gets from the badge popover. Each control's accessible name adds
+ * the badge and list, because every row repeats the visible labels. `onToggle(shown, control)` runs after something is
+ * shown or hidden, so the caller can place the panel again. Null for badges that are not from a ranking list.
+ */
+export function renderRowChoices(doc, badge, { meta = {}, onOpenOptions, onToggle } = {}) {
+  const info = explainBadge(badge, meta);
+  if (!info || !doc?.createElement) return null;
+  const name = (el) => el.setAttribute("aria-label", `${el.textContent}: ${badge.text}, ${info.list}`);
+  const wrap = doc.createElement("div");
+  wrap.className = "su-row-choices";
+  const toggle = doc.createElement("button");
+  toggle.setAttribute("type", "button");
+  toggle.className = "su-row-choices-toggle";
+  toggle.textContent = "Wrong or different?";
+  const body = doc.createElement("div");
+  body.className = "su-row-choices-body";
+  body.id = `su-row-choices-${++rowChoicesSeq}`;
+  body.hidden = true;
+  name(toggle);
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", body.id);
+  toggle.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggle.focus?.();
+    body.hidden = !body.hidden;
+    toggle.setAttribute("aria-expanded", body.hidden ? "false" : "true");
+    onToggle?.(body, toggle);
+  });
+  const report = renderWrongMatchLink(doc, badge, meta);
+  name(report.children[0]);
+  let differs = null;
+  differs = renderRankDiffers(doc, badge, { onOpenOptions, onToggle: () => onToggle?.(differs, differs.children[0]) });
+  const [differsToggle, note] = differs.children;
+  name(differsToggle);
+  const options = onOpenOptions ? note.children[note.children.length - 1] : null;
+  if (options) name(options);
+  body.appendChild(report);
+  body.appendChild(differs);
+  wrap.appendChild(toggle);
+  wrap.appendChild(body);
   return wrap;
 }
 
