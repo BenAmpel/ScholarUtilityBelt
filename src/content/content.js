@@ -997,7 +997,10 @@
     externalFetchFailures += 1;
   }
   // 3: works carry OpenAlex's fwci, and title matches cached under the old loose rule are dropped.
-  const OPENALEX_CACHE_VERSION = 3;
+  // 4: works carry their type and field-year citation percentile. Version 3 matches are still right, so those are
+  //    refreshed by OpenAlex ID (free) instead of searched for again (paid from the daily allowance).
+  const OPENALEX_CACHE_VERSION = 4;
+  const OPENALEX_MATCH_VERSION = 3;
   const OPENALEX_RATE_LIMIT_TTL_MS = 15 * 60 * 1000;
   let externalSignalCache = null;
   let externalSignalSaveTimer = null;
@@ -1375,7 +1378,13 @@
       hostVenue: work?.host_venue?.display_name || work?.primary_location?.source?.display_name || "",
       hostVenueId: work?.host_venue?.id || work?.primary_location?.source?.id || work?.locations?.[0]?.source?.id || "",
       countsByYear: Array.isArray(work?.counts_by_year) ? work.counts_by_year : [],
-      citedByPercentileYear: work?.cited_by_percentile_year?.min ?? null,
+      type: work.type || "",
+      citationPercentile: Number.isFinite(work?.citation_normalized_percentile?.value)
+        ? {
+            value: work.citation_normalized_percentile.value,
+            top10: work.citation_normalized_percentile.is_in_top_10_percent
+          }
+        : null,
       fwci: Number.isFinite(work?.fwci) ? work.fwci : null,
       oaStatus: String(work?.open_access?.oa_status || "").toLowerCase() || null,
       authors,
@@ -1512,13 +1521,19 @@
   async function fetchOpenAlexWorkForPaper(paper, authorName) {
     if (!paper) return null;
     const cacheKey = buildOpenAlexKeyForPaper(paper);
+    let matchedId = "";
     if (cacheKey) {
       const cached = getExternalSignalEntry(cacheKey, "openalex");
+      if (cached?.data?.openalexCacheVersion >= OPENALEX_MATCH_VERSION) matchedId = cached.data.openalexId || "";
       if (cached?.data && cached.data.openalexCacheVersion >= OPENALEX_CACHE_VERSION) return cached.data || null;
       const inflight = openalexWorkInFlight.get(cacheKey);
       if (inflight) return await inflight;
     }
     const fetchPromise = (async () => {
+      if (matchedId) {
+        const refreshed = await fetchOpenAlexWorkById(matchedId);
+        if (refreshed) return refreshed;
+      }
       const doiCandidate = paper.doi || paper.url || "";
       const doi = normalizeDoi(doiCandidate);
       if (looksLikeDoi(doi)) {
@@ -7845,7 +7860,7 @@
    *
    * p-index: Pham, Wu & Wang (2024, JCR) — avg citation percentile rank.
    * OWPI: Abbas (2011) weighting by author position.
-   * FWCI: Field-Weighted Citation Impact — avg percentile / 50 (1.0 = world avg).
+   * FWCI: Field-Weighted Citation Impact — mean of OpenAlex's per-work fwci (1.0 = world avg).
    */
   async function computePIndex(stats) {
     if (!stats || stats.pIndexStatus === "loading" || stats.pIndexStatus === "done") return;
@@ -7918,8 +7933,8 @@
         apiCalls++;
       } catch { continue; }
       if (!oaWork) continue;
-      // FWCI from OpenAlex's per-work fwci; the citation percentile feeds the top-10% share.
-      fwciWorks.push({ fwci: oaWork.fwci, percentile: oaWork.citedByPercentileYear });
+      // FWCI and the top-10% share, both from OpenAlex's per-work values.
+      fwciWorks.push(oaWork);
       // Open Access rollup
       if (oaWork.oaStatus) {
         oaCounts[oaWork.oaStatus] = (oaCounts[oaWork.oaStatus] || 0) + 1;
@@ -7965,6 +7980,7 @@
     stats.fwciMedian = fwciSummary.fwciMedian;
     stats.fwciArticles = fwciSummary.fwciArticles;
     stats.top10Share = fwciSummary.top10Share;
+    stats.top10Assessed = fwciSummary.top10Assessed;
     // Open Access breakdown (gold / green / hybrid / bronze / closed)
     if (oaTotal >= 3) {
       const open = (oaCounts.gold || 0) + (oaCounts.green || 0) + (oaCounts.hybrid || 0) + (oaCounts.bronze || 0) + (oaCounts.diamond || 0);
@@ -8313,9 +8329,9 @@
         good: "Compare with h-index: h5 ≈ h suggests impact is current, not legacy."
       },
       top10Share: {
-        formula: "Share of papers with citation percentile ≥ 90 in their field-year (OpenAlex).",
-        description: "Fraction of output in the top decile of comparable papers.",
-        good: "World baseline is 10%. &gt; 20% = strong; &gt; 30% = exceptional."
+        formula: "Papers among the 10% most cited of the same subfield, type and publication year / papers assessed (OpenAlex).",
+        description: "Counts citations in the publication year and the next three, so papers from the last three years are not assessed yet. Books, chapters and preprints are left out.",
+        good: "World baseline is 10%. Covers the papers shown on this page, and Scholar lists the most cited first, so a short list reads high."
       },
       oaShare: {
         formula: "Open-access publications / OpenAlex-indexed publications.",
@@ -9323,7 +9339,7 @@
       // Top-10% papers share
       if (done && stats.top10Share != null) {
         const tTip = getAuthorStatTooltipHtml("top10Share", stats);
-        metricsItems.push(`<span class="${CLS_METRIC}" data-stat-tooltip="top10Share"><span class="su-stat-label">Top-10% papers:</span> <strong>${stats.top10Share}%</strong><span class="su-author-stat-tooltip">${tTip}</span></span>`);
+        metricsItems.push(`<span class="${CLS_METRIC}" data-stat-tooltip="top10Share"><span class="su-stat-label">Top-10% papers:</span> <strong>${stats.top10Share}% of ${stats.top10Assessed}</strong><span class="su-author-stat-tooltip">${tTip}</span></span>`);
       }
       // Open access share
       if (done && stats.oaBreakdown) {
