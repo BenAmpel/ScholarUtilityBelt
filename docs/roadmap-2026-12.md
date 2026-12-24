@@ -19,7 +19,7 @@ These are real, but a one-line fix would be the wrong fix.
 | Pro features wait up to 3 s for the entitlement answer while the worker allows 8 s before its offline fallback. | Changes start-up order. | Draw free features at once, use the cached entitlement, and add Pro controls when the answer comes. |
 | The graph monitor does not send the user's OpenAlex key, and its batch filter uses `ids:` rather than the documented `ids.openalex:`. | Needs a check against the live API. | One shared OpenAlex URL builder for the page and the worker. |
 | Crossref requests send `scholar-extension@local` as the contact address. | Needs a real address the maintainer reads. | Use the project's support address in the `mailto` parameter. |
-| Five CSV writers, two JSON backup formats (the popup's backup leaves out library state). | Code health, not a user-visible failure today. | One CSV writer and one versioned backup format. |
+| Five CSV writers. The popup and the Library page now write the same JSON backup (papers and library state), without a format version. | Code health, not a user-visible failure today. | One CSV writer, and a version field in the backup. |
 | `content.js` is about 16,000 lines and loads author-profile and genealogy code on every search page. | Large refactor. | Split by page type (search, author, article, review) and load the rest when it is first used. Do it after the tests above exist. |
 
 ## New features, ranked

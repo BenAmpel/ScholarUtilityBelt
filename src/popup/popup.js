@@ -1,5 +1,5 @@
 import { getSavedPapers, getSettings, setSettings } from "../common/storage.js";
-import { importLibraryPayload, parseLibraryFileText } from "../common/library-import.js";
+import { buildLibraryExport, importLibraryPayload, LIBRARY_EXPORT_NOTE, parseLibraryFileText } from "../common/library-import.js";
 import { describeImportSummary } from "../common/library-merge.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { normalizeThemeChoice, watchPageTheme } from "../common/theme.js";
@@ -39,13 +39,9 @@ document.getElementById("openOptions").addEventListener("click", () => {
 });
 
 document.getElementById("exportJson").addEventListener("click", async () => {
-  const saved = await getSavedPapers();
-  const payload = {
-    exportedAt: new Date().toISOString(),
-    savedPapers: saved
-  };
+  const payload = await buildLibraryExport();
   downloadText(`scholar-utility-belt-${Date.now()}.json`, JSON.stringify(payload, null, 2));
-  setHint("Exported JSON.");
+  setHint(LIBRARY_EXPORT_NOTE);
 });
 
 document.getElementById("importJson").addEventListener("change", async (e) => {
