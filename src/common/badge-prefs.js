@@ -208,7 +208,9 @@ export function badgeTooltip(badge, meta = {}) {
   let body;
   switch (kind) {
     case "quartile":
-      body = `${listLabel(kind, meta)}: ${gradeOf(badge)}, the best quartile across the journal's subject categories`;
+      body = m.userCorrected
+        ? `Your correction: ${gradeOf(badge)}. ${listLabel(kind, meta)} lists ${m.listQuartile}`
+        : `${listLabel(kind, meta)}: ${gradeOf(badge)}, the best quartile across the journal's subject categories`;
       break;
     case "jcr": {
       const measure = String(m.system || "").replace(/^JCR\s+/, "") || "indicator";

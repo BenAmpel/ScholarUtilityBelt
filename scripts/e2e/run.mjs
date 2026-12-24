@@ -416,6 +416,144 @@ try {
   await sw.evaluate(() => chrome.storage.local.remove("seenPapers"));
   await p.close();
 
+  // Your own SJR quartile: set and undone by keyboard from the note, applied at once in every tab, nothing requested.
+  {
+    const url = "https://scholar.google.com/scholar?hl=en&q=sleep+deprivation+working+memory";
+    // Lookups answer here, as they would online, so they are cached and a redraw has no reason to ask again.
+    const openAlex = (route) => {
+      const u = new URL(route.request().url());
+      const title = u.searchParams.get("search") || "A work";
+      const year = Number((u.searchParams.get("filter") || "").match(/\d{4}/)?.[0]) || 2020;
+      const id = `W${[...title + u.pathname].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)}`;
+      const work = { id: `https://openalex.org/${id}`, display_name: title, publication_year: year, authorships: [], counts_by_year: [{ year, cited_by_count: 1 }], cited_by_count: 1, primary_location: { source: { id: "https://openalex.org/S1", display_name: "A source" } } };
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(u.pathname === "/works" ? { results: [work] } : work) });
+    };
+    await ctx.route("https://api.openalex.org/**", openAlex);
+    const other = await ctx.newPage();
+    await other.goto(url);
+    await other.waitForSelector(".gs_r .su-quartile", { timeout: 20000 });
+    const u = await ctx.newPage();
+    await u.goto(url);
+    await u.waitForSelector(".gs_r .su-quartile", { timeout: 20000 });
+    await u.waitForTimeout(2500);
+    const optionsPage = await ctx.newPage();
+    await optionsPage.goto(`chrome-extension://${extId}/src/options/options.html`);
+    await optionsPage.waitForSelector("#qualityQuartiles", { state: "attached", timeout: 10000 });
+    await optionsPage.waitForTimeout(1500);
+    await u.bringToFront();
+    const row = u.locator(".gs_r.gs_or").first();
+    const badge = row.locator(".su-quality > .su-quartile");
+    const listQ = await badge.evaluate((b) => b.firstChild.textContent);
+    const otherQ = listQ === "Q4" ? "Q3" : "Q4";
+    const stored = () => sw.evaluate(async () => (await chrome.storage.local.get("settings")).settings?.qualityQuartiles || "");
+    const otherBadges = () => row.evaluate((r) => [...r.querySelectorAll(".su-quality > .su-badge:not(.su-quartile)")].map((b) => b.firstChild?.textContent).join("|"));
+    const badgesBefore = await otherBadges();
+    const requests = [];
+    const seen = (r) => { if (!r.url().startsWith("chrome-extension:")) requests.push(r.url()); };
+    ctx.on("request", seen);
+    const hitsBefore = scholarHits.length;
+    const tabTo = async (match) => {
+      for (let i = 0; i < 25; i++) {
+        await u.keyboard.press("Tab");
+        if (await u.evaluate(match.fn, match.arg)) return true;
+      }
+      return false;
+    };
+    const read = () => u.evaluate(() => {
+      const r = document.querySelector(".gs_r.gs_or");
+      const b = r.querySelector(".su-quality > .su-quartile");
+      const tip = b?.querySelector(".su-badge-tooltip");
+      const a = document.activeElement;
+      return {
+        text: b?.firstChild?.textContent, mark: b ? getComputedStyle(b, "::after").content : "",
+        open: b?.getAttribute("aria-expanded"), status: tip?.querySelector(".su-quartile-fix-status")?.textContent || "",
+        focus: a?.textContent, inNote: !!a?.closest(".su-badge-tooltip"), shown: !!a && a.getBoundingClientRect().height > 0,
+        report: decodeURIComponent(tip?.querySelector(".su-badge-report a")?.href || ""),
+      };
+    });
+    await badge.evaluate((b) => { b.scrollIntoView({ block: "center" }); b.focus(); });
+    await u.keyboard.press("Enter");
+    await tabTo({ fn: () => document.activeElement?.textContent === "Rank looks different elsewhere" });
+    await u.keyboard.press("Enter");
+    await tabTo({ fn: (q) => document.activeElement?.getAttribute("data-q") === q, arg: otherQ });
+    await u.keyboard.press("Enter");
+    await u.waitForFunction(() => document.activeElement?.classList.contains("su-quartile-fix-undo"), null, { timeout: 15000 }).catch(() => {});
+    await u.waitForTimeout(800);
+    const set = await read();
+    const setText = await stored();
+    check("your own quartile: set by keyboard, marked, note reopened with focus on Undo",
+      set.text === otherQ && /yours/.test(set.mark) && set.open === "true" && set.inNote && set.shown && set.focus === `Undo: use SJR's ${listQ}`
+        && set.status === `Your correction: ${otherQ}. SJR 2024 lists ${listQ}. Saved in this browser only.` && setText.endsWith(`,${otherQ}`),
+      JSON.stringify({ ...set, report: undefined, setText }));
+    check("the report link keeps the list's rank, and the venue's other badges are unchanged",
+      set.report.includes(listQ) && !set.report.includes(otherQ) && await otherBadges() === badgesBefore, set.report.replace(/\n+/g, " | "));
+    await other.waitForFunction((q) => document.querySelector(".gs_r .su-quality > .su-quartile.su-badge-corrected")?.firstChild?.textContent === q, otherQ, { timeout: 10000 }).catch(() => {});
+    const otherTab = await other.locator(".gs_r.gs_or").first().locator(".su-quality > .su-quartile.su-badge-corrected").count();
+    const boxAfter = await optionsPage.locator("#qualityQuartiles").inputValue();
+    check("the correction shows in another Scholar tab and in an open Options page", otherTab === 1 && boxAfter === setText, JSON.stringify({ otherTab, boxAfter }));
+    await u.keyboard.press("Enter");
+    await u.waitForFunction(() => document.activeElement?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 }).catch(() => {});
+    await u.waitForTimeout(800);
+    const undone = await read();
+    const undoneText = await stored();
+    check("your own quartile: one keystroke undoes it, with focus on the list's value",
+      undone.text === listQ && undone.mark === "none" && undone.open === "true" && undone.inNote && undone.shown && undone.focus === listQ && undoneText === "",
+      JSON.stringify({ ...undone, report: undefined, undoneText }));
+    ctx.off("request", seen);
+    check("setting and undoing a quartile requests nothing", !requests.length && scholarHits.length === hitsBefore, JSON.stringify([...new Set(requests)].slice(0, 5)));
+    // Options with unsaved edits: a correction made meanwhile survives the save.
+    await optionsPage.bringToFront();
+    await optionsPage.evaluate(() => { const box = document.getElementById("qualityQuartiles"); box.value = "Journal Typed In Options,Q2"; box.dispatchEvent(new Event("input", { bubbles: true })); });
+    await u.bringToFront();
+    // Switching tabs may have closed the popover: open it and its note again.
+    await badge.evaluate((b) => { b.blur(); b.focus(); });
+    if (await badge.getAttribute("aria-expanded") !== "true") await u.keyboard.press("Enter");
+    if (await badge.locator(".su-badge-differs-toggle").getAttribute("aria-expanded") !== "true") await badge.locator(".su-badge-differs-toggle").click();
+    await badge.locator(`button[data-q="${otherQ}"]`).focus();
+    await u.keyboard.press("Enter");
+    await u.waitForFunction(() => document.activeElement?.classList.contains("su-quartile-fix-undo"), null, { timeout: 15000 }).catch(() => {});
+    const row1 = await stored();
+    await optionsPage.bringToFront();
+    await optionsPage.click("#saveTop");
+    await optionsPage.waitForTimeout(1000);
+    const merged = await stored();
+    check("Options saved over a correction made meanwhile keeps both", merged === `Journal Typed In Options,Q2\n${row1}` && await optionsPage.locator("#qualityQuartiles").inputValue() === merged, JSON.stringify(merged));
+    await optionsPage.close();
+    await other.close();
+    // The same from a "+N" row, for a reader whose rows lead with other lists.
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get("settings"); await chrome.storage.local.set({ settings: { ...settings, qualityQuartiles: "", primaryRankings: ["if"] } }); });
+    await u.bringToFront();
+    await u.waitForFunction(() => (document.querySelector(".gs_r .su-badge-more")?.dataset.kinds || "").split(" ").includes("quartile"), null, { timeout: 15000 }).catch(() => {});
+    const inPanel = () => u.evaluate(() => {
+      const a = document.activeElement;
+      const li = a?.closest("#su-rankings-popover li");
+      const tag = li?.querySelector(".su-quartile");
+      return { text: tag?.textContent, corrected: !!tag?.classList.contains("su-badge-corrected"), focus: a?.textContent, shown: !!a && a.getBoundingClientRect().height > 0 };
+    });
+    await row.locator(".su-badge-more").evaluate((b) => { b.scrollIntoView({ block: "center" }); b.focus(); });
+    await u.keyboard.press("Enter");
+    const li = u.locator("#su-rankings-popover li", { has: u.locator(".su-quartile") });
+    await li.locator(".su-row-choices-toggle").focus();
+    await u.keyboard.press("Enter");
+    await li.locator(".su-badge-differs-toggle").focus();
+    await u.keyboard.press("Enter");
+    await li.locator(`button[data-q="${otherQ}"]`).focus();
+    await u.keyboard.press("Enter");
+    await u.waitForFunction(() => document.activeElement?.classList.contains("su-quartile-fix-undo"), null, { timeout: 15000 }).catch(() => {});
+    const panelSet = await inPanel();
+    await u.keyboard.press("Enter");
+    await u.waitForFunction(() => document.activeElement?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 }).catch(() => {});
+    const panelUndone = await inPanel();
+    check('your own quartile from a "+N" row: set and undone by keyboard, the panel reopened with focus in it',
+      panelSet.text === otherQ && panelSet.corrected && panelSet.shown && panelSet.focus === `Undo: use SJR's ${listQ}`
+        && panelUndone.text === listQ && !panelUndone.corrected && panelUndone.shown && panelUndone.focus === listQ && await stored() === "",
+      JSON.stringify({ panelSet, panelUndone }));
+    await u.keyboard.press("Escape");
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get("settings"); delete settings.primaryRankings; await chrome.storage.local.set({ settings }); });
+    await u.close();
+    await ctx.unroute("https://api.openalex.org/**", openAlex);
+  }
+
   // 1b. Your own journal list and the Quick read filter.
   await sw.evaluate(() => chrome.storage.local.set({ customVenueList: { name: "Fixture list", uploadedAt: new Date().toISOString(), entries: [["Sleep", "A"], ["Nature", "B"]] } }));
   const q = await ctx.newPage();

@@ -320,6 +320,22 @@ export async function setSettings(next) {
   }
 }
 
+/**
+ * Change settings from their current value: `change(current)` returns the keys to write, or nothing to leave them.
+ * The read and the write happen under one lock, for text that is edited rather than replaced. Unlike setSettings,
+ * a failure is thrown, so the caller can say the change was not saved.
+ */
+export async function updateSettings(change) {
+  await withStorageLock("settings", async () => {
+    const { settings } = await chrome.storage.local.get("settings");
+    const next = change({ ...DEFAULT_SETTINGS, ...(settings || {}) });
+    if (!next) return;
+    // Written on top of what is stored, not of `current`: filled-in defaults would read as changed settings.
+    const merged = { ...(settings || {}), ...next };
+    if (!sameJsonValue(settings || {}, merged)) await chrome.storage.local.set({ settings: merged });
+  });
+}
+
 export async function getSavedPapers() {
   try {
     const { savedPapers } = await chrome.storage.local.get({ savedPapers: {} });

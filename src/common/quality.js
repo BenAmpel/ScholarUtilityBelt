@@ -211,6 +211,115 @@ export function normalizeVhbRank(raw) {
   return m ? m[0] : "";
 }
 
+// ── Your own SJR quartile ────────────────────────────────────────────────────
+// A correction is one `journal,Q2` row in settings.qualityQuartiles, the text of the "Quartiles CSV" box in Options.
+// These helpers change only the rows that name one journal and leave every other line, comment and blank as it was.
+
+/** One row of the Quartiles box as compileQualityIndex reads it, or null for a comment or a line it skips. */
+function quartileRow(line) {
+  const t = String(line || "").trim();
+  if (!t || t.startsWith("#")) return null;
+  const idx = t.lastIndexOf(",");
+  if (idx <= 0 || idx >= t.length - 1) return null;
+  const q = t.slice(idx + 1).trim();
+  if (!/^Q[1-4]$/i.test(q)) return null;
+  return { names: t.slice(0, idx).trim().split("|"), q: q.toUpperCase() };
+}
+
+const namesKey = (row, key) => !!row && row.names.some((n) => normalizeVenueName(n) === key);
+
+/** Journal key -> quartile as the rows in `text` leave it (a later row wins). */
+function quartileRowValues(text) {
+  const out = new Map();
+  for (const line of String(text || "").split("\n")) {
+    const row = quartileRow(line);
+    if (!row) continue;
+    for (const name of row.names) {
+      const key = normalizeVenueName(name);
+      if (key) out.set(key, row.q);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure: `text` with the quartile for `key` set to `quartile`. The last row naming the journal is rewritten in place
+ * when it names nothing else; a row with synonyms (`A|B,Q1`) is left alone and a row of its own goes after it.
+ * Older one-name rows for the same journal are dropped.
+ */
+export function setQuartileRow(text, key, quartile) {
+  const lines = String(text || "").split("\n");
+  const hits = lines.map((line, i) => (namesKey(quartileRow(line), key) ? i : -1)).filter((i) => i >= 0);
+  const single = (i) => quartileRow(lines[i]).names.length === 1;
+  const last = hits.length && single(hits[hits.length - 1]) ? hits[hits.length - 1] : -1;
+  const drop = new Set(hits.filter((i) => i !== last && single(i)));
+  if (last >= 0) {
+    const cr = lines[last].endsWith("\r") ? "\r" : "";
+    lines[last] = `${lines[last].slice(0, lines[last].lastIndexOf(",") + 1)}${quartile}${cr}`;
+  }
+  const kept = lines.filter((_, i) => !drop.has(i)).join("\n");
+  if (last >= 0) return kept;
+  const row = `${key},${quartile}`;
+  if (!kept) return row;
+  return kept.endsWith("\n") ? `${kept}${row}\n` : `${kept}\n${row}`;
+}
+
+/** Pure: `text` without a quartile for `key`. A row with synonyms keeps its other names. */
+export function removeQuartileRow(text, key) {
+  const out = [];
+  for (const line of String(text || "").split("\n")) {
+    const row = quartileRow(line);
+    if (!namesKey(row, key)) { out.push(line); continue; }
+    const names = row.names.filter((n) => normalizeVenueName(n) !== key);
+    if (names.length) out.push(`${names.join("|")}${line.slice(line.lastIndexOf(","))}`);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Pure: what Options should save for the Quartiles box. `base` is the stored text the box started from, `mine` the
+ * box, `theirs` the stored text now. A journal changed in storage meanwhile (a correction or an undo on a Scholar
+ * page) is carried into the box's text unless the box changed that journal too; then the box wins and the journal is
+ * listed in `replaced`.
+ */
+export function mergeQuartileText(base, mine, theirs) {
+  const done = (text) => ({ text, replaced: [] });
+  if (mine === theirs || base === theirs) return done(mine);
+  if (mine === base) return done(theirs);
+  const was = quartileRowValues(base);
+  const have = quartileRowValues(mine);
+  const now = quartileRowValues(theirs);
+  let text = mine;
+  const replaced = [];
+  for (const key of new Set([...was.keys(), ...now.keys()])) {
+    if (was.get(key) === now.get(key)) continue;
+    if (have.get(key) === was.get(key)) text = now.has(key) ? setQuartileRow(text, key, now.get(key)) : removeQuartileRow(text, key);
+    else if (have.get(key) !== now.get(key)) replaced.push(key);
+  }
+  return { text, replaced };
+}
+
+/**
+ * Pure: what the popover can offer for one badge, or null. Only an SJR badge whose matched journal is in the SJR
+ * index itself, so a row never adds a new name to the titles that near matching knows, and only when the venue
+ * matched one entry (changing one of several that agree would take the badge away).
+ */
+export function quartileCorrection(badge, qIndex) {
+  if (badge?.kind !== "quartile") return null;
+  const m = badge.metadata || {};
+  const key = m.venueMatched;
+  if (!key || normalizeVenueName(key) !== key || !qIndex?.listQuartiles?.has(key)) return null;
+  const corrected = !!m.userCorrected;
+  if (!corrected && m.nearMatchCount > 1) return null;
+  const current = String(badge.text || "").toUpperCase();
+  return { key, current, listQuartile: corrected ? m.listQuartile : current, corrected };
+}
+
+/** A badge's text for a list or an export, saying when the quartile is the reader's own. */
+export function badgeLabel(badge) {
+  return badge?.metadata?.userCorrected ? `${badge.text} (your correction)` : badge?.text;
+}
+
 export function compileQualityIndex(settings, extra = {}) {
   const ft50 = new Set();
   const utd24 = new Set();
@@ -334,7 +443,10 @@ export function compileQualityIndex(settings, extra = {}) {
     }
   }
 
-  for (const line of parseLines(settings.qualityQuartiles || "")) {
+  const ownRows = parseLines(settings.qualityQuartiles || "");
+  // The imported or bundled index as it stands before the reader's rows, so a correction can name the list's value.
+  const listQuartiles = ownRows.length ? new Map(quartiles) : quartiles;
+  for (const line of ownRows) {
     const idx = line.lastIndexOf(",");
     if (idx <= 0 || idx >= line.length - 1) continue;
     const name = line.slice(0, idx).trim();
@@ -410,7 +522,14 @@ export function compileQualityIndex(settings, extra = {}) {
   const eraMap = new Map();
   for (const entry of era) eraMap.set(entry, "listed");
 
-  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles };
+  const quartileOverrides = new Map(); // venue -> the list's quartile, where a row of the reader's differs
+  if (ownRows.length) {
+    for (const [key, value] of listQuartiles) {
+      const own = quartiles.get(key);
+      if (own && own.toUpperCase() !== value.toUpperCase()) quartileOverrides.set(key, value.toUpperCase());
+    }
+  }
+  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, listQuartiles, quartileOverrides };
 }
 
 
@@ -789,6 +908,11 @@ export function qualityBadgesForVenue(venue, qIndex) {
     if (b.metadata && BADGE_SOURCE_BY_KIND[b.kind]) {
       b.metadata.venueShown = venueShown;
       b.metadata.venueMatched = nearMatch[b.kind]?.key || (b.kind === "core" && coreAliasKey) || v;
+      const listed = b.kind === "quartile" && qIndex.quartileOverrides?.get(b.metadata.venueMatched);
+      if (listed) {
+        // The value is the reader's: do not credit SCImago with it.
+        Object.assign(b.metadata, { userCorrected: true, listQuartile: listed, system: `Your correction: ${b.text}. SCImago Journal Rank lists ${listed}` });
+      }
       if (b.kind === "core") b.metadata.listTitle = qIndex.coreTitles?.get(b.metadata.venueMatched) || "";
     }
     if (nearMatch[b.kind] && b.metadata) {
@@ -988,7 +1112,8 @@ export function renderWrongMatchLink(doc, badge, meta = {}) {
     // A user's own list name stays out of a public issue.
     listName: badge.kind === "custom" ? "Your own list (name not sent)" : info.list,
     edition: info.edition,
-    rank: badge.text || m.rank || m.quartile || "",
+    // A quartile the reader set stays here: the report carries the list's own.
+    rank: (m.userCorrected ? m.listQuartile : badge.text || m.rank || m.quartile) || "",
     extensionVersion: meta.extensionVersion || "",
   });
   const wrap = doc.createElement("div");
@@ -1096,12 +1221,84 @@ export function sourceCheckLink(badge) {
 
 let rankNoteSeq = 0;
 
+// A click inside the popover must not reach Scholar's row behind it.
+function onClick(button, action) {
+  button.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Safari and Firefox on a Mac do not focus a clicked button; Escape and focusout need the focus in here.
+    button.focus?.();
+    action();
+  });
+}
+
+/**
+ * "Set your own quartile" inside the note: Q1 to Q4 for this journal, and one button back to the list's value.
+ * `correction` is quartileCorrection()'s answer plus `year` (of the SJR file) and `onChoose(quartile or null)`,
+ * which saves it and may return a promise.
+ */
+function renderQuartileFix(doc, { key, current, listQuartile, corrected, year, onChoose }) {
+  const list = `SJR ${year || LIST_EDITIONS.quartile.edition}`;
+  const make = (tag, className, textContent) => {
+    const node = doc.createElement(tag);
+    node.className = className;
+    if (textContent) node.textContent = textContent;
+    return node;
+  };
+  const wrap = make("div", "su-quartile-fix");
+  const status = make("p", "su-quartile-fix-status", corrected
+    ? `Your correction: ${current}. ${list} lists ${listQuartile}. Saved in this browser only.`
+    : `If ${current} looks wrong, set your own quartile for this journal. It is saved in this browser only.`);
+  status.id = `su-quartile-fix-${++rankNoteSeq}`;
+  const failed = make("p", "su-quartile-fix-error", "Could not save. Reload the page and try again.");
+  failed.setAttribute("role", "alert");
+  failed.hidden = true;
+  const choose = async (quartile) => {
+    failed.hidden = true;
+    try {
+      await onChoose(quartile);
+    } catch {
+      failed.hidden = false;
+    }
+  };
+  const button = (textContent, label, action) => {
+    const b = make("button", "", textContent);
+    b.setAttribute("type", "button");
+    b.setAttribute("aria-label", label);
+    b.setAttribute("aria-describedby", status.id);
+    onClick(b, action);
+    return b;
+  };
+  const group = make("div", "su-quartile-fix-choices");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", `Your quartile for ${key}`);
+  group.appendChild(make("span", "su-quartile-fix-label", "Your quartile:"));
+  for (const quartile of ["Q1", "Q2", "Q3", "Q4"]) {
+    // Choosing the list's own value is the same as undoing.
+    const b = button(quartile, `${quartile} for ${key}`, () => {
+      if (quartile !== current) choose(quartile === listQuartile ? null : quartile);
+    });
+    b.setAttribute("data-q", quartile);
+    b.setAttribute("aria-pressed", quartile === current ? "true" : "false");
+    group.appendChild(b);
+  }
+  wrap.appendChild(status);
+  wrap.appendChild(group);
+  if (corrected) {
+    const undo = button(`Undo: use SJR's ${listQuartile}`, `Undo: use SJR's ${listQuartile} for ${key}`, () => choose(null));
+    undo.className = "su-quartile-fix-undo";
+    wrap.appendChild(undo);
+  }
+  wrap.appendChild(failed);
+  return wrap;
+}
+
 /**
  * The "Rank looks different elsewhere" button and the note it shows, built with DOM APIs only. `onOpenOptions` adds an
  * "Open Options" button to the note; `onToggle` runs after the note is shown or hidden, so the caller can place the
  * popover again. Null for badges that are not from a ranking list.
  */
-export function renderRankDiffers(doc, badge, { onOpenOptions, onToggle } = {}) {
+export function renderRankDiffers(doc, badge, { onOpenOptions, onToggle, correction } = {}) {
   const sentences = rankDiffersText(badge);
   if (!sentences.length || !doc?.createElement) return null;
   const wrap = doc.createElement("div");
@@ -1133,19 +1330,14 @@ export function renderRankDiffers(doc, badge, { onOpenOptions, onToggle } = {}) 
     a.addEventListener("click", (e) => e.stopPropagation());
     note.appendChild(a);
   }
-  // A click inside the popover must not reach Scholar's row behind it.
-  const onClick = (button, action) => button.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    // Safari and Firefox on a Mac do not focus a clicked button; Escape and focusout need the focus in here.
-    button.focus?.();
-    action();
-  });
   onClick(toggle, () => {
     note.hidden = !note.hidden;
     toggle.setAttribute("aria-expanded", note.hidden ? "false" : "true");
     onToggle?.();
   });
+  // After the source link: check there first, then set your own.
+  const fix = correction ? renderQuartileFix(doc, correction) : null;
+  if (fix) note.appendChild(fix);
   if (onOpenOptions) {
     const open = doc.createElement("button");
     open.setAttribute("type", "button");
@@ -1167,7 +1359,7 @@ let rowChoicesSeq = 0;
  * the badge and list, because every row repeats the visible labels. `onToggle(shown, control)` runs after something is
  * shown or hidden, so the caller can place the panel again. Null for badges that are not from a ranking list.
  */
-export function renderRowChoices(doc, badge, { meta = {}, onOpenOptions, onToggle } = {}) {
+export function renderRowChoices(doc, badge, { meta = {}, onOpenOptions, onToggle, correction } = {}) {
   const info = explainBadge(badge, meta);
   if (!info || !doc?.createElement) return null;
   const name = (el) => el.setAttribute("aria-label", `${el.textContent}: ${badge.text}, ${info.list}`);
@@ -1195,7 +1387,7 @@ export function renderRowChoices(doc, badge, { meta = {}, onOpenOptions, onToggl
   const report = renderWrongMatchLink(doc, badge, meta);
   name(report.children[0]);
   let differs = null;
-  differs = renderRankDiffers(doc, badge, { onOpenOptions, onToggle: () => onToggle?.(differs, differs.children[0]) });
+  differs = renderRankDiffers(doc, badge, { onOpenOptions, correction, onToggle: () => onToggle?.(differs, differs.children[0]) });
   const [differsToggle, note] = differs.children;
   name(differsToggle);
   for (const control of note.children) {
