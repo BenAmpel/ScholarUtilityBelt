@@ -64,6 +64,11 @@
   let renderWrongMatchLink;
   let renderRankDiffers;
   let renderRowChoices;
+  let quartileCorrection;
+  let badgeLabel;
+  let setQuartileRow;
+  let removeQuartileRow;
+  let updateSettings;
   let compileCustomVenueIndex;
   let addVenueToStoredList;
   let buildAddToListControl;
@@ -233,6 +238,7 @@
       uniqTags,
       upsertPaper,
       withStorageLock,
+      updateSettings,
       DEFAULT_SETTINGS
     } = storage);
     // Tell the user once when this tab can no longer save because the extension was updated.
@@ -250,6 +256,10 @@
       renderWrongMatchLink,
       renderRankDiffers,
       renderRowChoices,
+      quartileCorrection,
+      badgeLabel,
+      setQuartileRow,
+      removeQuartileRow,
       listWithEdition,
       citationSpikeDecision
     } = quality);
@@ -651,7 +661,7 @@
       const citations = getCachedAuthorCitationCount(r);
       const velocity = computeVelocity(citations, paper.year) || "";
       const badges = settings.showQualityBadges
-        ? (qualityBadgesForVenue(paper.venue, state.qIndex) || []).map((b) => b.text).join("; ")
+        ? (qualityBadgesForVenue(paper.venue, state.qIndex) || []).map(badgeLabel).join("; ")
         : "";
       rows.push([
         paper.title || "",
@@ -3833,7 +3843,50 @@
   function badgeSourceMeta(state) {
     return { quartilesMeta: state?.quartilesMeta, jcrMeta: state?.jcrMeta, extensionVersion: extensionVersion() };
   }
-  function createBadgeTooltip(badge, sourceMeta) {
+  // ── Your own SJR quartile ──────────────────────────────────────────────────
+  // Saving changes settings, which redraws every row in every tab (storage.onChanged). The redraw removes the open
+  // popover, so the row the choice was made on is remembered and its note is opened again with focus in it.
+  let pendingQuartileFix = null;
+  function quartileFixFor(badge, state, container) {
+    const fix = quartileCorrection?.(badge, state.qIndex);
+    if (!fix) return null;
+    fix.year = state.quartilesMeta?.year;
+    fix.onChoose = async (quartile) => {
+      try {
+        await updateSettings((current) => {
+          const before = current.qualityQuartiles || "";
+          const after = quartile ? setQuartileRow(before, fix.key, quartile) : removeQuartileRow(before, fix.key);
+          if (after === before) return null;
+          pendingQuartileFix = { container, text: after };
+          return { qualityQuartiles: after };
+        });
+      } catch (e) {
+        pendingQuartileFix = null;
+        throw e;
+      }
+    };
+    return fix;
+  }
+  function reopenQuartileNote(container, state) {
+    // Only the redraw made from the saved text: an unrelated redraw that runs first must not use this up.
+    if (pendingQuartileFix?.container !== container || pendingQuartileFix.text !== (state.settings.qualityQuartiles || "")) return;
+    pendingQuartileFix = null;
+    let scope = container.querySelector(".su-quality .su-badge.su-quartile");
+    if (scope) {
+      scope.suOpenPopover?.();
+    } else {
+      // The new value can move the badge behind "+N".
+      const more = container.querySelector(".su-quality .su-badge-more");
+      more?.click();
+      scope = more && openBadgePopover?.panel.querySelector(".su-badge.su-quartile")?.closest("li");
+      scope?.querySelector(".su-row-choices-toggle")?.click();
+    }
+    scope?.querySelector(".su-badge-differs-toggle")?.click();
+    const target = scope?.querySelector(".su-quartile-fix-undo") || scope?.querySelector('.su-quartile-fix button[aria-pressed="true"]');
+    target?.focus({ preventScroll: true });
+  }
+
+  function createBadgeTooltip(badge, sourceMeta, correction) {
     if (!badge.metadata) return null;
     const tooltip = document.createElement("div");
     tooltip.className = "su-badge-tooltip";
@@ -3915,6 +3968,7 @@
       tooltip.appendChild(report);
       tooltip.classList.add("su-badge-tooltip-interactive");
       const differs = renderRankDiffers?.(document, badge, {
+        correction,
         onOpenOptions: () => chrome.runtime.sendMessage({ action: "openOptionsPage" }),
         // The popover grew or shrank: the badge's hover wiring places it again.
         onToggle: () => tooltip.dispatchEvent(new CustomEvent("su-popover-resize"))
@@ -4471,10 +4525,12 @@
       const end = shown.offsetTop + shown.offsetHeight + 8;
       if (end > panel.scrollTop + panel.clientHeight) panel.scrollTop = Math.min(control.offsetTop - 6, end - panel.clientHeight);
     };
+    const host = trigger.closest(".su-quality");
+    const container = host?.closest(".gs_r, tr.gsc_a_tr") || host?.parentElement;
     for (const b of badgesList) {
       const li = document.createElement("li");
       const tag = document.createElement("span");
-      tag.className = `su-badge su-${b.kind}${isTopTierBadge(b) ? " su-badge-top" : ""}`;
+      tag.className = `su-badge su-${b.kind}${isTopTierBadge(b) ? " su-badge-top" : ""}${b.metadata?.userCorrected ? " su-badge-corrected" : ""}`;
       tag.textContent = b.text;
       const src = document.createElement("span");
       src.className = "su-rankings-popover-source";
@@ -4482,6 +4538,7 @@
       li.append(tag, src);
       const choices = renderRowChoices?.(document, b, {
         meta,
+        correction: quartileFixFor(b, state, container),
         onOpenOptions: () => chrome.runtime.sendMessage({ action: "openOptionsPage" }),
         onToggle
       });
@@ -4777,6 +4834,8 @@
         span.className = `su-badge su-${b.kind}${extraClass}`;
         if (!isAuthorProfile && isTopTierBadge(b)) span.classList.add("su-badge-top");
         span.textContent = b.text;
+        // "(yours)" is added by the stylesheet, so the badge's text stays the bare rank for filters and exports.
+        if (b.metadata?.userCorrected) span.classList.add("su-badge-corrected");
         span.title = rankingSourceLine(b, state) || badgeKindTitles[b.kind] || (b.metadata?.system ? `${b.text}: ${b.metadata.system}` : b.text);
         if (b.metadata?.nearMatch) {
           // badgeTooltip already names the near match; the older wording adds it only when that is missing.
@@ -4785,7 +4844,7 @@
         }
         // Add tooltip with metrics if metadata is available
         if (b.metadata) {
-          const tooltip = createBadgeTooltip(b, badgeSourceMeta(state));
+          const tooltip = createBadgeTooltip(b, badgeSourceMeta(state), quartileFixFor(b, state, container));
           if (tooltip) {
             span.appendChild(tooltip);
             span.style.position = "relative";
@@ -4854,6 +4913,7 @@
               }, 250);
             });
             setPopoverOpen = makeBadgePopoverAccessible(span, tooltip, { open: openPopover, close: closePopover });
+            span.suOpenPopover = openPopover;
           }
         }
         root.appendChild(span);
@@ -5954,6 +6014,12 @@
     }
   }
   // --- Quality index session cache helpers ---
+  function onlyQuartilesChanged(changes) {
+    if (!changes.settings || Object.keys(changes).length !== 1) return false;
+    const before = { ...DEFAULT_SETTINGS, ...(changes.settings.oldValue || {}) };
+    const after = { ...DEFAULT_SETTINGS, ...(changes.settings.newValue || {}) };
+    return Object.keys({ ...before, ...after }).every((k) => k === "qualityQuartiles" || JSON.stringify(before[k]) === JSON.stringify(after[k]));
+  }
   async function refreshState(state) {
     // Batch all storage reads into a single call
     const [storageData, persistentLocalCohort, seenData] = await Promise.all([
@@ -6317,6 +6383,7 @@
       getOrCreateSearchActionGrid(container);
     }
     const isRetracted = renderQuality(container, paper, state, isAuthorProfile);
+    reopenQuartileNote(container, state);
     if (!isAuthorProfile) {
       ensureSearchAbstractToggle(container);
     } else {
@@ -6704,6 +6771,7 @@
       venueRow.valueEl.appendChild(anchor);
       renderQuality(venueRow.valueEl, { venue: article.venue, _authorsVenueEl: anchor }, state, false);
       venueRow.valueEl.querySelectorAll(".su-quality").forEach(mark);
+      reopenQuartileNote(venueRow.valueEl, state);
     }
 
     // 2 and 4. Save, Copy BibTeX, Copy RIS, Copy DOI, and the retraction check, under the title.
@@ -16419,7 +16487,9 @@
         }
         newSinceMod.applyNewSinceMarkers(rows, getScholarSearchQuery()).catch(() => {});
       }
-      if (initialRowsForPrefetch.length > 0) {
+      const skipPrefetch = state.skipNextPrefetch;
+      state.skipNextPrefetch = false;
+      if (!skipPrefetch && initialRowsForPrefetch.length > 0) {
         scheduleEmergingPrefetch(initialRowsForPrefetch, state, isAuthorProfile);
       }
       // Smart-rename PDF: build url -> { author, year, title } for onDeterminingFilename in background
@@ -16743,6 +16813,8 @@
               // often after this page has already rendered. Without this, badges stay without Q1/Q2 until a reload.
               const listsChanged = changes.qualityQuartilesIndex || changes.qualityQuartilesMeta || changes.qualityJcrIndex || changes.qualityJcrMeta;
               if (!changes.savedPapers && !changes.settings && !changes.customVenueList && !hiddenChanged && !listsChanged) return;
+              // A quartile correction only changes badges: its redraw must not spend another round of lookups.
+              if (onlyQuartilesChanged(changes)) state.skipNextPrefetch = true;
               await refreshState(state);
               if (changes.settings && state.screened == null) loadScreenedState(state);
               syncDimToggle(state);

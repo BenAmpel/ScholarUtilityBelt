@@ -34,7 +34,8 @@ import {
   compileQualityIndex,
   extractVenueFromAuthorsVenue,
   normalizeVenueName,
-  qualityBadgesForVenue
+  qualityBadgesForVenue,
+  badgeLabel
 } from "../common/quality.js";
 
 function el(id) {
@@ -813,7 +814,7 @@ async function render() {
     const pdfNotes = p.pdfNotes || {};
     const highlightCount = Array.isArray(pdfNotes.highlights) ? pdfNotes.highlights.length : 0;
     const venue = p.venue || extractVenueFromAuthorsVenue(p.authorsVenue);
-    const badges = qs.show ? qualityBadgesForVenue(venue, qs.qIndex).map((b) => b.text) : [];
+    const badges = qs.show ? qualityBadgesForVenue(venue, qs.qIndex).map(badgeLabel) : [];
     const qualityStr = badges.length ? `Quality: ${badges.join(", ")}` : "";
     const notesStr = p.notes ? "Notes: yes" : "";
     const annotStr = highlightCount ? `Highlights: ${highlightCount}` : "";
@@ -1186,7 +1187,7 @@ initLibraryTools({
   setImportStatus,
   getQualityBadges: async (venue) => {
     const qs = await ensureQualityState();
-    return qs.show && venue ? qualityBadgesForVenue(venue, qs.qIndex).map((b) => b.text) : [];
+    return qs.show && venue ? qualityBadgesForVenue(venue, qs.qIndex).map(badgeLabel) : [];
   },
   refresh: () => {
     qualityState = null;
@@ -1204,7 +1205,7 @@ exportUi = createExportUi({
   toRecord: (p, state) => toRecord(p, {
     collections: collectionMap(state),
     venueOf: (paper) => extractVenueFromAuthorsVenue(paper.authorsVenue),
-    badgesOf: (venue) => (qualityState && qualityState.qIndex ? qualityBadgesForVenue(venue, qualityState.qIndex).map((b) => b.text) : [])
+    badgesOf: (venue) => (qualityState && qualityState.qIndex ? qualityBadgesForVenue(venue, qualityState.qIndex).map(badgeLabel) : [])
   })
 });
 initLatexDialog(exportUi, { el, openModal, getSavedPapers, saveCitekeys, copyText });

@@ -19,9 +19,10 @@ import {
   setCustomVenueList,
   setQualityJcrIndex,
   setQualityQuartilesIndex,
-  setSettings
+  setSettings,
+  updateSettings
 } from "../common/storage.js";
-import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, normalizeVenueName } from "../common/quality.js";
+import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, mergeQuartileText, normalizeVenueName } from "../common/quality.js";
 import { RANKING_PREFS_KEY, normalizePrefs, rankingPrefChoices } from "../common/badge-prefs.js";
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataText } from "../common/gzip-fetch.js";
@@ -298,6 +299,7 @@ async function load() {
   el("qualityVhbRanks").value = s.qualityVhbRanks || "";
   el("qualityFnegeRanks").value = s.qualityFnegeRanks || "";
   el("qualityQuartiles").value = s.qualityQuartiles || "";
+  quartilesBase = el("qualityQuartiles").value;
   el("qualityCoreRanks").value = s.qualityCoreRanks || "";
   el("qualityCcfRanks").value = s.qualityCcfRanks || "";
   el("scimagoYear").value = String(new Date().getFullYear() - 1);
@@ -732,7 +734,7 @@ async function handleSave() {
     authorStatsVisible[kind] = input ? input.checked : true;
   }
   const qualityCustomFlags = await computeQualityCustomFlags();
-  await setSettings({
+  const fields = {
     ...qualityCustomFlags,
     theme: el("theme").value || "auto",
     badgePalette: el("badgePalette").value || "soft",
@@ -790,14 +792,48 @@ async function handleSave() {
     qualityQuartiles: el("qualityQuartiles").value,
     qualityCoreRanks: el("qualityCoreRanks").value,
     qualityCcfRanks: el("qualityCcfRanks").value
-  });
+  };
+  // The Quartiles box is also written from Scholar pages ("set your own quartile"), so it is merged with what is
+  // stored now instead of replacing it.
+  let merged = null;
+  try {
+    await updateSettings((current) => {
+      merged = mergeQuartileText(quartilesBase, fields.qualityQuartiles, boxText(current.qualityQuartiles));
+      return { ...fields, qualityQuartiles: merged.text };
+    });
+  } catch {
+    setStatus("Could not save. Reload this page and try again.");
+    return;
+  }
+  quartilesBase = merged.text;
+  if (el("qualityQuartiles").value === fields.qualityQuartiles) el("qualityQuartiles").value = merged.text;
   // Turning the top-2% panel off deletes its saved choices ("Not this person", picks).
   if (!el("top2pctPanel").checked) {
     try { await chrome.storage.local.remove("suTop2pctPicks"); } catch { /* nothing saved */ }
   }
-  setStatus("Saved.");
+  setStatus(merged.replaced.length
+    ? `Saved. A quartile set on a Scholar page while this page was open was replaced by the text here: ${merged.replaced.join(", ")}.`
+    : "Saved.");
   markClean();
 }
+
+// What the Quartiles box started from: the stored text at load, at the last save, or at the last refresh.
+let quartilesBase = "";
+// A textarea reports line breaks as "\n", so stored text is compared the same way.
+function boxText(text) {
+  return String(text || "").replace(/\r\n?/g, "\n");
+}
+// A correction or an undo made on a Scholar page shows here at once, unless the box has unsaved edits (those are
+// merged when saved).
+chrome.storage?.onChanged?.addListener?.((changes, area) => {
+  const box = el("qualityQuartiles");
+  if (area !== "local" || !changes.settings?.newValue || !box || box.value !== quartilesBase) return;
+  const stored = boxText(changes.settings.newValue.qualityQuartiles);
+  if (stored === quartilesBase) return;
+  box.value = stored;
+  quartilesBase = stored;
+  if (snapshot) snapshot = JSON.stringify({ ...JSON.parse(snapshot), qualityQuartiles: stored });
+});
 
 el("save")?.addEventListener("click", handleSave);
 el("saveTop")?.addEventListener("click", handleSave);

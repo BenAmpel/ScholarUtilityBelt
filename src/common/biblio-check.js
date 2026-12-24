@@ -7,7 +7,7 @@
 // venue quality indexes). It reports what those datasets contain and nothing
 // else. It has no list of "predatory" venues and makes no such claim.
 
-import { isPreprintVenue, qualityBadgesForVenue } from "./quality.js";
+import { badgeLabel, isPreprintVenue, qualityBadgesForVenue } from "./quality.js";
 
 export const MAX_INPUT_CHARS = 2_000_000;
 export const MAX_ENTRIES = 3000;
@@ -483,12 +483,12 @@ export function checkReferences(entries, ctx = {}) {
     if (preprint) flags.push(`preprint server (${preprint})`);
     if (dup) flags.push(`possible duplicate of entry ${dup.of} (${dup.reason})`);
     if (venueStatus === "unparsed") flags.push("venue not read");
-    const tierBadges = badges.filter((b) => TIER_KINDS.has(b.kind)).map((b) => b.text);
+    const tierBadges = badges.filter((b) => TIER_KINDS.has(b.kind)).map(badgeLabel);
     return {
       ...e,
       retraction,
       venueStatus,
-      badges: badges.map((b) => ({ kind: b.kind, text: b.text, system: b.metadata?.system || "" })),
+      badges: badges.map((b) => ({ kind: b.kind, text: badgeLabel(b), system: b.metadata?.system || "" })),
       tierBadges,
       listed: tierBadges.length > 0,
       preprint,

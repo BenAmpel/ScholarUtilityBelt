@@ -101,7 +101,7 @@ describe("+N panel rows: the two choices", () => {
 
   it("content.js builds both the popover and the rows from one source meta", () => {
     const js = readFileSync(new URL("../src/content/content.js", import.meta.url), "utf8");
-    assert.match(js, /createBadgeTooltip\(b, badgeSourceMeta\(state\)\)/);
+    assert.match(js, /createBadgeTooltip\(b, badgeSourceMeta\(state\), quartileFixFor\(b, state, container\)\)/);
     assert.match(js, /const meta = badgeSourceMeta\(state\);/);
     assert.match(js, /renderRowChoices\?\.\(document, b, \{/);
   });
