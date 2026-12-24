@@ -283,6 +283,7 @@ async function ensureQualityState() {
     show: !!s.showQualityBadges,
     qIndex: compileQualityIndex(s, {
       quartilesIndex: quartiles.index || {},
+      quartilesMeta: quartiles.meta,
       jcrIndex: jcr.index || {},
       impactIndex
     }),

@@ -190,7 +190,7 @@ describe("the control in the note", () => {
   const choicesFor = (text, onChoose) => {
     const idx = compile(text);
     const b = sjr(q.qualityBadgesForVenue("Management Science", idx));
-    const differs = q.renderRankDiffers(doc, b, { onOpenOptions() {}, correction: { ...q.quartileCorrection(b, idx), year: 2024, onChoose } });
+    const differs = q.renderRankDiffers(doc, b, { onOpenOptions() {}, correction: { ...q.quartileCorrection(b, idx), meta: { year: 2024 }, onChoose } });
     const [, body] = differs.children;
     const fix = body.children.find((c) => c.className === "su-quartile-fix");
     return { body, fix, buttons: fix.all().filter((n) => n.tag === "button"), text: fix.all().map((n) => n.textContent) };

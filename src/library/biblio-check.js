@@ -50,6 +50,7 @@ async function buildContext() {
   ]);
   const qIndex = compileQualityIndex(settings, {
     quartilesIndex: quartiles.index || {},
+    quartilesMeta: quartiles.meta,
     jcrIndex: jcr.index || {},
     vhbIndex,
     impactIndex,

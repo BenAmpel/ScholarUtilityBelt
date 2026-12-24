@@ -788,6 +788,32 @@ try {
   check("Options lists where each badge comes from, with edition, source and entry counts", sources.length === 13 && badCounts.length === 0 && missingEdSrc.length === 0, sources.map((r) => `${r[0]} ${entries(r)}`).join("; "));
   await o.close();
 
+  // Importing an SJR export says which year is in use and how it differs from the built-in list, also after a reload.
+  // The journals are invented; the reader's own row for one of them must not be counted.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get("settings"); await chrome.storage.local.set({ settings: { ...(settings || {}), qualityQuartiles: "Invented Journal Of Testing,Q4" } }); });
+  const s = await ctx.newPage();
+  await s.goto(`chrome-extension://${extId}/src/options/options.html`);
+  const summary = () => s.locator("#scimagoMeta").textContent();
+  const summaryMatches = async (re) => {
+    await s.waitForFunction((src) => new RegExp(src).test(document.getElementById("scimagoMeta").textContent), re.source, { timeout: 15000 }).catch(() => {});
+    return re.test(await summary());
+  };
+  const sjrFile = (name, header) => ({ name, mimeType: "text/csv", buffer: Buffer.from(`Title;SJR Best Quartile${header}\nMIS Quarterly: Management Information Systems;Q4\nInvented Journal Of Testing;Q1\n`) });
+  // First with the built-in file unreadable: the import still succeeds and no count is stated.
+  await s.evaluate(() => { const real = window.fetch; window.fetch = (u, ...rest) => (/scimago_2024/.test(String(u)) ? Promise.reject(new Error("unreadable")) : real(u, ...rest)); });
+  await s.setInputFiles("#importScimagoFile", sjrFile("journals.csv", ""));
+  const unread = await summaryMatches(/year not recorded\. It could not be compared/);
+  check("Options imports an SJR file and states no count when the built-in list cannot be read", unread && !/different quartile/.test(await summary()), await summary());
+  await s.reload();
+  await s.setInputFiles("#importScimagoFile", sjrFile("journals.csv", ";Total Docs. (2023)"));
+  const expected = /your imported SCImago file, 2023\. Compared with the built-in 2024 list, 1 journal has a different quartile, 1 is new and [0-9,]+ built-in journals are not in this list\./;
+  check("Options says the year in use and how many journals differ from the built-in list", await summaryMatches(expected), await summary());
+  await s.reload();
+  check("Options still says it after a reload", await summaryMatches(expected), await summary());
+  await s.click("#clearScimagoQuartiles");
+  check("Options says no SJR list is loaded after Clear", await summaryMatches(/^No SJR list is loaded\./), await summary());
+  await s.close();
+
   // 4. The extension's own pages load without errors.
   for (const pg of ["src/options/options.html", "src/library/library.html", "src/popup/popup.html"]) {
     const x = await ctx.newPage();
