@@ -3850,7 +3850,7 @@
   function quartileFixFor(badge, state, container) {
     const fix = quartileCorrection?.(badge, state.qIndex);
     if (!fix) return null;
-    fix.year = state.quartilesMeta?.year;
+    fix.meta = state.quartilesMeta;
     fix.onChoose = async (quartile) => {
       try {
         await updateSettings((current) => {
@@ -6110,6 +6110,7 @@
       ]);
       state.qIndex = compileQualityIndex(state.settings, {
         quartilesIndex: state.quartilesIndex,
+        quartilesMeta: state.quartilesMeta,
         jcrIndex: state.jcrIndex,
         vhbIndex,
         impactIndex,

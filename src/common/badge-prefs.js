@@ -5,7 +5,7 @@
 // split; content.js draws it. Editions and list names come from the one table in quality.js (LIST_EDITIONS /
 // BADGE_SOURCES), so a year is never typed twice.
 
-import { BADGE_SOURCES, LIST_EDITIONS } from "./quality.js";
+import { BADGE_SOURCES, LIST_EDITIONS, quartileListYear } from "./quality.js";
 
 /** Key inside the settings object (settings.primaryRankings) holding the user's ordered list of system ids. */
 export const RANKING_PREFS_KEY = "primaryRankings";
@@ -188,9 +188,10 @@ export function splitBadges(badges, prefs) {
 function listLabel(kind, meta) {
   const sys = rankingSystems().find((s) => s.id === kind);
   let year = sys?.year ?? null;
-  if (kind === "quartile" && meta?.quartilesMeta?.year) year = meta.quartilesMeta.year;
+  if (kind === "quartile") year = quartileListYear(meta?.quartilesMeta);
   if (kind === "jcr" && meta?.jcrMeta?.year) year = meta.jcrMeta.year;
   const name = kind === "jcr" ? "Journal Citation Reports" : kind === "h5" ? "Google Scholar Metrics" : sys?.source || "";
+  if (kind === "quartile" && !year) return `${name} (year not recorded)`;
   return year ? `${name} ${year}` : name;
 }
 

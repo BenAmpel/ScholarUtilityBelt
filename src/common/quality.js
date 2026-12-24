@@ -320,6 +320,181 @@ export function badgeLabel(badge) {
   return badge?.metadata?.userCorrected ? `${badge.text} (your correction)` : badge?.text;
 }
 
+export function parseCsv(text) {
+  // Minimal CSV parser (quotes + delimiter detection). Returns { headers, rows }.
+  const lines = String(text || "")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/g)
+    .filter((l) => l.trim().length > 0);
+  if (!lines.length) return { headers: [], rows: [] };
+
+  const headerLine = lines[0];
+  const delims = [",", ";", "\t"];
+  let delim = ",";
+  let best = -1;
+  for (const d of delims) {
+    const c = (headerLine.match(new RegExp(`\\${d}`, "g")) || []).length;
+    if (c > best) {
+      best = c;
+      delim = d;
+    }
+  }
+
+  const parseLine = (line) => {
+    const out = [];
+    let cur = "";
+    let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === "\"") {
+          const next = line[i + 1];
+          if (next === "\"") {
+            cur += "\"";
+            i++;
+          } else {
+            inQ = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else {
+        if (ch === "\"") inQ = true;
+        else if (ch === delim) {
+          out.push(cur);
+          cur = "";
+        } else cur += ch;
+      }
+    }
+    out.push(cur);
+    return out.map((s) => String(s || "").trim());
+  };
+
+  const headers = parseLine(lines[0]);
+  const rows = [];
+  for (const line of lines.slice(1)) {
+    rows.push(parseLine(line));
+  }
+  return { headers, rows };
+}
+
+// ── SCImago (SJR) files ─────────────────────────────────────────────────────
+
+// meta.source of the list that ships with the extension (sw.js tests for the same text).
+const BUNDLED_QUARTILES_SOURCE = "SCImago Journal Rank (CSV export)";
+export const isBundledQuartiles = (meta) => meta?.source === BUNDLED_QUARTILES_SOURCE;
+
+/**
+ * The year of the SJR list in use, as text; null when an imported list does not record one. The bundled list, and a
+ * missing meta, give the bundled edition.
+ */
+export function quartileListYear(meta) {
+  if (meta?.year) return String(meta.year);
+  return !meta || isBundledQuartiles(meta) ? LIST_EDITIONS.quartile.edition : null;
+}
+
+function quartileListName(meta) {
+  const year = quartileListYear(meta);
+  return `${LIST_EDITIONS.quartile.label}${year ? ` ${year}` : " (year not recorded)"}`;
+}
+
+// Two rows for one name keep the better quartile, as scripts/build_scimago_quartiles.py does.
+function keepBest(map, name, quartile) {
+  const had = map.get(name);
+  if (!had || quartile < had) map.set(name, quartile);
+}
+
+/**
+ * Header and data rows of a SCImago export as { index, rowCount, year }, or null without Title and Best Quartile
+ * columns. `year` comes from the "Total Docs. (2024)" header ("(3years)" is another column) and is null without one.
+ */
+export function scimagoFromRows(headers, rows) {
+  const norm = headers.map((h) => String(h || "").trim().toLowerCase());
+  const idxTitle = norm.findIndex((h) => h === "title" || h.includes("journal title"));
+  const idxBest = norm.findIndex((h) => h.includes("best quartile"));
+  if (idxTitle < 0 || idxBest < 0) return null;
+
+  const years = new Set(norm.map((h) => h.match(/^total docs\.?\s*\(\s*((?:19|20)\d\d)\s*\)$/)?.[1]).filter(Boolean));
+  const best = new Map();
+  let rowCount = 0;
+  for (const row of rows) {
+    const title = String(row[idxTitle] || "").trim();
+    const quartile = String(row[idxBest] || "").trim().toUpperCase();
+    if (!title || !/^Q[1-4]$/.test(quartile)) continue;
+    keepBest(best, normalizeVenueName(title), quartile);
+    rowCount++;
+  }
+  return { index: Object.fromEntries(best), rowCount, year: years.size === 1 ? Number([...years][0]) : null };
+}
+
+export function parseScimagoCsv(text) {
+  if (!String(text || "").trim()) return { index: {}, rowCount: 0, year: null };
+  const { headers, rows } = parseCsv(String(text).trim());
+  const parsed = scimagoFromRows(headers, rows);
+  if (!parsed) throw new Error("CSV missing columns: Title and Best Quartile.");
+  return parsed;
+}
+
+/** The year in an export's file name ("scimagojr 2024.csv"), or null when there is none or it is not clear which. */
+export function scimagoFileYear(filename) {
+  const name = String(filename || "").toLowerCase();
+  const years = new Set(name.match(/(?<!\d)(?:1999|20\d\d)(?!\d)/g));
+  if (years.size === 1) return Number([...years][0]);
+  const after = name.match(/scimagojr[\s_-]*(1999|20\d\d)(?!\d)/);
+  return after ? Number(after[1]) : null;
+}
+
+// Both lists under today's venue names. A name is normalized until it stops changing, so a key stored already
+// normalized and the same key from the bundled file always meet.
+function byVenueName(index) {
+  const map = new Map();
+  for (const [key, quartile] of Object.entries(index || {})) {
+    let name = normalizeVenueName(key);
+    for (let next = normalizeVenueName(name); next !== name; next = normalizeVenueName(name)) name = next;
+    if (name) keepBest(map, name, quartile);
+  }
+  return map;
+}
+
+/**
+ * An imported index against the bundled file ({ index, meta }): journals with a different quartile, journals only in
+ * the import and bundled journals the import lacks. Throws when the bundled file holds no list.
+ */
+export function compareQuartileLists(imported, bundled) {
+  const mine = byVenueName(imported);
+  const theirs = byVenueName(bundled?.index);
+  if (!theirs.size) throw new Error("The built-in list is empty.");
+  let changed = 0;
+  let added = 0;
+  for (const [name, quartile] of mine) {
+    if (!theirs.has(name)) added++;
+    else if (theirs.get(name) !== quartile) changed++;
+  }
+  return { year: quartileListYear(bundled.meta), changed, added, absent: theirs.size - (mine.size - added) };
+}
+
+/** The sentences Options shows about the list in use. `comparison` is null when it could not be made. */
+export function quartileListSummary(index, meta, comparison) {
+  if (!Object.keys(index || {}).length) {
+    return "No SJR list is loaded. The built-in list returns after the next extension or browser update.";
+  }
+  const year = quartileListYear(meta);
+  if (isBundledQuartiles(meta)) return `Quartiles in use: the built-in SCImago Journal Rank list, ${year}.`;
+  const what = meta?.source === "SCImago (download)" ? "a downloaded SCImago list" : "your imported SCImago file";
+  const out = [`Quartiles in use: ${what}, ${year || "year not recorded"}.`];
+  if (comparison) {
+    const { changed, added, absent } = comparison;
+    const n = (x) => x.toLocaleString("en-US");
+    out.push(`Compared with the built-in ${comparison.year} list, ${n(changed)} ${changed === 1 ? "journal has" : "journals have"} a different quartile, ${n(added)} ${added === 1 ? "is" : "are"} new and ${n(absent)} built-in ${absent === 1 ? "journal is" : "journals are"} not in this list.`);
+  } else {
+    out.push("It could not be compared with the built-in list.");
+  }
+  const when = String(meta?.importedAt || "").slice(0, 10);
+  if (when) out.push(`Imported ${when}.`);
+  out.push("Rows in the Quartiles CSV box override it.");
+  return out.join(" ");
+}
+
 export function compileQualityIndex(settings, extra = {}) {
   const ft50 = new Set();
   const utd24 = new Set();
@@ -529,7 +704,7 @@ export function compileQualityIndex(settings, extra = {}) {
       if (own && own.toUpperCase() !== value.toUpperCase()) quartileOverrides.set(key, value.toUpperCase());
     }
   }
-  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, listQuartiles, quartileOverrides };
+  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, listQuartiles, quartileOverrides, quartileListName: quartileListName(extra.quartilesMeta) };
 }
 
 
@@ -852,7 +1027,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const looksLikeWorkshop = /\bworkshops?\b/.test(v);
   if (exactQuartile || !isConference) {
     const q = exactQuartile || (looksLikeWorkshop ? null : fuzzy("quartile", qIndex.quartiles));
-    if (q && VALID_QUARTILE.test(String(q))) badges.push({ kind: "quartile", text: String(q).toUpperCase(), metadata: { quartile: q, system: `${listWithEdition("quartile")}, best quartile across the journal's subject categories` } });
+    if (q && VALID_QUARTILE.test(String(q))) badges.push({ kind: "quartile", text: String(q).toUpperCase(), metadata: { quartile: q, system: `${qIndex.quartileListName || listWithEdition("quartile")}, best quartile across the journal's subject categories` } });
   }
 
   // For sets (ft50, utd24), check exact match and prefix matches
@@ -1009,8 +1184,7 @@ export function explainBadge(badge, meta = {}) {
   let edition = src.edition || EDITION_NOT_RECORDED;
   let category = QUARTILE_NOT_APPLICABLE;
   if (badge.kind === "quartile") {
-    const qm = meta.quartilesMeta;
-    if (qm?.year) edition = String(qm.year);
+    edition = quartileListYear(meta.quartilesMeta) || EDITION_NOT_RECORDED;
     category = "Not recorded. SJR ranks a journal in each of its subject categories; this badge is the best of those quartiles.";
   } else if (badge.kind === "jcr") {
     const jm = meta.jcrMeta;
@@ -1234,11 +1408,11 @@ function onClick(button, action) {
 
 /**
  * "Set your own quartile" inside the note: Q1 to Q4 for this journal, and one button back to the list's value.
- * `correction` is quartileCorrection()'s answer plus `year` (of the SJR file) and `onChoose(quartile or null)`,
- * which saves it and may return a promise.
+ * `correction` is quartileCorrection()'s answer plus `meta` (of the SJR list, for its year) and
+ * `onChoose(quartile or null)`, which saves it and may return a promise.
  */
-function renderQuartileFix(doc, { key, current, listQuartile, corrected, year, onChoose }) {
-  const list = `SJR ${year || LIST_EDITIONS.quartile.edition}`;
+function renderQuartileFix(doc, { key, current, listQuartile, corrected, meta, onChoose }) {
+  const list = `SJR ${quartileListYear(meta) || "(year not recorded)"}`;
   const make = (tag, className, textContent) => {
     const node = doc.createElement(tag);
     node.className = className;

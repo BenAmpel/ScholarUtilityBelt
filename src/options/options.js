@@ -22,10 +22,21 @@ import {
   setSettings,
   updateSettings
 } from "../common/storage.js";
-import { BADGE_SOURCES as BUNDLED_BADGE_SOURCES, mergeQuartileText, normalizeVenueName } from "../common/quality.js";
+import {
+  BADGE_SOURCES as BUNDLED_BADGE_SOURCES,
+  compareQuartileLists,
+  isBundledQuartiles,
+  mergeQuartileText,
+  normalizeVenueName,
+  parseCsv,
+  parseScimagoCsv,
+  quartileListSummary,
+  scimagoFileYear,
+  scimagoFromRows
+} from "../common/quality.js";
 import { RANKING_PREFS_KEY, normalizePrefs, rankingPrefChoices } from "../common/badge-prefs.js";
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
-import { fetchDataText } from "../common/gzip-fetch.js";
+import { fetchDataJson, fetchDataText } from "../common/gzip-fetch.js";
 import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames, PRO_NOTICES_SINCE_KEY, BASELINE_FOLLOW_DAYS } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
@@ -345,18 +356,8 @@ async function load() {
     el("qualityMeta").textContent = "";
   }
 
-  // Show metadata about imported quartiles (if any).
-  try {
-    const q = await getQualityQuartilesIndex();
-    const m = q.meta || null;
-    el("scimagoMeta").textContent = m
-      ? `Imported quartiles: ${m.source || "unknown"}${m.year ? ` (${m.year})` : ""} | rows: ${
-          m.rowCount ?? "?"
-        } | updated: ${m.importedAt || "?"}`
-      : "Imported quartiles: none";
-  } catch {
-    el("scimagoMeta").textContent = "";
-  }
+  // Which SJR list is in use. Not awaited: comparing an imported list with the built-in one takes a moment.
+  renderScimagoMeta();
 
   // Show metadata about imported JCR index (if any).
   try {
@@ -432,6 +433,35 @@ function setScimagoStatus(msg) {
   }, 3500);
 }
 
+// The lasting line under the SJR buttons: which list is in use and, for an imported one, how it differs from the
+// built-in list. It reads what is stored, so the reader's own rows in the Quartiles CSV box are never part of it.
+let bundledQuartiles = null;
+let scimagoMetaRun = 0;
+async function renderScimagoMeta() {
+  const run = ++scimagoMetaRun;
+  let text;
+  try {
+    const { index, meta } = await getQualityQuartilesIndex();
+    let comparison = null;
+    if (Object.keys(index).length && !isBundledQuartiles(meta)) {
+      try {
+        bundledQuartiles ||= await fetchDataJson("src/data/scimago_2024_quartiles.json.gz");
+        comparison = compareQuartileLists(index, bundledQuartiles);
+      } catch {
+        // The summary then states no count.
+      }
+    }
+    text = quartileListSummary(index, meta, comparison);
+  } catch {
+    text = "";
+  }
+  if (run === scimagoMetaRun) el("scimagoMeta").textContent = text;
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.qualityQuartilesIndex || changes.qualityQuartilesMeta)) renderScimagoMeta();
+});
+
 function setJcrStatus(msg) {
   el("jcrStatus").textContent = msg;
   setTimeout(() => {
@@ -439,67 +469,10 @@ function setJcrStatus(msg) {
   }, 3500);
 }
 
-function parseCsv(text) {
-  // Minimal CSV parser (quotes + delimiter detection). Returns { headers, rows }.
-  const lines = String(text || "")
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/g)
-    .filter((l) => l.trim().length > 0);
-  if (!lines.length) return { headers: [], rows: [] };
-
-  const headerLine = lines[0];
-  const delims = [",", ";", "\t"];
-  let delim = ",";
-  let best = -1;
-  for (const d of delims) {
-    const c = (headerLine.match(new RegExp(`\\${d}`, "g")) || []).length;
-    if (c > best) {
-      best = c;
-      delim = d;
-    }
-  }
-
-  const parseLine = (line) => {
-    const out = [];
-    let cur = "";
-    let inQ = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (inQ) {
-        if (ch === "\"") {
-          const next = line[i + 1];
-          if (next === "\"") {
-            cur += "\"";
-            i++;
-          } else {
-            inQ = false;
-          }
-        } else {
-          cur += ch;
-        }
-      } else {
-        if (ch === "\"") inQ = true;
-        else if (ch === delim) {
-          out.push(cur);
-          cur = "";
-        } else cur += ch;
-      }
-    }
-    out.push(cur);
-    return out.map((s) => String(s || "").trim());
-  };
-
-  const headers = parseLine(lines[0]);
-  const rows = [];
-  for (const line of lines.slice(1)) {
-    rows.push(parseLine(line));
-  }
-  return { headers, rows };
-}
-
+// SCImago's export as { index, rowCount, year }. Many "xls" exports are HTML tables, which need the DOM; the rest is in
+// quality.js.
 function parseScimagoExport(text) {
   const t = String(text || "").trim();
-  if (!t) return { index: {}, rowCount: 0 };
 
   // Many "xls" exports are actually HTML tables.
   if (t.startsWith("<") && /<table/i.test(t)) {
@@ -512,51 +485,16 @@ function parseScimagoExport(text) {
       );
       if (!headerCells.length) continue;
 
-      const norm = headerCells.map((h) => h.toLowerCase());
-      const idxTitle = norm.findIndex((h) => h === "title" || h.includes("journal title"));
-      const idxBest = norm.findIndex((h) => h.includes("best quartile"));
-      if (idxTitle < 0 || idxBest < 0) continue;
-
-      const rows = Array.from(table.querySelectorAll("tr")).slice(1);
-      const index = {};
-      let rowCount = 0;
-
-      for (const tr of rows) {
-        const tds = Array.from(tr.querySelectorAll("td"));
-        if (tds.length <= Math.max(idxTitle, idxBest)) continue;
-        const title = (tds[idxTitle].textContent || "").trim();
-        const q = (tds[idxBest].textContent || "").trim().toUpperCase();
-        if (!title || !/^Q[1-4]$/.test(q)) continue;
-        index[normalizeVenueName(title)] = q;
-        rowCount++;
-      }
-
-      return { index, rowCount };
+      const rows = Array.from(table.querySelectorAll("tr")).slice(1)
+        .map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => (td.textContent || "").trim()));
+      const parsed = scimagoFromRows(headerCells, rows);
+      if (parsed) return parsed;
     }
 
     throw new Error("Could not find a table with Title + Best Quartile columns.");
   }
 
-  // Try CSV.
-  const { headers, rows } = parseCsv(t);
-  const normHeaders = headers.map((h) => h.toLowerCase());
-  const idxTitle = normHeaders.findIndex((h) => h === "title" || h.includes("journal title"));
-  const idxBest = normHeaders.findIndex((h) => h.includes("best quartile"));
-  if (idxTitle < 0 || idxBest < 0) {
-    throw new Error("CSV missing columns: Title and Best Quartile.");
-  }
-
-  const index = {};
-  let rowCount = 0;
-  for (const row of rows) {
-    const title = String(row[idxTitle] || "").trim();
-    const q = String(row[idxBest] || "").trim().toUpperCase();
-    if (!title || !/^Q[1-4]$/.test(q)) continue;
-    index[normalizeVenueName(title)] = q;
-    rowCount++;
-  }
-
-  return { index, rowCount };
+  return parseScimagoCsv(t);
 }
 
 function normalizeQuartile(x) {
@@ -906,17 +844,18 @@ el("importScimagoFile")?.addEventListener("change", async (e) => {
 
   try {
     const text = await file.text();
-    const { index, rowCount } = parseScimagoExport(text);
+    const { index, rowCount, year } = parseScimagoExport(text);
     if (!rowCount) throw new Error("Parsed 0 rows (file not recognized?)");
 
     const meta = {
       source: "SCImago (SJR export)",
       importedAt: new Date().toISOString(),
       rowCount,
-      filename: file.name
+      filename: file.name,
+      // From the file itself, never from the year box. null when neither the header nor the name says.
+      year: year || scimagoFileYear(file.name)
     };
     await setQualityQuartilesIndex(index, meta);
-    el("scimagoMeta").textContent = `Imported quartiles: ${meta.source} | rows: ${rowCount} | updated: ${meta.importedAt}`;
     setScimagoStatus("Imported quartiles.");
   } catch (err) {
     setScimagoStatus(`Import failed: ${err?.message || String(err)}`);
@@ -944,17 +883,16 @@ el("tryDownloadScimago")?.addEventListener("click", async () => {
     }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
 
-    const { index, rowCount } = parseScimagoExport(text);
+    const { index, rowCount, year: fileYear } = parseScimagoExport(text);
     if (!rowCount) throw new Error("Parsed 0 rows (download not recognized?)");
 
     const meta = {
       source: "SCImago (download)",
       importedAt: new Date().toISOString(),
       rowCount,
-      year
+      year: fileYear || year
     };
     await setQualityQuartilesIndex(index, meta);
-    el("scimagoMeta").textContent = `Imported quartiles: ${meta.source} (${year}) | rows: ${rowCount} | updated: ${meta.importedAt}`;
     setScimagoStatus("Downloaded + imported quartiles.");
   } catch (err) {
     setScimagoStatus(`Download failed: ${err?.message || String(err)}`);
@@ -1020,7 +958,6 @@ el("clearJcrIndex")?.addEventListener("click", async () => {
 
 el("clearScimagoQuartiles")?.addEventListener("click", async () => {
   await clearQualityQuartilesIndex();
-  el("scimagoMeta").textContent = "Imported quartiles: none";
   setScimagoStatus("Cleared imported quartiles.");
 });
 
