@@ -473,17 +473,28 @@ function setJcrStatus(msg) {
 // quality.js.
 function parseScimagoExport(text) {
   const t = String(text || "").trim();
-  if (!(t.startsWith("<") && /<table/i.test(t))) return parseScimagoCsv(t);
 
-  const doc = new DOMParser().parseFromString(t, "text/html");
-  for (const table of doc.querySelectorAll("table")) {
-    const headers = Array.from(table.querySelectorAll("tr th")).map((th) => (th.textContent || "").trim());
-    const rows = Array.from(table.querySelectorAll("tr")).slice(1)
-      .map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => (td.textContent || "").trim()));
-    const parsed = scimagoFromRows(headers, rows);
-    if (parsed) return parsed;
+  // Many "xls" exports are actually HTML tables.
+  if (t.startsWith("<") && /<table/i.test(t)) {
+    const doc = new DOMParser().parseFromString(t, "text/html");
+    const tables = Array.from(doc.querySelectorAll("table"));
+
+    for (const table of tables) {
+      const headerCells = Array.from(table.querySelectorAll("tr th")).map((th) =>
+        (th.textContent || "").trim()
+      );
+      if (!headerCells.length) continue;
+
+      const rows = Array.from(table.querySelectorAll("tr")).slice(1)
+        .map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => (td.textContent || "").trim()));
+      const parsed = scimagoFromRows(headerCells, rows);
+      if (parsed) return parsed;
+    }
+
+    throw new Error("Could not find a table with Title + Best Quartile columns.");
   }
-  throw new Error("Could not find a table with Title + Best Quartile columns.");
+
+  return parseScimagoCsv(t);
 }
 
 function normalizeQuartile(x) {

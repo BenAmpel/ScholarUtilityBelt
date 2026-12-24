@@ -810,6 +810,11 @@ try {
   check("Options says the year in use and how many journals differ from the built-in list", await summaryMatches(expected), await summary());
   await s.reload();
   check("Options still says it after a reload", await summaryMatches(expected), await summary());
+  // Many of SCImago's "xls" downloads are HTML tables.
+  const table = [["Title", "SJR Best Quartile", "Total Docs. (2022)"], ["MIS Quarterly: Management Information Systems", "Q4", "3"]]
+    .map((cells, i) => `<tr>${cells.map((c) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join("")}</tr>`).join("");
+  await s.setInputFiles("#importScimagoFile", { name: "journals.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from(`<table>${table}</table>`) });
+  check("Options reads an HTML-table SJR export and its year", await summaryMatches(/imported SCImago file, 2022\..* 1 journal has a different quartile, 0 are new /), await summary());
   await s.click("#clearScimagoQuartiles");
   check("Options says no SJR list is loaded after Clear", await summaryMatches(/^No SJR list is loaded\./), await summary());
   await s.close();
