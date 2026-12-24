@@ -206,7 +206,7 @@ try {
         inView: (() => { const r = note.querySelector("p").getBoundingClientRect(); return !!box && r.top >= box.top && r.bottom <= box.bottom; })(),
         github: !!note.querySelector("a") || /github/i.test(note.textContent),
         inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
-        box: [Math.round(box.top), Math.round(box.bottom), innerHeight],
+        box: [box.top, box.bottom, innerHeight, box.left, box.right, innerWidth].map(Math.round),
       } : null;
     });
     ctx.off("request", seen);

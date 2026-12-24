@@ -4757,19 +4757,17 @@
                 tooltip.style.maxHeight = `${Math.max(120, room)}px`;
                 tooltip.classList.add("su-tooltip-capped");
               }
-              requestAnimationFrame(() => {
-                const tr = tooltip.getBoundingClientRect();
-                const vw = window.innerWidth;
-                const pad = 8;
-                const spanRect = span.getBoundingClientRect();
-                if (tr.right > vw - pad) {
-                  tooltip.style.left = ((vw - pad - spanRect.left) - tr.width) + "px";
-                  tooltip.style.transform = "none";
-                } else if (tr.left < pad) {
-                  tooltip.style.left = (pad - spanRect.left) + "px";
-                  tooltip.style.transform = "none";
-                }
-              });
+              // Measuring forces layout, so the popover is kept on screen at once, not a frame later.
+              const tr = tooltip.getBoundingClientRect();
+              const vw = window.innerWidth;
+              const pad = 8;
+              if (tr.right > vw - pad) {
+                tooltip.style.left = ((vw - pad - rect.left) - tr.width) + "px";
+                tooltip.style.transform = "none";
+              } else if (tr.left < pad) {
+                tooltip.style.left = (pad - rect.left) + "px";
+                tooltip.style.transform = "none";
+              }
             };
             const openPopover = () => {
               clearTimeout(hideTimer);
