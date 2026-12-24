@@ -37,7 +37,19 @@ describe("+N panel rows: the two choices", () => {
     assert.equal(calls, 2);
     const note = body.all().find((e) => e.className === "su-badge-differs-note");
     assert.equal(note.hidden, false);
-    assert.equal(note.all().filter((e) => e.tag === "a" || /github/i.test(e.textContent)).length, 0);
+    assert.equal(note.all().filter((e) => /github/i.test(e.attrs.href || "") || /github/i.test(e.textContent)).length, 0);
+  });
+
+  it("a row has the source link before Open Options, and none where the list has no page", () => {
+    const abs = renderRowChoices(doc, { kind: "abs", text: "ABS 3", metadata: {} }, { meta, onOpenOptions() {} });
+    const note = (w) => w.all().find((e) => e.className === "su-badge-differs-note");
+    const [a, options] = note(abs).children.slice(-2);
+    assert.equal(a.attrs.href, "https://journalranking.org/");
+    assert.equal(a.attrs["aria-label"], "Check at the source: open the journalranking.org list page: ABS 3, Chartered ABS Academic Journal Guide");
+    assert.equal(options.textContent, "Open Options");
+    assert.ok(options.attrs["aria-label"].startsWith("Open Options: ABS 3"));
+    const ccf = renderRowChoices(doc, { kind: "ccf", text: "CCF A", metadata: {} }, { meta, onOpenOptions() {} });
+    assert.deepEqual(note(ccf).children.filter((e) => e.tag !== "p").map((e) => e.textContent), ["Open Options"]);
   });
 
   it("badges that are not from a ranking list get neither", () => {

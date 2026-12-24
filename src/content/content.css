@@ -5864,6 +5864,10 @@ body[data-su-theme="dark"] .su-reload-banner-btn { background: #2d2e31; border-c
 .su-badge-tooltip .su-badge-differs-note[hidden] { display: none; }
 .su-badge-tooltip .su-badge-differs-note p { margin: 6px 0 0; }
 .su-badge-tooltip .su-badge-differs-note button { margin-top: 6px; }
+.su-badge-tooltip .su-badge-differs-note a,
+.su-badge-tooltip .su-badge-differs-note a:visited { display: block; margin-top: 6px; color: #8ab4f8; text-decoration: underline; pointer-events: auto; }
+.su-badge-tooltip .su-badge-differs-note a:hover { color: #aecbfa; }
+.su-badge-tooltip .su-badge-differs-note a:focus-visible { color: #aecbfa; outline: 2px solid #8ab4f8; outline-offset: 2px; }
 /* Taller than the room beside the badge: scroll inside, without the arrow (it sits outside the box). */
 .su-badge-tooltip.su-tooltip-capped { box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
 .su-badge-tooltip.su-tooltip-capped::after { display: none; }
@@ -6616,6 +6620,8 @@ body[data-su-theme="dark"] .gs_r .su-quality button.su-badge-more[aria-expanded=
 .su-rankings-popover .su-badge-differs button:hover { color: #174ea6; }
 .su-rankings-popover .su-badge-differs-note p { margin: 4px 0 0; }
 .su-rankings-popover .su-badge-differs-note button { margin-top: 4px; text-decoration: underline; }
+.su-rankings-popover .su-badge-differs-note a,
+.su-rankings-popover .su-badge-differs-note a:visited { display: block; margin-top: 4px; color: #1a56c4; text-decoration: underline; }
 .su-rankings-popover .su-row-choices button:focus-visible,
 .su-rankings-popover .su-row-choices a:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
 body[data-su-theme="dark"] .su-rankings-popover {
@@ -6632,6 +6638,8 @@ body[data-su-theme="dark"] .su-rankings-popover .su-row-choices button { color: 
 body[data-su-theme="dark"] .su-rankings-popover .su-row-choices button:hover { color: #e8eaed !important; }
 body[data-su-theme="dark"] .su-rankings-popover .su-badge-report a,
 body[data-su-theme="dark"] .su-rankings-popover .su-badge-report a:visited,
+body[data-su-theme="dark"] .su-rankings-popover .su-badge-differs-note a,
+body[data-su-theme="dark"] .su-rankings-popover .su-badge-differs-note a:visited,
 body[data-su-theme="dark"] .su-rankings-popover .su-badge-differs button { color: #8ab4f8 !important; }
 body[data-su-theme="dark"] .su-rankings-popover .su-badge-differs button:hover { color: #aecbfa !important; }
 body[data-su-theme="dark"] .su-rankings-popover .su-row-choices button:focus-visible,
