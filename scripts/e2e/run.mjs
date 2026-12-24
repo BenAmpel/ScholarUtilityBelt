@@ -837,7 +837,7 @@ try {
     return { text: hint.textContent, fits: hint.scrollWidth <= hint.clientWidth && document.body.scrollWidth <= document.body.clientWidth };
   });
   check("popup backup holds collections with the papers", /^scholar-utility-belt-\d+\.json$/.test(download.suggestedFilename()) && backup.savedPapers.e2eBackup?.collections[0] === "col_e2e" && !!backup.libraryState?.collections.some((c) => c.id === "col_e2e") && !("settings" in backup), JSON.stringify(Object.keys(backup)));
-  check("popup says what the backup holds and leaves out, inside its width", /collections, saved searches/.test(exported.text) && /Not included: settings/.test(exported.text) && exported.fits, exported.text);
+  check("popup says what the backup holds and leaves out, inside its width", /holds only saved papers, notes, tags, collections, saved searches and watched folders\./.test(exported.text) && /The rest stays in this browser, including review projects, reading queue, hidden items, watch lists, Search translator saves, settings and SJR choices\./.test(exported.text) && exported.fits, exported.text);
   await pu.close();
   const lib = await ctx.newPage();
   await lib.goto(`chrome-extension://${extId}/src/library/library.html`);
