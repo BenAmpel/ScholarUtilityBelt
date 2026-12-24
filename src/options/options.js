@@ -288,6 +288,7 @@ async function load() {
   el("showNewSinceLastVisit").checked = s.showNewSinceLastVisit !== false;
   el("autoLoadAuthorPapers").checked = s.autoLoadAuthorPapers === true;
   el("showCitationSpike").checked = s.showCitationSpike !== false;
+  el("showTopDecileLabels").checked = !!s.showTopDecileLabels;
   el("citationSpikeThresholdPct").value = String(s.citationSpikeThresholdPct ?? 50);
   el("citationSpikeMonths").value = String(s.citationSpikeMonths ?? 6);
   el("showQualityBadges").checked = !!s.showQualityBadges;
@@ -742,6 +743,7 @@ async function handleSave() {
     showNewSinceLastVisit: el("showNewSinceLastVisit").checked,
     autoLoadAuthorPapers: el("autoLoadAuthorPapers").checked,
     showCitationSpike: el("showCitationSpike").checked,
+    showTopDecileLabels: el("showTopDecileLabels").checked,
     citationSpikeThresholdPct: Math.max(10, Math.min(500, parseInt(el("citationSpikeThresholdPct").value, 10) || 50)),
     citationSpikeMonths: Math.max(1, Math.min(24, parseInt(el("citationSpikeMonths").value, 10) || 6)),
     highlightSaved: el("highlightSaved").checked,

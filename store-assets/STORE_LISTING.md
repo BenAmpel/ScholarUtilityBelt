@@ -23,7 +23,7 @@ SEARCH COVERAGE CHECK
 Before a literature review, test whether your Google Scholar search finds the papers you already know are relevant. Paste DOIs, titles or BibTeX, then open your result pages: the extension marks known papers, lists which are found, possible or not found yet by query, page and rank, compares two queries, and exports the table as CSV or Markdown. It only knows about the pages you open, makes no network request, and keeps your list on your device.
 
 AUTHOR PROFILE METRICS
-On any Scholar author page, see h-index, m-index, L-index and g-index, a self-citation rate estimated from OpenAlex, a publication quality breakdown (how many papers fall in each ranking tier) and coauthor analytics, calculated from the papers loaded on the page.
+On any Scholar author page, see h-index, m-index, L-index and g-index, a self-citation rate estimated from OpenAlex, a publication quality breakdown (how many papers fall in each ranking tier) and coauthor analytics, calculated from the papers loaded on the page. Turn on Top 10% labels in View Settings to mark the papers among the 10% most cited of their subfield, type and year, using OpenAlex data.
 
 CAREER CITATION RANK
 When a profile matches a researcher in the Stanford/Elsevier career citation ranking (Ioannidis, version 9), the profile shows their rank in their sub-field with self-citations excluded. If the name matches more than one listed researcher, you choose, or pick "None of these". The data ships with the extension.
