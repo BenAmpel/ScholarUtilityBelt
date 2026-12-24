@@ -789,8 +789,8 @@ try {
   await o.close();
 
   // Importing an SJR export says which year is in use and how it differs from the built-in list, also after a reload.
-  // The journals are invented; the reader's own row for one of them must not be counted.
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get("settings"); await chrome.storage.local.set({ settings: { ...(settings || {}), qualityQuartiles: "Invented Journal Of Testing,Q4" } }); });
+  // One journal differs, one is the same and one is invented. The reader's own row for the unchanged one must not count.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get("settings"); await chrome.storage.local.set({ settings: { ...(settings || {}), qualityQuartiles: "Management Science,Q4" } }); });
   const s = await ctx.newPage();
   await s.goto(`chrome-extension://${extId}/src/options/options.html`);
   const summary = () => s.locator("#scimagoMeta").textContent();
@@ -798,7 +798,7 @@ try {
     await s.waitForFunction((src) => new RegExp(src).test(document.getElementById("scimagoMeta").textContent), re.source, { timeout: 15000 }).catch(() => {});
     return re.test(await summary());
   };
-  const sjrFile = (name, header) => ({ name, mimeType: "text/csv", buffer: Buffer.from(`Title;SJR Best Quartile${header}\nMIS Quarterly: Management Information Systems;Q4\nInvented Journal Of Testing;Q1\n`) });
+  const sjrFile = (name, header) => ({ name, mimeType: "text/csv", buffer: Buffer.from(`Title;SJR Best Quartile${header}\nMIS Quarterly: Management Information Systems;Q4\nManagement Science;Q1\nInvented Journal Of Testing;Q1\n`) });
   // First with the built-in file unreadable: the import still succeeds and no count is stated.
   await s.evaluate(() => { const real = window.fetch; window.fetch = (u, ...rest) => (/scimago_2024/.test(String(u)) ? Promise.reject(new Error("unreadable")) : real(u, ...rest)); });
   await s.setInputFiles("#importScimagoFile", sjrFile("journals.csv", ""));

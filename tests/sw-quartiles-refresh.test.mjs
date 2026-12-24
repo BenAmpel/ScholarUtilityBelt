@@ -70,4 +70,15 @@ describe("service worker: bundled SJR quartiles on update", () => {
     const out = await runUpdate(mine);
     assert.deepEqual(out.qualityQuartilesIndex, mine.qualityQuartilesIndex);
   });
+  it("keeps an import's recorded year, and agrees with quality.js on which list is the bundled one", async () => {
+    const mine = { qualityQuartilesIndex: { "my journal": "Q2" }, qualityQuartilesMeta: { source: "SCImago (SJR export)", year: null } };
+    const out = await runUpdate(mine);
+    assert.deepEqual(out.qualityQuartilesMeta, mine.qualityQuartilesMeta);
+    const { isBundledQuartiles } = await import("../src/common/quality.js");
+    const isBundledInWorker = vm.runInNewContext(`(${swSource.match(/function isBundledQuartilesMeta[\s\S]*?\n}/)[0]})`);
+    for (const meta of [bundled.meta, mine.qualityQuartilesMeta, { source: "SCImago (download)" }, null]) {
+      assert.equal(isBundledInWorker(meta), isBundledQuartiles(meta));
+    }
+    assert.equal(isBundledQuartiles(bundled.meta), true);
+  });
 });
