@@ -330,7 +330,7 @@ export async function updateSettings(change) {
     const { settings } = await chrome.storage.local.get("settings");
     const next = change({ ...DEFAULT_SETTINGS, ...(settings || {}) });
     if (!next) return;
-    // Written on top of what is stored, not of `current`: filled-in defaults would read as changed settings.
+    // Written on top of what is stored, not of the defaults merged in above: filled-in defaults would read as changed settings.
     const merged = { ...(settings || {}), ...next };
     if (!sameJsonValue(settings || {}, merged)) await chrome.storage.local.set({ settings: merged });
   });
