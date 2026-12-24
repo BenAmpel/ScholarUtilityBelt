@@ -19,7 +19,7 @@ import { initLatexLink, initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { initAskPanel, isPicked, setPicked } from "./ask-panel.js";
 import { describeImportSummary, paperFingerprint } from "../common/library-merge.js";
-import { importLibraryPayload, parseLibraryFileText, undoLastImport } from "../common/library-import.js";
+import { buildLibraryExport, importLibraryPayload, LIBRARY_EXPORT_NOTE, parseLibraryFileText, undoLastImport } from "../common/library-import.js";
 import { getLibraryBackup } from "../common/storage.js";
 import { applyPageTheme, normalizeThemeChoice, watchPageTheme } from "../common/theme.js";
 import { initLibraryTools, showSimilar } from "./library-tools.js";
@@ -1069,9 +1069,7 @@ el("exportBibtex").addEventListener("click", async () => {
 });
 
 el("exportLibrary").addEventListener("click", async () => {
-  const state = await loadLibraryState();
-  const saved = await getSavedPapers();
-  const payload = { savedPapers: saved, libraryState: state };
+  const payload = await buildLibraryExport();
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1081,6 +1079,7 @@ el("exportLibrary").addEventListener("click", async () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setImportStatus(LIBRARY_EXPORT_NOTE, { showUndo: !el("undoImport").hidden });
 });
 
 el("importLibrary").addEventListener("click", () => {

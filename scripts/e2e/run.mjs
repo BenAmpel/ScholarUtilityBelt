@@ -819,6 +819,36 @@ try {
   check("Options says no SJR list is loaded after Clear", await summaryMatches(/^No SJR list is loaded\./), await summary());
   await s.close();
 
+  // The popup's backup button writes the whole library, not only the papers.
+  const pu = await ctx.newPage();
+  await pu.goto(`chrome-extension://${extId}/src/popup/popup.html`);
+  await pu.evaluate(async () => {
+    const { savedPapers = {}, libraryState = {} } = await chrome.storage.local.get(["savedPapers", "libraryState"]);
+    await chrome.storage.local.set({
+      savedPapers: { ...savedPapers, e2eBackup: { key: "e2eBackup", title: "Invented backup paper", collections: ["col_e2e"] } },
+      libraryState: { ...libraryState, collections: [...(libraryState.collections || []), { id: "col_e2e", name: "Invented collection" }] }
+    });
+  });
+  const [download] = await Promise.all([pu.waitForEvent("download", { timeout: 10000 }), pu.click("#exportJson")]);
+  const backup = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+  await pu.waitForFunction(() => document.getElementById("hint").textContent, null, { timeout: 5000 }).catch(() => {});
+  const exported = await pu.evaluate(() => {
+    const hint = document.getElementById("hint");
+    return { text: hint.textContent, fits: hint.scrollWidth <= hint.clientWidth && document.body.scrollWidth <= document.body.clientWidth };
+  });
+  check("popup backup holds collections with the papers", /^scholar-utility-belt-\d+\.json$/.test(download.suggestedFilename()) && backup.savedPapers.e2eBackup?.collections[0] === "col_e2e" && !!backup.libraryState?.collections.some((c) => c.id === "col_e2e") && !("settings" in backup), JSON.stringify(Object.keys(backup)));
+  check("popup says what the backup holds and leaves out, inside its width", /collections, saved searches/.test(exported.text) && /Not included: settings/.test(exported.text) && exported.fits, exported.text);
+  await pu.close();
+  const lib = await ctx.newPage();
+  await lib.goto(`chrome-extension://${extId}/src/library/library.html`);
+  await lib.waitForTimeout(1000);
+  const [libFile] = await Promise.all([lib.waitForEvent("download", { timeout: 10000 }), lib.click("#exportLibrary")]);
+  const libBackup = JSON.parse(fs.readFileSync(await libFile.path(), "utf8"));
+  await lib.waitForFunction(() => document.getElementById("importStatus").textContent, null, { timeout: 5000 }).catch(() => {});
+  const libNote = await lib.textContent("#importStatus");
+  check("Library export writes the same backup and note as the popup", libFile.suggestedFilename() === "library-export.json" && JSON.stringify(libBackup.savedPapers) === JSON.stringify(backup.savedPapers) && JSON.stringify(libBackup.libraryState) === JSON.stringify(backup.libraryState) && libNote === exported.text, libNote);
+  await lib.close();
+
   // 4. The extension's own pages load without errors.
   for (const pg of ["src/options/options.html", "src/library/library.html", "src/popup/popup.html"]) {
     const x = await ctx.newPage();

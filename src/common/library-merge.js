@@ -256,12 +256,26 @@ export function mergeLibraryState(current, incoming) {
   const usedIds = new Set(collections.map((c) => c.id));
   let added = 0;
 
-  for (const c of Array.isArray(inc.collections) ? inc.collections : []) {
-    if (!isPlainObject(c) || !c.id || UNSAFE_KEYS.has(String(c.id))) continue;
-    const name = String(c.name || "").trim();
-    if (!name) continue;
-    const byName = collections.find((x) => normName(x.name) === normName(name));
+  // Two collections may share a name, so each one is claimed by one imported collection only, and a pair with the
+  // same id and name is matched first. Otherwise a restore folds the two into one.
+  const usable = (Array.isArray(inc.collections) ? inc.collections : []).filter(
+    (c) => isPlainObject(c) && c.id && !UNSAFE_KEYS.has(String(c.id)) && String(c.name || "").trim()
+  );
+  const claimed = new Set();
+  for (const c of usable) {
+    const same = collections.find((x) => x.id === c.id && normName(x.name) === normName(c.name));
+    if (same && !claimed.has(same)) {
+      claimed.add(same);
+      idMap.set(c.id, same.id);
+    }
+  }
+
+  for (const c of usable) {
+    if (idMap.has(c.id)) continue;
+    const name = String(c.name).trim();
+    const byName = collections.find((x) => !claimed.has(x) && normName(x.name) === normName(name));
     if (byName) {
+      claimed.add(byName);
       idMap.set(c.id, byName.id);
       continue;
     }
@@ -269,7 +283,9 @@ export function mergeLibraryState(current, incoming) {
     let n = 1;
     while (usedIds.has(id)) id = `${c.id}_i${n++}`;
     usedIds.add(id);
-    collections.push({ ...c, id, name });
+    const entry = { ...c, id, name };
+    collections.push(entry);
+    claimed.add(entry);
     idMap.set(c.id, id);
     added++;
   }
@@ -278,9 +294,10 @@ export function mergeLibraryState(current, incoming) {
   for (const s of Array.isArray(inc.savedSearches) ? inc.savedSearches : []) {
     if (!isPlainObject(s) || !s.id) continue;
     const collectionId = s.collectionId ? idMap.get(s.collectionId) || "" : "";
-    const dup = savedSearches.some(
-      (x) => x.id === s.id || (normName(x.name) === normName(s.name) && normName(x.query) === normName(s.query))
-    );
+    // "New search" with an empty query is common: the filters are part of what makes two searches the same.
+    const signature = (x, colId) =>
+      JSON.stringify([normName(x.name), normName(x.query), unionStrings(x.tags, [], true).map(normName).sort(), colId || "", x.sort || ""]);
+    const dup = savedSearches.some((x) => x.id === s.id || signature(x, x.collectionId) === signature(s, collectionId));
     if (dup) continue;
     savedSearches.push({ ...s, collectionId });
     searchesAdded++;
@@ -362,7 +379,11 @@ export function mergeLibraryImport(currentPapers, currentState, payload, opts = 
     if (extraTags.length) incoming.tags = unionStrings(incoming.tags, extraTags, true);
 
     const fp = paperFingerprint(incoming);
-    let targetKey = byFingerprint.get(fp);
+    // The record under the same key wins when it is the same paper: a library may hold two records of one title,
+    // and importing its own backup must not fold one into the other.
+    const sameKey = Object.prototype.hasOwnProperty.call(papers, incoming.key) &&
+      paperFingerprint({ ...papers[incoming.key], key: incoming.key }) === fp;
+    let targetKey = sameKey ? incoming.key : byFingerprint.get(fp);
     if (targetKey === undefined && Object.prototype.hasOwnProperty.call(papers, incoming.key)) targetKey = incoming.key;
 
     if (targetKey === undefined) {

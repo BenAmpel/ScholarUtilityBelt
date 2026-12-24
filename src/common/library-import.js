@@ -14,6 +14,27 @@ import { mergeDuplicatePair, mergeLibraryImport } from "./library-merge.js";
 
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
+/** Shown after a backup is written, so the person knows what the file holds before sharing it. */
+export const LIBRARY_EXPORT_NOTE =
+  "Exported JSON: saved papers with notes and tags, collections, saved searches and watched folders. " +
+  "Not included: settings (including your own SJR quartile choices) and imported ranking lists.";
+
+/**
+ * The backup file written by both the popup and the Library page. Fields are listed one by one: settings can hold
+ * provider keys and people share these files, so nothing else from storage may get in.
+ */
+export function buildLibraryExport() {
+  return withStorageLock("savedPapers", async () => {
+    const [savedPapers, state] = await Promise.all([getSavedPapers(), getLibraryState()]);
+    const { collections, savedSearches, watchedFolders, activeCollectionId, activeSavedSearchId, showDuplicates } = state;
+    return {
+      exportedAt: new Date().toISOString(),
+      savedPapers,
+      libraryState: { collections, savedSearches, watchedFolders, activeCollectionId, activeSavedSearchId, showDuplicates }
+    };
+  });
+}
+
 /** Parse the text of a library export file. Returns { ok, data } or { ok:false, error }. */
 export function parseLibraryFileText(text) {
   if (typeof text !== "string" || !text.trim()) return { ok: false, error: "The file is empty." };
