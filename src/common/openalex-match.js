@@ -120,10 +120,13 @@ const MIN_AUTHOR_OVERLAP = 3;
 
 // Stricter than normalizeTitleForMatch: keeps every script's letters, drops markup.
 export function exactTitleKey(title) {
-  return String(title || "")
-    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/<[^>]+>/g, "")
+  let key = String(title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  // Until nothing changes, so removing one tag cannot leave another behind.
+  for (let before = null; before !== key;) {
+    before = key;
+    key = key.replace(/<[^>]+>/g, "");
+  }
+  return key
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
