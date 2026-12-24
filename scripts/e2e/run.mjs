@@ -179,6 +179,56 @@ try {
   await p.waitForTimeout(200);
   const popAfter = await p.evaluate(() => ({ hidden: document.getElementById("su-rankings-popover")?.hidden, focus: document.activeElement?.classList.contains("su-badge-more"), expanded: document.activeElement?.getAttribute("aria-expanded") }));
   check("+N opens every ranking with its source (and year where the list has one); Esc closes it and returns focus", !!pop && pop.length > 0 && pop.every((t) => /: /.test(t)) && pop.some((t) => /\d{4}/.test(t)) && popAfter.hidden && popAfter.focus && popAfter.expanded === "false", JSON.stringify({ pop, popAfter }));
+  // The badge popover's two choices, by keyboard, in a short window too: the note explains in place, with no GitHub link
+  // and no request, and the grown popover stays inside the window.
+  for (const height of [900, 420]) {
+    await p.setViewportSize({ width: 1400, height });
+    const ranked = p.locator(".gs_r .su-quality > .su-badge[aria-controls]:not(.su-badge-more)").first();
+    await ranked.evaluate((b) => { b.scrollIntoView({ block: "center" }); b.focus(); });
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Tab");
+    const tabbed = await p.evaluate(() => document.activeElement?.textContent);
+    const requests = [];
+    const seen = (r) => requests.push(r.url());
+    ctx.on("request", seen);
+    // The note stays open when the popover closes: the second pass shuts it first, so both passes open it.
+    if (await p.evaluate(() => document.activeElement?.getAttribute("aria-expanded") === "true")) await p.keyboard.press("Enter");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(400);
+    const open = await p.evaluate(() => {
+      const b = document.activeElement;
+      const note = document.getElementById(b?.getAttribute("aria-controls") || "");
+      const box = b?.closest(".su-badge-tooltip")?.getBoundingClientRect();
+      return note && box ? {
+        expanded: b.getAttribute("aria-expanded"),
+        shown: !note.hidden && note.getBoundingClientRect().height > 0,
+        inView: (() => { const r = note.querySelector("p").getBoundingClientRect(); return !!box && r.top >= box.top && r.bottom <= box.bottom; })(),
+        github: !!note.querySelector("a") || /github/i.test(note.textContent),
+        inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
+        box: [box.top, box.bottom, innerHeight, box.left, box.right, innerWidth].map(Math.round),
+      } : null;
+    });
+    ctx.off("request", seen);
+    if (height === 900) {
+      const opened = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+      await p.keyboard.press("Tab");
+      await p.keyboard.press("Enter");
+      const options = await opened;
+      await options?.waitForLoadState().catch(() => {});
+      const url = options?.url() || "";
+      check("Open Options in the popover's note opens the Options page", /options\.html/.test(url), url);
+      await options?.close().catch(() => {});
+      await p.bringToFront();
+      await p.locator(".gs_r .su-quality > .su-badge[aria-controls]:not(.su-badge-more)").first().evaluate((b) => b.focus());
+    }
+    await p.keyboard.press("Escape");
+    const closed = await p.evaluate(() => document.activeElement?.matches(".su-badge") && document.activeElement.getAttribute("aria-expanded") === "false");
+    check(`"Rank looks different elsewhere" opens by keyboard inside a ${height}px window, with no GitHub link or request; Esc returns to the badge`,
+      tabbed === "Rank looks different elsewhere" && open?.expanded === "true" && open.shown && open.inView && !open.github && open.inside && !requests.length && closed === true,
+      JSON.stringify({ tabbed, open, requests, closed }));
+  }
+  await p.setViewportSize({ width: 1400, height: 900 });
   await p.locator("button.su-tools-toggle").click().catch(() => {});
   const toolsItems = await p.evaluate(() => [...document.querySelectorAll(".su-tools-menu button")].filter((b) => !b.hidden).map((b) => b.textContent.trim()));
   await p.keyboard.press("Escape");

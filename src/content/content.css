@@ -5847,6 +5847,26 @@ body[data-su-theme="dark"] .su-reload-banner-btn { background: #2d2e31; border-c
 .su-badge-tooltip .su-badge-report a { color: #8ab4f8; text-decoration: underline; pointer-events: auto; }
 .su-badge-tooltip .su-badge-report a:hover,
 .su-badge-tooltip .su-badge-report a:focus-visible { color: #aecbfa; }
+/* "Rank looks different elsewhere". The popover is dark in both themes, so one set of colors serves both. */
+.su-badge-tooltip .su-badge-differs { margin-top: 6px; }
+.su-badge-tooltip .su-badge-differs button {
+  font: inherit;
+  color: #8ab4f8;
+  background: transparent;
+  border: 1px solid #5f6368;
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.su-badge-tooltip .su-badge-differs button:hover { color: #aecbfa; border-color: #8ab4f8; }
+.su-badge-tooltip .su-badge-differs button:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 2px; }
+.su-badge-tooltip .su-badge-differs-note { max-width: 280px; }
+.su-badge-tooltip .su-badge-differs-note[hidden] { display: none; }
+.su-badge-tooltip .su-badge-differs-note p { margin: 6px 0 0; }
+.su-badge-tooltip .su-badge-differs-note button { margin-top: 6px; }
+/* Taller than the room beside the badge: scroll inside, without the arrow (it sits outside the box). */
+.su-badge-tooltip.su-tooltip-capped { box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
+.su-badge-tooltip.su-tooltip-capped::after { display: none; }
 
 /* "View article" page (/citations?view_op=view_citation): actions under the title, notes in the field rows. */
 .su-article-actions {

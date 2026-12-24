@@ -927,7 +927,7 @@ export function renderBadgeExplanation(doc, badge, meta = {}) {
   return dl;
 }
 
-// "Wrong match?" link in the badge popover: a prefilled new-issue page on the public repo. Only the venue strings, the
+// "Wrong journal matched?" link in the badge popover: a prefilled new-issue page on the public repo. Only the venue strings, the
 // list, its edition, the rank shown and the extension version go in; never the page URL, the query, a paper title,
 // author names or anything that identifies the user. Each value is capped so the URL stays far below ~2000 characters.
 export const WRONG_MATCH_ISSUE_BASE = "https://github.com/BenAmpel/ScholarUtilityBelt/issues/new";
@@ -967,7 +967,7 @@ export function buildWrongMatchIssueUrl({ scholarVenue, matchedVenue, listName, 
   return `${WRONG_MATCH_ISSUE_BASE}?title=${encodeAll(title)}&body=${encodeAll(body)}`;
 }
 
-/** The popover's "Wrong match?" link, built with DOM APIs only. Null for badges that are not from a ranking list. */
+/** The popover's "Wrong journal matched?" link, built with DOM APIs only. Null for badges that are not from a ranking list. */
 export function renderWrongMatchLink(doc, badge, meta = {}) {
   const info = explainBadge(badge, meta);
   if (!info || !doc?.createElement) return null;
@@ -987,8 +987,111 @@ export function renderWrongMatchLink(doc, badge, meta = {}) {
   a.setAttribute("href", href);
   a.setAttribute("target", "_blank");
   a.setAttribute("rel", "noopener noreferrer");
-  a.textContent = "Wrong match? Report it on GitHub";
+  a.textContent = "Wrong journal matched? Report it on GitHub";
   wrap.appendChild(a);
+  return wrap;
+}
+
+// "Rank looks different elsewhere": the second choice in the badge popover, for a right journal with a rank the reader
+// saw differently somewhere else. It explains in place: no link, no issue, no request.
+
+// Lists whose text box in Options (Quality Badges) the index is built from, so a newer copy can be pasted there.
+const PASTE_BOXES = {
+  ft50: "FT50 journals",
+  utd24: "UTD24 journals",
+  abdc: "ABDC journal ranks",
+  vhb: "VHB JOURQUAL 2024 ranks",
+  fnege: "FNEGE 2025 ranks",
+  core: "CORE/ICORE conference ranks",
+  ccf: "CCF conference ranks",
+};
+const ANNUAL_LISTS = new Set(["quartile", "if", "h5"]);
+
+/** Pure: the sentences of the note for one badge. Empty for badges that are not from a ranking list. */
+export function rankDiffersText(badge) {
+  const kind = badge?.kind;
+  if (!BADGE_SOURCE_BY_KIND[kind]) return [];
+  if (kind === "custom") {
+    return [
+      "This badge is the label from your own list.",
+      "To change it, load a new file in Options, under Your own journal list.",
+    ];
+  }
+  if (kind === "jcr") {
+    return [
+      "This badge comes from the JCR file you imported. JCR is published every year, so a newer or older file can differ.",
+      "If you have a newer JCR export, use Import JCR CSVs in Options, under Quality Badges.",
+    ];
+  }
+  const out = [];
+  if (!LIST_EDITIONS[kind]?.edition) {
+    out.push("The edition of the list behind this badge is not recorded. Lists are revised, so another copy can differ.");
+  } else {
+    const list = ANNUAL_LISTS.has(kind) ? "a yearly list" : "a list that is revised from time to time";
+    out.push(`This badge comes from one edition of ${list}, named under Edition above. A newer or older edition can differ.`);
+  }
+  if (kind === "quartile") {
+    out.push("SJR ranks a journal in each subject category. The badge shows the best of those quartiles.");
+    out.push("If you have a newer SJR export, use Import SJR Export in Options, under Quality Badges.");
+  } else if (Object.hasOwn(PASTE_BOXES, kind)) {
+    out.push(`To use a newer copy, replace the text in the ${PASTE_BOXES[kind]} box in Options, under Quality Badges, then save.`);
+  } else {
+    out.push("Options cannot load a newer copy of this list, so the badge follows the bundled edition. Your own journal list in Options can add your label beside it.");
+    if (kind === "if") out.push("Importing JCR CSVs adds separate JCR badges. It does not change this one.");
+  }
+  return out;
+}
+
+let rankNoteSeq = 0;
+
+/**
+ * The "Rank looks different elsewhere" button and the note it shows, built with DOM APIs only. `onOpenOptions` adds an
+ * "Open Options" button to the note; `onToggle` runs after the note is shown or hidden, so the caller can place the
+ * popover again. Null for badges that are not from a ranking list.
+ */
+export function renderRankDiffers(doc, badge, { onOpenOptions, onToggle } = {}) {
+  const sentences = rankDiffersText(badge);
+  if (!sentences.length || !doc?.createElement) return null;
+  const wrap = doc.createElement("div");
+  wrap.className = "su-badge-differs";
+  const toggle = doc.createElement("button");
+  toggle.setAttribute("type", "button");
+  toggle.className = "su-badge-differs-toggle";
+  toggle.textContent = "Rank looks different elsewhere";
+  const note = doc.createElement("div");
+  note.className = "su-badge-differs-note";
+  note.id = `su-rank-note-${++rankNoteSeq}`;
+  note.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", note.id);
+  for (const sentence of sentences) {
+    const p = doc.createElement("p");
+    p.textContent = sentence;
+    note.appendChild(p);
+  }
+  // A click inside the popover must not reach Scholar's row behind it.
+  const onClick = (button, action) => button.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Safari and Firefox on a Mac do not focus a clicked button; Escape and focusout need the focus in here.
+    button.focus?.();
+    action();
+  });
+  onClick(toggle, () => {
+    note.hidden = !note.hidden;
+    toggle.setAttribute("aria-expanded", note.hidden ? "false" : "true");
+    onToggle?.();
+  });
+  if (onOpenOptions) {
+    const open = doc.createElement("button");
+    open.setAttribute("type", "button");
+    open.className = "su-badge-differs-options";
+    open.textContent = "Open Options";
+    onClick(open, onOpenOptions);
+    note.appendChild(open);
+  }
+  wrap.appendChild(toggle);
+  wrap.appendChild(note);
   return wrap;
 }
 
@@ -1020,7 +1123,7 @@ export function makeBadgePopoverAccessible(badge, popover, { open, close }) {
       badge.focus();
       return;
     }
-    // Keys pressed on the "Wrong match?" link inside the popover keep their normal job.
+    // Keys pressed on the links and buttons inside the popover keep their normal job.
     if (e.target !== badge) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
