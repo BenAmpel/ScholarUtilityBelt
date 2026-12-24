@@ -77,7 +77,7 @@ Scholar Utility Belt addresses those gaps in-place. Instead of replacing Scholar
 
 ### Search-result augmentation
 
-- Quality badges from local journal and conference lists, including FT50, UTD24, ABDC, VHB, CORE/ICORE, CCF, SCImago quartiles, ABS/AJG, ERA, Norwegian register, and venue h5 where available.
+- Quality badges from local journal and conference lists, including FT50, UTD24, ABDC, VHB, CORE/ICORE, CCF, SCImago quartiles, ABS/AJG, ERA, Norwegian register, and venue h5 where available. See [when a rank looks different elsewhere](#when-a-rank-looks-different-elsewhere).
 - Result-level action grid for common tasks such as save/remove, copy citation snippets, open PDFs, abstract toggles, and lineage exploration.
 - Local-first “Emerging” scoring that compares a paper against venue/year cohorts, with bounded fallback to external sources when local evidence is sparse.
 - Citation-velocity and skimmability cues intended to lower scan cost on dense result pages.
@@ -87,6 +87,25 @@ Scholar Utility Belt addresses those gaps in-place. Instead of replacing Scholar
 - Coverage check (free): a panel beside the result filters that tests a search string against papers you already know are relevant. Matches by DOI, then by a strict title comparison (an identical title is a match; a title that differs by a word or two is shown separately as a possible match). Results accumulate across the pages and queries you open, with counts such as "Found 14 of 20 on the pages you opened (pages 1-3)". Switch it off in Options.
 - Optional result filtering, grouping, hiding, and sort overlays that run client-side.
 - Opened, saved and screened markers: a small label on each result you have opened (hover for the date), saved, or screened in a review project (include, exclude or maybe). A toolbar button and an Options setting can dim opened results. Free. Turn the markers off in Options and nothing is recorded. "Clear opened history" in Options deletes the history.
+
+### When a rank looks different elsewhere
+
+Three common reasons a badge disagrees with another source:
+
+- **Edition or year.** Lists are revised, and the extension reads the copy it ships or one you loaded.
+- **SJR subject categories.** SJR ranks a journal in each of its subject categories. The badge shows the best of those quartiles.
+- **Wrong journal.** The venue on the result may have been matched to another entry in the list.
+
+To check, point at a ranking badge on a search result or author profile (or focus it and press Enter). The popover names the list and edition, and sets "Scholar shows" beside "Matched in the list". "Rank looks different elsewhere" opens a short note for that list without sending anything. For most lists the note ends in a "Check at the source" link, which opens a page only when you choose it: it searches CORE for the venue; for SCImago, ABDC, ABS, VHB, FNEGE, FT50, UTD24 and the Norwegian register it opens a page for the list. CCF, ERA, venue h5, impact factor, imported JCR data and your own list have no link. On rows behind "+N", the same choices are under "Wrong or different?".
+
+What you can do depends on the badge:
+
+- **Newer SJR data.** In Options, under Quality Badges, use "Import SJR Export". The file replaces the built-in list, and Options shows the year in use ("year not recorded" if neither the file's header nor its name gives one) and how many journals have a different quartile from the built-in 2024 list. After "Clear Imported Quartiles", the built-in list returns at the next extension or browser update.
+- **Your own SJR quartile.** In the note on an SJR badge, pick Q1 to Q4 for that journal. The badge then reads "(yours)", the note shows both values ("Your correction: Q2. SJR 2024 lists Q3. Saved in this browser only."), and "Undo: use SJR's Q3" removes it. It is saved as a `journal,Q2` row in the "Quartiles CSV" box, takes priority over an imported file, and is not in the library backup. Library badges, the bibliography check and the CSV exports that list badges add "(your correction)". The control is not offered when the venue cannot be tied to one SJR journal.
+- **FT50, UTD24, ABDC, VHB, FNEGE, CORE and CCF.** Edit that list's box under Quality Badges and press "Save changes". An edited box no longer updates with the extension. To return to the bundled list, empty the box, press "Load Built-In Lists" and save again. The bundled VHB list is also read directly, so deleting a row from the VHB box does not remove that rank.
+- **ABS, ERA, Norwegian register, venue h5 and impact factor.** These have no box, so the badge follows the bundled edition. [Your own journal list](#use-your-institutions-jcr-export-as-a-custom-list) can add your label beside it.
+- **Imported JCR data or your own list.** Load a newer JCR export with "Import JCR CSVs", or a newer list of your own under "Your own journal list".
+- **Wrong journal.** "Wrong journal matched? Report it on GitHub" opens an issue on this public repository, filled in with the venue text, list, edition, rank and extension version. You review it and choose whether to submit. It carries the list's rank, not your correction.
 
 ### Author-profile augmentation
 
@@ -119,8 +138,6 @@ On a profile's "View article" page (`/citations?view_op=view_citation`), all fre
 - Search string translator (free; open it from the Library header or the popup). Concept blocks of synonyms, each set to title only or title and abstract, are joined with AND, with an optional NOT block. It writes the string for Google Scholar (`allintitle:`/`intitle:`, OR, minus, a 256-character check), PubMed (`[ti]`/`[tiab]`), Scopus (`TITLE()`/`TITLE-ABS-KEY()`, loose or exact phrases) and Web of Science (`TI=`/`TS=`) plus a plain Boolean string. Each string has a Copy button and a list of warnings (no truncation in Scholar, `[tiab]` leaving out keywords, wildcards inside phrases, and so on); Scholar variants for truncated terms are used only if you type them. Named searches are saved in `chrome.storage.local` under `searchTranslatorSaved` (at most 50), can be exported and imported as JSON, and "Copy all as Markdown" writes the strings per database with a date for a methods section. It sends nothing: "Open in Scholar" only opens a new tab on a Scholar search URL when you press it. The syntax rules are listed on the page (as of 2026-12) and the logic is in `src/common/search-translator.js`. The Options switch "Show the Search string translator link" (on by default) only controls the links.
 - Popup and options pages for configuring badge sources, external enrichments, UI density, and quality datasets.
 - Theme: Options has a Theme choice. "Follow system" is the default and uses your system's light or dark setting; picking Light or Dark overrides the system and is saved.
-- A badge's popover has two choices. "Wrong journal matched?" opens a GitHub issue with the venue text, list, edition, rank and extension version filled in; you review it and choose whether to submit. "Rank looks different elsewhere" explains in the popover why another source can show a different rank and where Options can load a newer list, without opening an issue or making a request. For most lists the note ends in a "Check at the source" link, which opens a page only when you choose it: a search for the venue on the CORE portal, and the list's own page for the others. Each ranking row behind "+N" offers the same two choices under "Wrong or different?".
-- If an SJR quartile differs from what you see, the "Rank looks different elsewhere" note lets you set your own (Q1 to Q4) for that journal. The badge then reads "(yours)", its popover names both values ("Your correction: Q2. SCImago Journal Rank 2024 lists Q3"), and "Undo: use SJR's Q3" removes it. It is stored as a `journal,Q2` row in Options, "Quartiles CSV", in this browser only; nothing is sent, and a "Wrong journal matched?" report still carries SJR's value. Library badges, the bibliography check and the CSV exports that list badges add "(your correction)". The other ranking lists have no such control; edit their boxes in Options.
 - A result whose venue matched no list shows an "Add to list" chip that adds the venue to your own list with the tier you pick.
 
 ## Design principles
