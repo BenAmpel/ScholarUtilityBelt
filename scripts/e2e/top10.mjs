@@ -25,6 +25,7 @@ const WORKS = [
   work("ImageNet classification with deep convolutional neural networks 5", 2017, true),
   work("Functional imaging of working memory after 24 hr of total sleep deprivation 1", 2004, false),
   work("Decreased cortical response to verbal working memory following sleep deprivation 2", 2005, true, { type: "book" }),
+  work("A paper from the next page", 2012, true), // only on the profile after "Show more"
   work("Decision support systems in practice 7", 2002, true) // ten years off the profile's 2012: another paper
 ];
 const EXPECTED = ["Deep learning 4", "ImageNet classification with deep convolutional neural networks 5"];
@@ -83,6 +84,15 @@ try {
   await flip(p);
   await p.waitForSelector(".su-top-decile-badge", { state: "attached", timeout: 5000 }).catch(() => {});
   check("ticking it labels exactly the qualifying papers", JSON.stringify(await labelled(p)) === JSON.stringify(EXPECTED), (await labelled(p)).join(" | "));
+  // "Show more" appends plain rows to the table; do the same with a copy that carries none of our additions.
+  await p.evaluate(() => {
+    const row = document.createElement("tr");
+    row.className = "gsc_a_tr";
+    row.innerHTML = '<td class="gsc_a_t"><a class="gsc_a_at" href="/citations?view_op=view_citation&citation_for_view=FIXTURE:next">A paper from the next page</a><div class="gs_gray">F Author</div><div class="gs_gray">A Journal, 2012</div></td><td class="gsc_a_c"><a class="gsc_a_ac" href="#">50</a></td><td class="gsc_a_y"><span class="gsc_a_h">2012</span></td>';
+    document.getElementById("gsc_a_b").appendChild(row);
+  });
+  await p.waitForFunction((n) => document.querySelectorAll(".su-top-decile-badge").length === n, EXPECTED.length + 1, { timeout: 20000, polling: 250 }).catch(() => {});
+  check("a row added by Show more gets its label too", (await labelled(p)).includes("A paper from the next page"), (await labelled(p)).join(" | "));
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "top10-light.png"), timeout: 5000 }).catch(() => console.log("info  no screenshot (screen locked?)"));
   await p.waitForTimeout(9000); // lookups are saved in batches, 8 seconds apart
   await p.close();
