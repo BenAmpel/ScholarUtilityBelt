@@ -93,7 +93,7 @@ describe("Wrong match? link in the badge popover", () => {
     assert.equal(wrap.className, "su-badge-report");
     const a = wrap.children[0];
     assert.equal(a.tag, "a");
-    assert.equal(a.textContent, "Wrong match? Report it on GitHub");
+    assert.equal(a.textContent, "Wrong journal matched? Report it on GitHub");
     assert.equal(a.attrs.target, "_blank");
     assert.equal(a.attrs.rel, "noopener noreferrer");
     const { u, body } = parse(a.attrs.href);

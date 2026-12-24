@@ -62,6 +62,7 @@
   let renderBadgeExplanation;
   let listWithEdition;
   let renderWrongMatchLink;
+  let renderRankDiffers;
   let compileCustomVenueIndex;
   let addVenueToStoredList;
   let buildAddToListControl;
@@ -246,6 +247,7 @@
       customBadgeForVenue,
       renderBadgeExplanation,
       renderWrongMatchLink,
+      renderRankDiffers,
       listWithEdition,
       citationSpikeDecision
     } = quality);
@@ -3900,11 +3902,18 @@
     // Which list, which edition, the quartile's subject category, and Scholar's venue against the matched entry.
     const source = renderBadgeExplanation?.(document, badge, sourceMeta);
     if (source) tooltip.appendChild(source);
-    // "Wrong match?" opens a prefilled GitHub issue (venue strings, list, edition, rank, version only).
+    // Two choices: "Wrong journal matched?" opens a prefilled GitHub issue (venue strings, list, edition, rank, version
+    // only); "Rank looks different elsewhere" explains in place.
     const report = source ? renderWrongMatchLink?.(document, badge, sourceMeta) : null;
     if (report) {
       tooltip.appendChild(report);
       tooltip.classList.add("su-badge-tooltip-interactive");
+      const differs = renderRankDiffers?.(document, badge, {
+        onOpenOptions: () => chrome.runtime.sendMessage({ action: "openOptionsPage" }),
+        // The popover grew or shrank: the badge's hover wiring places it again.
+        onToggle: () => tooltip.dispatchEvent(new CustomEvent("su-popover-resize"))
+      });
+      if (differs) tooltip.appendChild(differs);
     }
     return tooltip;
   }
@@ -4726,26 +4735,27 @@
             span.style.cursor = "help";
             let hideTimer = 0;
             let setPopoverOpen = () => {};
-            const openPopover = () => {
-              clearTimeout(hideTimer);
-              setPopoverOpen(true);
-              tooltip.style.display = "block";
+            // Above the badge when it fits, else below. When neither side is tall enough (the popover grows with
+            // "Rank looks different elsewhere"), the larger side, capped to it and scrolling.
+            const placeTooltip = () => {
+              tooltip.classList.remove("su-tooltip-capped");
+              tooltip.style.maxHeight = "";
+              tooltip.style.left = "";
               const rect = span.getBoundingClientRect();
-              const tooltipRect = tooltip.getBoundingClientRect();
-              if (rect.top < tooltipRect.height + 20) {
-                tooltip.style.bottom = "auto";
-                tooltip.style.top = "100%";
-                tooltip.style.marginTop = "8px";
-                tooltip.style.marginBottom = "0";
-                tooltip.style.transform = "translateX(-50%)";
-                tooltip.classList.add("su-tooltip-below");
-              } else {
-                tooltip.style.bottom = "100%";
-                tooltip.style.top = "auto";
-                tooltip.style.marginTop = "0";
-                tooltip.style.marginBottom = "8px";
-                tooltip.style.transform = "translateX(-50%)";
-                tooltip.classList.remove("su-tooltip-below");
+              const height = tooltip.getBoundingClientRect().height;
+              const above = rect.top - 20;
+              const below = window.innerHeight - rect.bottom - 16;
+              const useBelow = above < height && (below >= height || below > above);
+              tooltip.style.bottom = useBelow ? "auto" : "100%";
+              tooltip.style.top = useBelow ? "100%" : "auto";
+              tooltip.style.marginTop = useBelow ? "8px" : "0";
+              tooltip.style.marginBottom = useBelow ? "0" : "8px";
+              tooltip.style.transform = "translateX(-50%)";
+              tooltip.classList.toggle("su-tooltip-below", useBelow);
+              const room = useBelow ? below : above;
+              if (height > room) {
+                tooltip.style.maxHeight = `${Math.max(120, room)}px`;
+                tooltip.classList.add("su-tooltip-capped");
               }
               requestAnimationFrame(() => {
                 const tr = tooltip.getBoundingClientRect();
@@ -4761,6 +4771,18 @@
                 }
               });
             };
+            const openPopover = () => {
+              clearTimeout(hideTimer);
+              setPopoverOpen(true);
+              tooltip.style.display = "block";
+              placeTooltip();
+            };
+            tooltip.addEventListener("su-popover-resize", () => {
+              placeTooltip();
+              // In a capped popover the note opens below the fold: bring it up to the button.
+              const differs = tooltip.querySelector(".su-badge-differs");
+              if (differs && !differs.querySelector(".su-badge-differs-note").hidden) tooltip.scrollTop = differs.offsetTop - 6;
+            });
             const closePopover = () => {
               clearTimeout(hideTimer);
               tooltip.style.display = "none";
@@ -4768,9 +4790,13 @@
             };
             span.addEventListener("mouseenter", openPopover);
             span.addEventListener("mouseleave", () => {
-              // A short delay lets the pointer cross the gap into the popover to reach its "Wrong match?" link.
+              // A short delay lets the pointer cross the gap into the popover to reach its links and buttons.
               clearTimeout(hideTimer);
-              hideTimer = setTimeout(closePopover, 250);
+              hideTimer = setTimeout(() => {
+                // An open note can move the popover away from a still pointer: while it is being used, keep it.
+                if (tooltip.contains(document.activeElement) && tooltip.querySelector(".su-badge-differs-note:not([hidden])")) return;
+                closePopover();
+              }, 250);
             });
             setPopoverOpen = makeBadgePopoverAccessible(span, tooltip, { open: openPopover, close: closePopover });
           }
