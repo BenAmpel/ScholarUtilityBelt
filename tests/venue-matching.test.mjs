@@ -310,6 +310,9 @@ describe("CCF's 7th edition (2026)", () => {
   it("still knows a venue by the name it had before", () => {
     for (const v of ["IEEE/ACM Transactions on Networking", "IEEE Transactions on Networking", "2023 USENIX Annual Technical Conference"]) assert.equal(ccf(v), "CCF A", v);
     assert.equal(ccf("Information Retrieval Journal"), "CCF C");
+    assert.equal(ccf("IEEE Transactions on Neural Networks"), "CCF B");
+    // The list says "IEEE BigData", print says "(BigData)".
+    assert.equal(ccf("2024 IEEE International Conference on Big Data (BigData)"), "CCF C");
   });
   it("a conference CORE and CCF word differently has both letters, whichever name is cited", () => {
     for (const [v, want] of [
@@ -328,6 +331,23 @@ describe("CCF's 7th edition (2026)", () => {
       assert.ok(texts(v).includes("CORE A*"), v);
     }
     assert.deepEqual(texts("14th USENIX Workshop on Offensive Technologies (WOOT 20)").filter((t) => /A/.test(t)), []);
+  });
+  it("keeps the badges version 1.6.0 gave to one-word names and hyphenated abbreviations", () => {
+    for (const [v, want] of [
+      ["SIGGRAPH Asia 2022", "CORE A*"],
+      ["IEEE Visualization", "CORE A"],
+      ["Proceedings of the 14th European Conference on Technology Enhanced Learning - EC-TEL '20", "CORE B"],
+      ["Proceedings of the 14th ACM Conference on Learning @ Scale - L@S '20", "CORE B"],
+    ]) assert.ok(texts(v).includes(want), v);
+    for (const v of ["SIGGRAPH Asia 2022 Posters", "SIGGRAPH Asia 2022 Courses"]) assert.ok(!texts(v).some((t) => t.startsWith("CORE")), v);
+  });
+  it("a journal with its own abbreviation behind it is that journal", () => {
+    for (const [name, abbr] of [["ACM Transactions on Graphics", "TOG"], ["IEEE Transactions on Software Engineering", "TSE"], ["ACM Computing Surveys", "CSUR"], ["Journal of the ACM", "JACM"], ["ACM Transactions on Multimedia Computing, Communications, and Applications", "TOMM"], ["IEEE Transactions on Computers", "TC"], ["ACM Transactions on Privacy and Security", "TOPS"], ["IEEE Transactions on Very Large Scale Integration (VLSI) Systems", "TVLSI"]]) {
+      assert.ok(texts(name).length > 3, name);
+      assert.deepEqual(texts(`${name} (${abbr})`), texts(name), `${name} (${abbr})`);
+    }
+    // Brackets that tell two journals apart, or are not the journal's own letters, stay part of the name.
+    for (const v of ["IEEE Transactions on Computers (II)", "ACM Transactions on Graphics (London)", "ACM Transactions on Graphics (XQZ)", "ACM Transactions on Graphics (Posters)"]) assert.equal(q.withoutOwnAbbreviation(v), "", v);
   });
   it("a list of the reader's own, without headings, works as before", () => {
     const own = q.compileQualityIndex({ qualityCcfRanks: "Venue,Rank\nMy Conference on Things|MCT,A\nJournal of Things,B" }, {});
