@@ -26,8 +26,8 @@ export function cleanListName(name) {
 }
 
 const SPONSORS = new Set(["acm", "ieee", "cvf", "rsj", "ifip", "usenix", "siam", "iapr", "iet", "spie", "asme", "aiaa", "ims",
-  "eurographics", "springer", "wic", "esa", "eatcs", "aaai", "isca", "embs", "comsoc", "sigsac", "computer society"]);
-const isSponsor = (w) => SPONSORS.has(w) || /^sig(?!nal)[a-z]{2,9}$/.test(w);
+  "eurographics", "springer", "wic", "esa", "eatcs", "aaai", "isca", "embs", "comsoc"]);
+const isSponsor = (w) => SPONSORS.has(w) || /^sig(?!nal|nature|nific|ma|ht|ns?$)[a-z]{2,9}$/.test(w);
 // A SIG is part of ACM.
 const sponsorFamily = (w) => (w.startsWith("sig") ? "acm" : w === "cvf" || w === "embs" || w === "comsoc" ? "ieee" : w);
 
@@ -35,7 +35,7 @@ const sponsorFamily = (w) => (w.startsWith("sig") ? "acm" : w === "cvf" || w ===
 // Intelligence and Education" are different conferences.
 const STOP = new Set(["the", "of", "on", "a", "an"]);
 const EDITION = new Set(["annual", "proceedings", "proceeding", "proc"]);
-const EXPAND = { conf: "conference", intl: "international", int: "international", symp: "symposium" };
+const EXPAND = new Map([["conf", "conference"], ["intl", "international"], ["int", "international"], ["symp", "symposium"]]);
 const ORDINAL_UNIT = new Set(["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
   "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth",
   "twentieth", "thirtieth", "fortieth", "fiftieth", "sixtieth", "seventieth", "eightieth", "ninetieth", "hundredth"]);
@@ -49,21 +49,20 @@ const MAIN_VOLUME = /\b(?:volume|vol|v)\.?\s*(?:\d+|[ivx]+)\b\s*:?|\b(?:long|sho
 
 const compact = (s) => foldLatin(s).replace(/[^a-z0-9]+/g, "");
 const compactWords = (s) => new Set(foldLatin(s).replace(/[^a-z0-9]+/g, " ").trim().split(" "));
-/** "CHI '21", "WWW 2018" and "ICDE-2019" to "chi", "www", "icde". */
-const acronymKey = (s) => compact(String(s || "").replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, ""));
+/** "CHI '21", "WWW 2018", "ICDE-2019" and "ICIS 2024-Summer I" to "chi", "www", "icde", "icis". */
+const acronymKey = (s) => compact(String(s || "").replace(/((?:19|20)\d{2})[\s-]+(?:spring|summer|fall|autumn|winter)(?:[\s-]+[ivx]+)?\s*$/i, "$1").replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, ""));
 
 function readName(name) {
-  const text = foldLatin(name).replace(/&/g, " and ").replace(/\bint['’]l\b/g, "international").replace(/\bieee[-\s]cs\b/g, "ieee").replace(/['’]\s?\d{2}\b/g, " ").replace(MAIN_VOLUME, " ");
-  const words = text.replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).map((w) => EXPAND[w] || w);
+  const text = foldLatin(name).replace(/&/g, " and ").replace(/\bint['’]l\b/g, "international").replace(/\bieee[-\s](?:cs|computer society)\b/g, "ieee").replace(/['’]\s?\d{2}\b/g, " ").replace(MAIN_VOLUME, " ");
+  const words = text.replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).map((w) => EXPAND.get(w) || w);
   const sponsors = new Set();
   const kept = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
     if (/^(?:19|20)\d{2}$/.test(w) || /^\d+(?:st|nd|rd|th)$/.test(w) || EDITION.has(w) || STOP.has(w)) continue;
-    if (ORDINAL_UNIT.has(w)) continue;
-    if (ORDINAL_TENS.has(w) && ORDINAL_UNIT.has(words[i + 1])) continue;
-    // A Roman numeral counts as an edition only in front of the name ("XXXVII Brazilian Symposium ...").
-    if (!kept.length && ROMAN.test(w)) continue;
+    // An edition in words or Roman numerals stands in front of the name ("IEEE Seventh International Conference",
+    // "XXXVII Brazilian Symposium"); inside it the word names something ("Second Language Acquisition").
+    if (kept.every(([, sp]) => sp) && (ORDINAL_UNIT.has(w) || (ORDINAL_TENS.has(w) && ORDINAL_UNIT.has(words[i + 1])) || ROMAN.test(w))) continue;
     if (isSponsor(w)) { sponsors.add(sponsorFamily(w)); kept.push([w, true]); continue; }
     kept.push([w, false]);
   }
@@ -76,12 +75,14 @@ const subjectOf = (key) => key.split(" ").filter((w) => !GENERIC.has(w)).join(" 
 const EVENT_TYPE = new Set(["conference", "symposium", "meeting", "congress"]);
 const eventType = (key) => key.split(" ").find((w) => EVENT_TYPE.has(w)) || "";
 
+/** Mostly the same words, counted over the words of both: a short name inside a longer one is not the same conference. */
 function similar(a, b) {
-  const A = new Set(a.split(" "));
-  const B = new Set(b.split(" "));
+  const wordsOf = (s) => new Set(s.split(" ").filter((w) => !["and", "in", "for", "to", "with"].includes(w)));
+  const A = wordsOf(a);
+  const B = wordsOf(b);
   let n = 0;
   for (const w of A) if (B.has(w)) n++;
-  return n / Math.min(A.size, B.size) >= 0.6;
+  return n / (A.size + B.size - n) >= 0.6;
 }
 
 // Official proceedings titles that share too few words with the list's own name for the rules below. `list` is words that
@@ -92,8 +93,9 @@ const OFFICIAL_TITLES = [
   { acronyms: ["www"], list: "world wide web", titles: ["ACM Web Conference", "ACM on Web Conference", "The Web Conference", "World Wide Web Conference", "International Conference on World Wide Web", "International World Wide Web Conference"] },
   { acronyms: ["pods"], list: "principles database systems", titles: ["ACM Symposium on Principles of Database Systems"] },
   { acronyms: ["sigcse"], list: "computer science education", titles: ["ACM Technical Symposium on Computer Science Education"] },
-  { acronyms: ["acmmm", "mm"], list: "multimedia", titles: ["ACM International Conference on Multimedia", "ACM Multimedia Conference", "ACM on Multimedia Conference"] },
-  { acronyms: ["acl"], list: "computational linguistics", titles: ["Annual Meeting of the Association for Computational Linguistics"] },
+  { acronyms: ["acmmm", "mm"], list: "multimedia", titles: ["ACM International Conference on Multimedia", "ACM Multimedia Conference", "ACM on Multimedia Conference", "ACM Multimedia"] },
+  { acronyms: ["acl"], list: "computational linguistics", titles: ["Annual Meeting of the Association for Computational Linguistics", "Annual Meeting of the Association for Computational Linguistics and the International Joint Conference on Natural Language Processing"] },
+  { acronyms: ["emnlp"], list: "empirical methods", titles: ["Conference on Empirical Methods in Natural Language Processing and the International Joint Conference on Natural Language Processing"] },
   { acronyms: ["naacl"], list: "computational linguistics", titles: ["Conference of the North American Chapter of the Association for Computational Linguistics", "Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies", "Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies"] },
   { acronyms: ["eacl"], list: "computational linguistics", titles: ["Conference of the European Chapter of the Association for Computational Linguistics"] },
   { acronyms: ["cscw"], list: "computer supported cooperative work", titles: ["ACM Conference on Computer Supported Cooperative Work and Social Computing"] },
@@ -116,7 +118,8 @@ const OFFICIAL_TITLES = [
 /**
  * Index one list. `rows` is [name, rank] pairs, the name as the list prints it with "|" between its other names; a later
  * row for the same conference replaces the earlier one when it comes from another `edition` (the current CORE list is read
- * after the older one). Two rows of one edition that share a name and disagree leave no rank. Ranks are kept
+ * after the older one). Rows of one edition that disagree leave no rank, in whatever order they come; the same row given
+ * twice is the reader's own correction, and its last rank counts. Ranks are kept
  * even when they are not letters ("Journal Published"), because such a row still shares its acronym with others.
  */
 export function buildConferenceIndex(rows, { knownAcronyms = null } = {}) {
@@ -141,7 +144,10 @@ export function buildConferenceIndex(rows, { knownAcronyms = null } = {}) {
     const acronyms = new Set();
     const keys = new Set();
     const sponsors = new Set();
+    const former = new Set();
     const names = new Set(); // every word of each name, sponsors too, run together
+    // "Advances in Neural Information Processing Systems (was NIPS)": the former acronym still names it.
+    for (const m of String(rawName).matchAll(/\((?:was|previously|formerly)\s+([A-Z][A-Za-z]*[A-Z][A-Za-z]*)\b(?!\s+[a-z])/g)) former.add(acronymKey(m[1]));
     for (const [i, part] of parts.entries()) {
       // An acronym the list prints in brackets inside the name: "Annual Conference (AMCIS)".
       const inner = part.match(/\(([A-Za-z][A-Za-z0-9&/ -]{1,12})\)/);
@@ -161,42 +167,57 @@ export function buildConferenceIndex(rows, { knownAcronyms = null } = {}) {
     const keyList = [...keys];
     // The same conference in an older edition of the list: same key, or same acronym and mostly the same words.
     let entry = null;
+    // "SIAM International Conference on Data Mining" (SDM) and "IEEE International Conference on Data Mining" (ICDM).
+    const sponsorsMeet = (e) => !e.sponsors.size || !sponsors.size || [...sponsors].some((s) => e.sponsors.has(s));
     const compatible = (e) => {
-      // "SIAM International Conference on Data Mining" (SDM) and "IEEE International Conference on Data Mining" (ICDM).
-      if (e.sponsors.size && sponsors.size && ![...sponsors].some((s) => e.sponsors.has(s))) return false;
+      if (!sponsorsMeet(e)) return false;
+      // CCF ranks both the journal "World Wide Web" and the conference.
+      if (e.edition === edition && looksLikeConference(e.title) !== looksLikeConference(parts[0])) return false;
       if (!e.acronyms.size || !acronyms.size || e.edition !== edition) return true;
-      // "KDD" and "SIGKDD" are one conference.
-      return [...acronyms].some((a) => [...e.acronyms].some((b) => a.includes(b) || b.includes(a)));
+      // "KDD" and "SIGKDD", "HOT CHIPS" and "HOTCHIPS (HCS)" are one conference; "KDD" and "WKDD" are not.
+      const plain = (a) => a.replace(/^(?:sig|acm|ieee|usenix)(?=[a-z0-9]{2})/, "");
+      return [...acronyms].some((a) => [...e.acronyms].some((b) => plain(a).startsWith(plain(b)) || plain(b).startsWith(plain(a))));
     };
     const title = compact(parts[0]);
     const sameTitle = byTitle.get(title);
     if (sameTitle && compatible(sameTitle)) entry = sameTitle;
     for (const k of keyList) entry ||= (byKey.get(k) || []).find(compatible) || null;
     if (!entry) {
-      for (const a of acronyms) entry ||= (byAcronym.get(a) || []).find((e) => e.keys.some((x) => keyList.some((y) => similar(subjectOf(x) || x, subjectOf(y) || y)))) || null;
+      for (const a of acronyms) entry ||= (byAcronym.get(a) || []).find((e) => compatible(e) && e.keys.some((x) => keyList.some((y) => similar(subjectOf(x) || x, subjectOf(y) || y)))) || null;
     }
     if (entry) {
-      if (edition && entry.edition === edition && entry.rank !== rank && entry.row !== rawName) entry.rank = "";
-      else entry.rank = rank;
+      if (entry.edition !== edition) entry.ranks.clear();
       entry.edition = edition;
-      entry.row = rawName;
       entry.title = parts[0];
       for (const k of keyList) if (!entry.keys.includes(k)) entry.keys.push(k);
       for (const a of acronyms) entry.acronyms.add(a);
       for (const s of sponsors) entry.sponsors.add(s);
       for (const n of names) entry.names.add(n);
+      for (const a of former) entry.former.add(a);
     } else {
-      entry = { title: parts[0], row: rawName, rank, edition, keys: keyList, names, acronyms, sponsors };
+      entry = { title: parts[0], rank: "", ranks: new Map(), edition, keys: keyList, names, acronyms, former, sponsors };
       entries.push(entry);
     }
+    entry.ranks.set(rawName, rank);
     byTitle.set(title, entry);
     for (const k of entry.keys) { put(byKey, k, entry); put(bySubject, subjectOf(k), entry); }
     for (const a of entry.acronyms) put(byAcronym, a, entry);
   }
+  for (const e of entries) {
+    const ranks = new Set(e.ranks.values());
+    if (ranks.size === 1) [e.rank] = ranks;
+    // The h5 list holds some conferences twice, once with SCImago's all-time H index (CVPR 422 and 601). A five-year count
+    // is never above the all-time one, so the smaller is the h5-index; when they are far apart, neither can be trusted.
+    else if ([...ranks].every((x) => typeof x === "number") && Math.max(...ranks) <= 3 * Math.min(...ranks)) e.rank = Math.min(...ranks);
+  }
+  // After the current acronyms, so that a former one never takes another conference's.
+  const heldNow = new Set(byAcronym.keys());
+  for (const e of entries) for (const a of e.former) if (!heldNow.has(a)) { put(byAcronym, a, e); e.acronyms.add(a); }
   for (const o of OFFICIAL_TITLES) {
     const holders = new Set(o.acronyms.flatMap((a) => byAcronym.get(a) || []).filter((e) => { const w = compactWords(e.title); return o.list.every((x) => w.has(x)); }));
     // Lists without acronyms (the Scholar h5-index) are found by one of the official titles itself.
-    for (const t of o.titles) for (const e of byKey.get(t.key) || []) if (!holders.size && (!t.acm || e.sponsors.has("acm"))) holders.add(e);
+    if (!holders.size) for (const t of o.titles) for (const e of byKey.get(t.key) || []) if (!t.acm || e.sponsors.has("acm")) holders.add(e);
+    if (holders.size > 1) for (const e of holders) if (!looksLikeConference(e.title)) holders.delete(e);
     if (holders.size !== 1) continue;
     const entry = [...holders][0];
     for (const t of o.titles) byOfficial.set(t.key, { entry, acm: t.acm });
@@ -205,60 +226,88 @@ export function buildConferenceIndex(rows, { knownAcronyms = null } = {}) {
   return { entries, byKey, bySubject, byOfficial, byAcronym };
 }
 
+// Words that say a volume is not the main proceedings. In brackets or after a dash they stay part of the name, however
+// they are capitalised: "(CVPR) (POSTERS)", "(ICIS) (TREOs)", "- Industry Track".
+export const SEPARATE_VOLUME = /work-?shops?|wkshps?|companion|adjunct|treos?|abstracts?|posters?|demo|tutorial|consortium|findings|track|proceedings|papers|industry|student|doctoral|late.breaking|challenge|expo\b|satellite/i;
+
 // Acronyms the venue text itself prints: in brackets, after a dash at the end, or in front of the name with a year.
+/** Longer than any venue Scholar prints; past it the text is not one, and the patterns here would take long over it. */
+export const MAX_VENUE = 1000;
+const LEADING_ACRONYM = /^\s*(?:(?:IEEE|ACM)\s+)?([A-Z][\w+&/-]{1,12}?)\s*['’]?\s?(?:(?:19|20)?\d{2})\s*(?::|[-–—]\s|[-–—](?=[A-Z]|(?:19|20)\d{2}\b))/;
 function printedAcronyms(venue) {
   const out = [];
   const s = String(venue || "");
   for (const m of s.matchAll(/\(([^()]{2,40})\)/g)) {
     const t = m[1].trim();
-    if (/^(?:vol|volume|cat|part|no)\b/i.test(t)) continue;
+    if (/^(?:vol|volume|cat|part|no)\b/i.test(t) || SEPARATE_VOLUME.test(t) || isSponsor(compact(t))) continue;
     // A bracket with several capitals and no ordinary words: "(CVPR)", "(ICSE-SEIP)", "(CVPR 2019)", "(PerCom Workshops)".
     if ((t.match(/[A-Z]/g) || []).length >= 2 && t.split(/\s+/).length <= 3) out.push(acronymKey(t));
   }
   const tail = s.match(/\s[-–—]\s+([A-Za-z][\w+&/ ]{1,14}?)\s*['’]?\s?(?:(?:19|20)?\d{2})?\s*$/);
-  if (tail && (tail[1].match(/[A-Z]/g) || []).length >= 2) out.push(acronymKey(tail[1]));
-  const head = s.match(/^\s*([A-Z][\w+&/-]{1,12}?)\s*['’]?\s?(?:(?:19|20)?\d{2})\s*(?::|[-–—]\s)/);
+  if (tail && !SEPARATE_VOLUME.test(tail[1]) && (tail[1].match(/[A-Z]/g) || []).length >= 2) out.push(acronymKey(tail[1]));
+  // Scholar closes the spaces around a dash: "ICASSP 2023-2023 IEEE International Conference on ...".
+  const head = s.match(LEADING_ACRONYM);
   if (head && (head[1].match(/[A-Z]/g) || []).length >= 2) out.push(acronymKey(head[1]));
   return out.filter(Boolean);
 }
 
 // NeurIPS prints its datasets papers in the main proceedings and names the track after the conference.
-const MAIN_TRACK = /[\s,:;-]*\b(?:evaluations?|datasets?)\s+(?:&|and)\s+(?:datasets?|benchmarks?)\s+track\b\s*$/i;
+const MAIN_TRACK = /[\s,:;(-]*\b(?:evaluations?|datasets?)\s+(?:&|and)\s+(?:datasets?|benchmarks?)\s+track\b\)?\s*$/i;
+
+/** An acronym as print shows one: two capitals, or long enough to be nothing else ("Interspeech"). "Group" is a word. */
+const looksLikeAcronym = (s) => (s.match(/[A-Z]/g) || []).length >= 2 || (s.length >= 8 && !/\s/.test(s));
+
+/** "ACM SIGKDD ... Knowledge Discovery and Data Mining": the entry that names ACM, before one that names no sponsor. */
+function namedSponsor(entries, sponsors) {
+  const named = entries.filter((e) => [...sponsors].some((s) => e.sponsors.has(s)));
+  return named.length ? named : entries;
+}
 
 /**
  * The list entry for a conference as Scholar prints it, or null. Only complete names: a name Scholar cut short can hide
- * "Workshops" in the part that is missing, so it never gets a conference rank here.
+ * "Workshops" in the part that is missing, so it gets none.
  */
 export function matchConference(rawVenue, index) {
-  if (!index?.entries?.length) return null;
-  const venue = String(rawVenue || "").replace(MAIN_TRACK, "");
+  if (!index?.entries?.length || /…|\.\.\./.test(rawVenue)) return null;
+  let venue = String(rawVenue || "").replace(/\s+/g, " ");
+  if (venue.length > MAX_VENUE) return null;
+  if (/neural information processing/i.test(venue)) venue = venue.replace(MAIN_TRACK, "");
   const printed = printedAcronyms(venue);
   // Take the acronym back out of the name before reading its words: brackets, "CHI '21:" in front, "- WWW '18" at the end.
   let bare = String(venue || "").replace(/\(([^()]{2,40})\)/g, (all, t) => (printed.includes(acronymKey(t)) || /^(?:19|20)\d{2}$/.test(t.trim()) ? " " : ` ${t} `));
   if (printed.length) {
     bare = bare.replace(/\s[-–—]\s+[A-Za-z][\w+&/ ]{1,14}?\s*['’]?\s?(?:(?:19|20)?\d{2})?\s*$/, (m) => (printed.includes(acronymKey(m.replace(/^\s*[-–—]\s*/, ""))) ? " " : m))
-      .replace(/^\s*[A-Z][\w+&/-]{1,12}?\s*['’]?\s?(?:(?:19|20)?\d{2})\s*(?::|[-–—]\s)/, " ");
+      .replace(LEADING_ACRONYM, " ");
   }
   const { kept, sponsors } = readName(bare);
   const key = strictKey(kept);
   if (!key) return null;
   // An acronym in the text that is not this conference's says it is another one: "(COMM)", "(ICSE-SEIP)".
-  const agrees = (e) => !printed.length || !e.acronyms.size || printed.some((p) => e.acronyms.has(p));
+  const agrees = (e) => !e.acronyms.size || printed.every((p) => e.acronyms.has(p));
   const sameSponsor = (e) => !sponsors.size || !e.sponsors.size || [...sponsors].some((s) => e.sponsors.has(s));
   const only = (list) => (list.length === 1 ? list[0] : null);
 
   const official = index.byOfficial.get(key);
+  const asPrinted = (e) => e.names.has(compact(kept.map(([w]) => w).join("")));
   if (official) {
-    if (agrees(official.entry) && (!official.acm || sponsors.has("acm"))) return official.entry;
+    // The h5 list has some of these titles as rows of their own. In a rank list the same words can be another conference:
+    // CORE's "International Conference on Management of Data" is India's COMAD, and ACM prints that title for SIGMOD.
+    const own = !official.acm || sponsors.has("acm") ? (index.byKey.get(key) || []).filter((e) => typeof e.rank === "number" && agrees(e) && asPrinted(e)) : [];
+    if (own.length === 1) return own[0];
+    // "(EMNLP-IJCNLP)" after the full joint title.
+    const joint = / and .*joint conference/.test(key) && printed.every((p) => [...official.entry.acronyms].some((a) => p.startsWith(a) || p.endsWith(a)));
+    if ((joint || agrees(official.entry)) && (!official.acm || sponsors.has("acm"))) return official.entry;
     // "International Conference on Multimedia" without ACM: not known to be ACM Multimedia, nor anything else.
     if (official.acm && !sponsors.size && !printed.length) return null;
   }
   if (key.includes(" ")) {
-    const exact = (index.byKey.get(key) || []).filter((e) => agrees(e) && sameSponsor(e));
+    const exact = namedSponsor((index.byKey.get(key) || []).filter((e) => agrees(e) && sameSponsor(e)), sponsors);
     // Without a word like "conference" the text can be a journal's name ("Computer Vision"): sponsors must be equal too.
-    const literal = exact.filter((e) => e.names.has(compact(kept.map(([w]) => w).join(""))));
+    const literal = exact.filter(asPrinted);
     if (!looksLikeConference(venue)) return literal.length === 1 ? literal[0] : null;
     if (literal.length === 1) return literal[0];
+    // A list may hold the acronym in front of the name: "milcom military communications conference".
+    if (!exact.length) for (const p of printed) for (const e of index.byKey.get(`${p} ${key}`) || []) if (sameSponsor(e)) exact.push(e);
     if (exact.length) return exact.every((e) => e.rank === exact[0].rank) ? exact[exact.length - 1] : null;
   }
   // The name carries the conference's acronym as a word ("CHI Conference on Human Factors in Computing Systems"): then the
@@ -271,7 +320,8 @@ export function matchConference(rawVenue, index) {
     for (const e of index.byAcronym.get(a) || []) {
       const rest = words.filter((w) => w !== a && !isSponsor(w) && !GENERIC.has(w)).join(" ");
       // Nothing but the acronym and "conference": "Proceedings of the ACM SIGCOMM 2019 Conference".
-      if (!rest && words.includes(a) && a.length >= 4 && words.includes("conference") && agrees(e)) confirmed.add(e);
+      if (!sameSponsor(e)) continue;
+      if (!rest && words.includes(a) && words.includes("conference") && venue.split(/[^A-Za-z0-9+&/]+/).some((t) => looksLikeAcronym(t) && acronymKey(t) === a) && agrees(e)) confirmed.add(e);
       if (rest && agrees(e) && e.keys.some((k) => subjectOf(k).split(" ").filter((w) => w !== a).join(" ") === rest)) confirmed.add(e);
     }
   }
@@ -312,35 +362,15 @@ export function matchAcronym(venue, index) {
     .replace(/^\s*(?:19|20)\d{2}\s+/, "").replace(/[\s,]+proceedings\s*$/i, "").trim();
   if (!s || s.length > 24) return null;
   const name = s.replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, "");
-  // "Group" and "Nature" are words; an acronym has two capitals, or is long enough to be nothing else ("Interspeech").
-  if ((name.match(/[A-Z]/g) || []).length < 2 && !(name.length >= 8 && !/\s/.test(name))) return null;
-  const a = acronymKey(name);
+  if (!looksLikeAcronym(name)) return null;
+  let a = acronymKey(name);
+  // "ACM SIGMOD 2024", "IEEE INFOCOM 2018".
+  if (!index?.byAcronym?.has(a)) a = acronymKey(name.replace(/^(?:ACM|IEEE)\s+/, ""));
   const list = index?.byAcronym?.get(a) || [];
-  if (list.length === 1) return list[0];
-  const owner = BARE_ACRONYM_OWNER[a];
+  const owner = Object.hasOwn(BARE_ACRONYM_OWNER, a) && BARE_ACRONYM_OWNER[a];
   const owned = owner && index?.entries?.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === owner);
   if (owned) return owned;
+  if (list.length === 1) return list[0];
   // Others stay undecided: DAC is Design Automation and also Digital Arts and Culture.
   return list.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === a) || null;
-}
-
-/**
- * The one entry whose name goes on from where Scholar cut `venue` ("Proceedings of the IEEE conference on computer vision and
- * …"), or null. At least three words of the subject must be visible. The caller must label it as a close match: the
- * missing part can also be "Workshops".
- */
-export function matchCutConference(venue, index) {
-  const m = String(venue || "").match(/^([^…]*?)\s*(?:…|\.\.\.)\s*$/);
-  if (!m || !index?.entries?.length) return null;
-  const { kept, sponsors } = readName(m[1]);
-  const key = strictKey(kept);
-  if (subjectOf(key).split(" ").filter((w) => w.length > 3).length < 3) return null;
-  const hits = new Set();
-  const all = new Set();
-  for (const [k, list] of index.byKey) {
-    if (!k.startsWith(key)) continue;
-    for (const e of list) all.add(e);
-    for (const e of list) if (!sponsors.size || !e.sponsors.size || [...sponsors].some((x) => e.sponsors.has(x))) hits.add(e);
-  }
-  return all.size === 1 && hits.size === 1 ? [...hits][0] : null;
 }

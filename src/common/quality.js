@@ -1,6 +1,6 @@
 // Venue quality index helpers.
 // Everything here is local-only; no network calls.
-import { buildConferenceIndex, cleanListName, foldLatin, looksLikeConference, matchAcronym, matchConference, matchCutConference } from "./conference-match.js";
+import { buildConferenceIndex, cleanListName, foldLatin, looksLikeConference, matchAcronym, matchConference, MAX_VENUE, SEPARATE_VOLUME } from "./conference-match.js";
 
 // Big annual CS/ML conferences (NeurIPS, ICML-style "Nth Annual Conference on X")
 // spell the ordinal out in their official proceedings title instead of using a
@@ -133,16 +133,19 @@ const LOCATOR = String.raw`(?:pp?\.?\s*)?[A-Za-z]{0,3}-?\d[\d.]*(?:e\d+)?(?:\s*[
 const TRAILING_PAGES = new RegExp(String.raw`(?:,\s*${LOCATOR})+\s*$`);
 // What stands in brackets after a volume number: "41 (1)", "12 (Suppl 2)", "81 (PB)". "2024 (Workshops)" is not that.
 const ISSUE = /\s*\b(\d+)\s*\(([^)]*)\)/g;
-const SEPARATE_VOLUME = /work-?shops?|companion|adjunct|treos?|abstracts?|posters?|demo|tutorial|consortium|findings|track|proceedings|papers/i;
+/** The pages at the end, and the volume a line without an issue leaves in front of them ("Nature 521, 436-444"). A year belongs to the name. */
+function stripPages(text) {
+  const rest = text.replace(TRAILING_PAGES, "");
+  return rest === text ? text : rest.replace(/(?<!\b(?:volume|vol|v|part|series|section|type|no|number|issue|iss)\.?)\s+(?!(?:19|20)\d{2}\b)\d{1,4}$/i, "");
+}
 function stripLocators(text) {
-  return text
+  return stripPages(text
     .split(" · ")[0]
-    .replace(/\s*·\s*[^·]+$/, "")
+    .replace(/\s*·\s*[^·]+$/, ""))
     // The \b keeps the V of "ICCV 2021", "ECCV 2020" and "WACV 2021" (they read as "ICC", "ECC", "WAC").
-    .replace(TRAILING_PAGES, "")
     .replace(ISSUE, (all, volume, issue) => {
       if (SEPARATE_VOLUME.test(issue)) return all;
-      return /^(?:19|20)\d{2}$/.test(volume) && !/\d/.test(issue) ? all : "";
+      return /^(?:19|20)\d{2}$/.test(volume) && (!/\d/.test(issue) || /[A-Z]{3}/.test(issue)) ? all : "";
     })
     .replace(/\s*\(\d+\)/g, "")
     // "(Volume 1: Long Papers)" describes the book, and stays for the conference rules to read.
@@ -157,8 +160,8 @@ function stripLocators(text) {
  * profile "Journal Name 41 (1), 236-265, 2024". The venue may hold " - " itself ("Journal of X - Part B").
  */
 export function extractVenueFromAuthorsVenue(authorsVenue) {
-  const line = String(authorsVenue || "")
-    .replace(/\u00a0/g, " ")
+  // The venue is at the end, behind the authors.
+  const line = String(authorsVenue || "").replace(/\s+/g, " ").slice(-2 * MAX_VENUE)
     .replace(/\s*Cited by \d+\s*/gi, "")
     .replace(/\s*All \d+ versions?\s*/gi, "")
     .trim();
@@ -169,6 +172,8 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
   if (parts.length === 2 && /^[A-Za-z]?\d+(?:,\s*(?:19|20)\d{2})?$/.test(parts[1]) && !/^(?:19|20)\d{2}$/.test(parts[1])) venue = parts.join("-");
   // "Revista Direito e Sociedade - REDES 9 (2), 139, 2021" is a profile line too: no initials in front, no publisher after.
   else if (parts.length === 2 && /,\s*(?:19|20)\d{2}$/.test(parts[1]) && /\S\s+\S+\s+\S/.test(parts[0]) && !/(?:^|,\s*|…\s*)\p{Lu}{1,5}(?:-\p{Lu})?\s+\p{L}/u.test(parts[0])) venue = parts.join(" - ");
+  // "Procedia - Social and Behavioral Sciences 2 (2), 2794-2802, 2010": a volume or pages, and no initials in front.
+  else if (parts.length === 2 && /\d,\s*(?:19|20)\d{2}$/.test(parts[1]) && TRAILING_PAGES.test(parts[1].replace(/,\s*(?:19|20)\d{2}$/, "")) && !/(?:^|,\s*|…\s*)\p{Lu}{1,5}(?:-\p{Lu})?\s+\p{L}/u.test(parts[0])) venue = parts.join(" - ");
   else if (parts.length > 1) {
     // Up to the part that ends in the year; without a year, only the part after the authors.
     let end = 1;
@@ -632,7 +637,9 @@ export function compileQualityIndex(settings, extra = {}) {
     const entries = extraImpact instanceof Map ? extraImpact.entries() : Object.entries(extraImpact);
     for (const [name, value] of entries) {
       const n = normalizeVenueName(name);
-      const num = typeof value === "number" ? value : parseFloat(String(value || "").replace(/[^0-9.]/g, ""));
+      // A plain number only: "<0.1", "1-2" and "2024: 5.2" say something else.
+      const text = String(value ?? "").trim();
+      const num = /^\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN;
       if (n && Number.isFinite(num) && num > 0) impact.set(n, num);
     }
   }
@@ -760,6 +767,8 @@ function isOwnAcronym(name, tail) {
   const words = name.split(" ");
   const all = words.map((w) => w[0]).join("");
   const main = words.filter((w) => !NAME_STOPWORDS.has(w)).map((w) => w[0]).join("");
+  // "Proceedings of the" is not part of a key: PNAS is "national academy of sciences ...".
+  if (letters.length >= 4 && letters[0] === "p" && main.startsWith(letters.slice(1))) return true;
   return letters === all || letters === main || (letters.length >= 4 && (all.endsWith(letters) || main.endsWith(letters)));
 }
 const PERIODICAL = /\b(?:journal|review|quarterly|magazine|forum|bulletin|publication|periodical|newsletter|organ|revista|revue|rivista|zeitschrift|archiv|casopis|tijdschrift)\b/;
@@ -834,7 +843,7 @@ function findEntry(names, map, known = null) {
     if (!sameJournalTail(v, key.slice(v.length + 1))) continue;
     const value = map.get(key);
     count += 1;
-    if (found && String(found[1]) !== String(value)) return null;
+    if (found && JSON.stringify(found[1]) !== JSON.stringify(value)) return null;
     if (!found || key.length < found[0].length) found = [key, value];
   }
   return found && [found[0], found[1], count];
@@ -851,7 +860,7 @@ function isTruncatedVenue(venue) {
  * left ("Information Systems …" could be Research, Journal or Frontiers), and only a single journal counts: agreeing
  * ranks would still name the wrong one. A name cut at its start or in the middle says too little.
  */
-function completeCutName(venue, maps) {
+function completeCutName(venue, maps, heads = null) {
   const m = String(venue || "").match(/^([^…]*?)(\s*)(?:…|\.\.\.)\s*$/);
   if (!m || ELLIPSIS.test(m[1])) return "";
   const v = normalizeVenueName(m[1]);
@@ -864,13 +873,16 @@ function completeCutName(venue, maps) {
     if (!map?.size) continue;
     for (const key of keysSharingFirstWord(map, v)) if (key.length > v.length && key.startsWith(start)) hits.add(key);
   }
+  // Subtitles of one journal ("MIS Quarterly: Management Information Systems", "... Systems Research Center").
+  const journals = new Set([...hits].map((key) => heads?.get(key) || key));
+  if (journals.size === 1) return [...journals][0];
   for (const key of [...hits].sort((a, b) => a.length - b.length)) {
     if (!name) name = key;
     else if (!key.startsWith(name + " ") || !sameJournalTail(name, key.slice(name.length + 1))) return "";
   }
   return name;
 }
-const listMaps = (q) => (q ? [q.quartiles, q.abdc, q.abs, q.vhb, q.fnege, q.ft50, q.utd24, q.impact, q.eraMap, q.norwegian, q.h5, q.core, q.ccf] : []);
+const listMaps = (q) => (q ? [q.quartiles, q.abdc, q.abs, q.vhb, q.fnege, q.ft50, q.utd24, q.impact, q.eraMap, q.norwegian, q.h5, q.core, q.ccf, q.jcr] : []);
 
 /**
  * Badge for the user's own venue list, or null. `custom` is { name, map } where `map` is normalised venue to label. The
@@ -881,9 +893,9 @@ export function customBadgeForVenue(venue, custom, qIndex = null) {
   if (!custom || !custom.map || !custom.map.size) return null;
   const v = normalizeVenueName(venue);
   if (!v) return null;
-  const full = isTruncatedVenue(venue) ? completeCutName(venue, [custom.map, ...listMaps(qIndex)]) : v;
+  const full = isTruncatedVenue(venue) ? completeCutName(venue, [custom.map, ...listMaps(qIndex)], qIndex?.subtitleHeads) : v;
   if (!full) return null;
-  const entry = findEntry(full === v ? namesOf(v, venue, qIndex) : [full], custom.map, qIndex?.quartiles);
+  const entry = findEntry(full === v ? namesOf(v, venue, qIndex) : namesOf(full, "", qIndex), custom.map, qIndex?.quartiles);
   if (!entry) return null;
   const metadata = { system: `Your list: ${custom.name || "My list"}`, listName: custom.name || "My list",
     venueShown: String(venue || "").replace(/\s+/g, " ").trim(), venueMatched: entry[0] };
@@ -972,7 +984,8 @@ function getFindingsBadge(venue) {
 }
 
 export function qualityBadgesForVenue(venue, qIndex) {
-  const v = normalizeVenueName(venue);
+  venue = String(venue || "").replace(/\s+/g, " ");
+  const v = venue.length > MAX_VENUE ? "" : normalizeVenueName(venue);
   if (!v) return [];
 
   const badges = [];
@@ -982,8 +995,11 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const truncated = isTruncatedVenue(venue);
   const isConferenceName = looksLikeConference(venue);
   // The journal this is. For a cut-off name, the only journal in any list that it can be the start of, or "".
-  const full = !truncated ? v : isConferenceName ? "" : completeCutName(venue, listMaps(qIndex));
-  const names = !full ? [] : truncated ? [full] : namesOf(v, venue, qIndex);
+  // A cut conference name gives nothing: "... Computer Vision and Pattern …" can go on with "Recognition Workshops", and
+  // many of the papers under such a name are workshop papers.
+  let full = !truncated ? v : completeCutName(venue, listMaps(qIndex), qIndex.subtitleHeads);
+  if (truncated && looksLikeConference(full) && !qIndex.quartiles?.has?.(full)) full = "";
+  const names = !full ? [] : namesOf(full, truncated ? "" : venue, qIndex);
   const venueIsKnownTitle = !truncated && names.some((n) => qIndex.quartiles?.has?.(n));
   // MDPI's "Applied Sciences" and the smaller journal of that name: only a list that has exactly this name.
   const ambiguous = !!qIndex.ambiguousTitles?.has?.(v);
@@ -995,13 +1011,12 @@ export function qualityBadgesForVenue(venue, qIndex) {
     return entry[1];
   };
   const findConference = (kind, map, rows, acronyms) => {
-    if (!map) return null;
+    if (!map || truncated) return null;
     const index = conferenceIndex(map, rows, acronyms);
-    const entry = truncated ? matchCutConference(venue, index)
-      : matchConference(venue, index) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index) : null);
+    const entry = matchConference(venue, index) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index) : null);
     if (!entry) return null;
     const key = normalizeVenueName(entry.title);
-    if (key !== v) nearMatch[kind] = { key, count: 1, vetted: !truncated };
+    if (key !== v) nearMatch[kind] = { key, count: 1, vetted: true };
     return { rank: entry.rank, title: entry.title };
   };
 
@@ -1051,9 +1066,10 @@ export function qualityBadgesForVenue(venue, qIndex) {
   }
 
   const impact = find("if", qIndex.impact);
-  const impactNum = typeof impact === "number" ? impact : parseFloat(String(impact || "").replace(/[^0-9.]/g, ""));
+  // A plain number only: "1-2" and "2024: 5.1" are not one.
+  const impactNum = typeof impact === "number" ? impact : /^\s*\d+(?:\.\d+)?\s*$/.test(String(impact || "")) ? Number(impact) : NaN;
   if (Number.isFinite(impactNum) && impactNum > 0) {
-    const display = impactNum.toFixed(1);
+    const display = impactNum < 0.05 ? "<0.1" : impactNum.toFixed(1);
     impactBadge = { kind: "if", text: `IF ${display}`, metadata: { impact: impactNum, system: listWithEdition("if") } };
   }
 
@@ -1100,7 +1116,8 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const norLevel = inList("norwegian", qIndex.norwegian);
   if (norLevel === "1" || norLevel === "2") badges.push({ kind: "norwegian", text: `Level ${norLevel}`, metadata: { level: norLevel, system: "Norwegian Register for Scientific Journals" } });
 
-  const h5Val = inList("h5", qIndex.h5);
+  // The conference first: some of its names in this list carry another count (see the smaller number in conference-match.js).
+  const h5Val = (isConferenceName ? findConference("h5", qIndex.h5, null, conferenceAcronyms)?.rank : null) || find("h5", qIndex.h5);
   if (typeof h5Val === "number" && h5Val > 0) {
     badges.push({ kind: "h5", text: `h5: ${h5Val}`, metadata: { h5: h5Val, system: `Google Scholar Metrics ${editionText("h5")}, 5-year h-index` } });
   }
@@ -1148,10 +1165,10 @@ export const LIST_EDITIONS = {
   // The bundled CCF file has no year or edition in it, and scripts/parse_ccf_mhtml.py does not record one.
   ccf: { label: "China Computer Federation (CCF) recommended venues", edition: null, source: "CCF recommended conference list, parsed from saved CCF pages (scripts/parse_ccf_mhtml.py)" },
   era: { label: "Excellence in Research for Australia (ERA) journal list", edition: "2023", source: "ERA 2023 journal list workbook (scripts/convert_era_xlsx_to_txt.py)" },
-  // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.js does not record one.
+  // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.mjs does not record one.
   // data.go.kr file 3049043, dated 25 August 2025 (scripts/build_kci.py).
   kci: { label: "KCI journal list (National Research Foundation of Korea)", edition: "25 August 2025", source: "National Research Foundation of Korea, KCI journal information (data.go.kr)", sourceUrl: "https://www.data.go.kr/data/3049043/fileData.do" },
-  norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.js)", sourceUrl: "https://kanalregister.hkdir.no/" },
+  norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.mjs)", sourceUrl: "https://kanalregister.hkdir.no/" },
   h5: { label: "Google Scholar Metrics, 5-year h-index", edition: "2025", source: "Google Scholar Metrics pages (scripts/scrape_scholar_h5.py)" },
   if: { label: "Journal Impact Factor", edition: "2024", source: "JIF 2024 column of the bundled journal_impact_2024.csv.gz" },
 };

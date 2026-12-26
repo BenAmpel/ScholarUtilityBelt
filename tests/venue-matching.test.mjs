@@ -132,3 +132,93 @@ test("the venue on a Scholar line", () => {
     ["J Smith - ICCV 2021", "ICCV 2021"],
   ]) assert.equal(q.extractVenueFromAuthorsVenue(line), venue, line);
 });
+
+describe("round two of the outside review", () => {
+  for (const [venue, rank] of [
+    ["Proceedings of the 23rd ACM international conference on Multimedia", "A*"],
+    ["Proceedings of the 2005 IEEE Computer Society Conference on Computer Vision and Pattern Recognition (CVPR'05)", "A*"],
+    ["Advances in Neural Information Processing Systems 37 (Datasets and Benchmarks Track)", "A*"],
+    ["NIPS 2017", "A*"], ["ACM SIGMOD 2024", "A*"], ["IEEE INFOCOM 2018", "A*"], ["CHI Conference 2024", "A*"], ["GROUP Conference 2024", "B"],
+    ["2012 IEEE Seventh International Conference on Global Software Engineering", "C"],
+    ["Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers)", "A*"],
+    ["Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)", "A*"],
+  ]) it(`${venue}: ${rank}`, () => assert.equal(core(venue), rank));
+
+  it("ICASSP, which CORE does not grade, is still found in the h5 list", () =>
+    assert.ok(badges("ICASSP 2023-2023 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)").some((b) => b.kind === "h5")));
+
+  for (const venue of [
+    "CHI 2024 (Extended Abstracts)", "ICIS 2024 (TREOs)", "ICIS 2024 (POSTERS)", "ICIS 2024 Companion", "Group Conference 2024",
+    "Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 5: Industry Track)",
+    "International Conference on Machine Learning ICML 2024 Expo",
+    "Findings of the Association for Computational Linguistics: EMNLP 2023",
+    "2019 IEEE/ACM 41st International Conference on Software Engineering: Companion Proceedings (ICSE-Companion)",
+  ]) it(`${venue}: none`, () => assert.equal(core(venue), ""));
+
+  it("a main name with a separate volume behind it never has the main rank", () => {
+    const names = ["International Conference on Machine Learning", "CHI Conference on Human Factors in Computing Systems", "IEEE/CVF Conference on Computer Vision and Pattern Recognition", "ICIS 2024"];
+    const volumes = ["Workshops", "Companion", "Extended Abstracts", "TREOS", "Posters", "Demo", "Tutorial", "Doctoral Consortium", "Satellite", "Challenge", "Industry Track"];
+    for (const name of names) {
+      assert.ok(core(name), name);
+      for (const v of volumes) for (const s of [`${name} ${v}`, `${name} (${v})`, `${name}: ${v}`]) assert.equal(core(s), "", s);
+    }
+  });
+
+  it("a cut conference name has no conference rank: the missing part can be \"Workshops\"", () => {
+    for (const venue of [
+      "Proceedings of the IEEE conference on computer vision and pattern …", "Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition …",
+      "ACM International Conference on Knowledge Discovery and Data …", "… Conference on Computer Vision and Pattern Recognition",
+    ]) assert.ok(!badges(venue).some((b) => ["core", "ccf", "h5", "norwegian"].includes(b.kind)), venue);
+  });
+
+  it("a cut journal name is read through its subtitle and through \"Proceedings of the\"", () => {
+    assert.ok(texts("MIS Quarterly: Management Information …").includes("FT50"));
+    assert.ok(badges("Proceedings of the National Academy of Sciences of the United States of …").some((b) => b.kind === "quartile"));
+  });
+
+  it("the order of the rows changes nothing", () => {
+    const rows = [
+      ["International Conference on Deep Widgets|ICDW", "A", 1], ["Deep Widgets Conference|ICDW", "C", 1], ["Symposium on Shallow Widgets|SSW", "B", 1],
+      ["International Conference on Knowledge Discovery and Data Mining|KDD", "A*", 1], ["International Workshop on Knowledge Discovery and Data Mining|WKDD", "C", 1],
+    ];
+    const venues = ["ICDW 2024", "International Conference on Deep Widgets", "Symposium on Shallow Widgets", "KDD 2020", "WKDD 2020", "Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining"];
+    const read = (list) => { const i = buildConferenceIndex(list); return venues.map((v) => matchConference(v, i)?.rank ?? null); };
+    const want = read(rows);
+    for (let k = 1; k < rows.length; k++) assert.deepEqual(read([...rows.slice(k), ...rows.slice(0, k)]), want, `rotated by ${k}`);
+    assert.deepEqual(read([...rows].reverse()), want);
+  });
+
+  it("two h5 counts for one conference: the smaller, or none when far apart", () => {
+    const n = "International Conference on Deep Widgets";
+    assert.equal(matchConference(n, buildConferenceIndex([[n, 40], [`IEEE ${n}`, 60]]))?.rank, 40);
+    assert.equal(matchConference(n, buildConferenceIndex([[n, 7], [`IEEE ${n}`, 93]]))?.rank, "");
+  });
+
+  it("words that are also JavaScript names, and very long lines, are only text", () => {
+    for (const v of ["constructor", "__proto__", "toString 2024", "hasOwnProperty Conference 2024"]) assert.deepEqual(texts(v), [], v);
+    const start = performance.now();
+    for (const v of [`Nature${" ".repeat(20000)}x`, `Nature ${"1, ".repeat(5000)}x`, "(".repeat(5000)]) { q.extractVenueFromAuthorsVenue(v); badges(v); }
+    assert.ok(performance.now() - start < 1500, `${Math.round(performance.now() - start)} ms`);
+  });
+
+  it("an impact factor is a plain number", () => {
+    const i = q.compileQualityIndex({}, { impactIndex: new Map([["Aa Journal", "5.2"], ["Bb Journal", "<0.1"], ["Cc Journal", "1-2"], ["Dd Journal", 3]]) });
+    assert.deepEqual([...i.impact], [["aa journal", 5.2], ["dd journal", 3]]);
+  });
+
+  it("volume, supplement and part numbers on a Scholar line", () => {
+    for (const [line, venue] of [
+      ["Nature 521, 436-444, 2015", "Nature"], ["Nature Communications 15, 12345, 2024", "Nature Communications"],
+      ["Procedia - Social and Behavioral Sciences 46, 12-20, 2012", "Procedia - Social and Behavioral Sciences"],
+      ["RAIRO - Operations Research 49 (2), 335-354, 2015", "RAIRO - Operations Research"],
+    ]) assert.equal(q.extractVenueFromAuthorsVenue(line), venue, line);
+    assert.ok(!texts("RAIRO - Operations Research").includes("FT50"));
+  });
+
+  it("the Python list builders use this same normaliser", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const names = ["Revue française de gestion", "The Journal of Finance", "Research & Policy (Online)", "경영학연구", "A\u2013B Straße"];
+    const out = execFileSync("node", ["scripts/venue-keys.mjs"], { input: names.map((n) => JSON.stringify(n)).join("\n"), encoding: "utf8" });
+    assert.deepEqual(out.trim().split("\n").map((l) => JSON.parse(l)), names.map(q.normalizeVenueName));
+  });
+});

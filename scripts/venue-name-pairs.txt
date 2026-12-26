@@ -1,6 +1,7 @@
 # Names that are one journal, checked by hand (2026-12-25): the name in SCImago | what another list adds to it.
 # Only for names whose ISSNs are not in the Norwegian register; read by build_norwegian_compact.mjs. A name that several
 # journals share (Engineering Journal, Studia Theologica, Oral Surgery) does not belong here.
+# These were judged by reading the two names, not by ISSN. Before adding a line, find both names under one ISSN.
 accountability in research | ethics integrity and policy
 acta geographica slovenica | geografski zbornik
 african journal of agricultural and resource economics | afjare
@@ -509,3 +510,4 @@ zhendong yu chongji | journal of vibration and shock
 zhongguo jiguang | chinese journal of lasers
 zidonghua xuebao | acta automatica sinica
 international higher education | chestnut hill
+mis quarterly | management information systems research center misrc

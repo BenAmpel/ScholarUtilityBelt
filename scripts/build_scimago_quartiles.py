@@ -20,12 +20,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-
-def normalize_venue_name(s: str) -> str:
-    s = str(s or "").lower().replace("&", " and ")
-    s = re.sub(r"[^a-z0-9]+", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+from venue_keys import normalize_venue_name  # the same keys as the extension
 
 
 def normalize_quartile(s: str) -> str:
