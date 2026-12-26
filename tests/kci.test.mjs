@@ -72,8 +72,8 @@ describe("KCI default", () => {
 
 describe("the shipped KCI file", () => {
   it("holds the expected rows and keys", () => {
-    assert.equal(shipped.trim().split("\n").length, 2625);
-    assert.equal(shippedIndex.size, 4539);
+    assert.equal(shipped.trim().split("\n").length, 2815);
+    assert.equal(shippedIndex.size, 4766);
   });
   it("badges well-known Korean journals", () => {
     assert.equal(text("경영학연구"), "KCI Excellent");
@@ -83,7 +83,7 @@ describe("the shipped KCI file", () => {
     assert.equal(text("Nature"), null);
     assert.equal(text("Public Law"), null);
   });
-  it("has no English name that is on a bundled international list unless it says Korea", () => {
+  it("has no English name that is on a bundled international list unless it says Korea or its ISSN was confirmed", () => {
     const listed = Object.keys(JSON.parse(gunzipSync(data("scimago_2024_quartiles.json.gz"))).index);
     for (const file of ["abdc2025.csv", "abs2024.csv"]) {
       for (const line of data(file).toString("utf8").split(/\r?\n/).slice(1)) {
@@ -92,6 +92,10 @@ describe("the shipped KCI file", () => {
       }
     }
     const shared = listed.filter((k) => /^[a-z0-9 ]+$/.test(k) && !/korea|hanguk/.test(k) && shippedIndex.has(k));
-    assert.deepEqual(shared, []);
+    const confirmed = new Set(readFileSync(new URL("../scripts/kci-issn-confirmed.txt", import.meta.url), "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map(normalizeVenueName));
+    assert.deepEqual(shared.filter((k) => !confirmed.has(k)), []);
+    for (const name of ["Asia Pacific Journal of Information Systems", "Gut and Liver", "ETRI Journal"]) assert.ok(shippedIndex.has(normalizeVenueName(name)), name);
+    // Names that journals outside Korea use too: KCI's "Journal of Moral Education" is not Taylor & Francis's.
+    for (const name of ["Journal of Moral Education", "Journal of Information Systems", "Journal of Curriculum Studies", "Journal of Contemporary European Studies", "Journal of Business Research"]) assert.ok(!shippedIndex.has(normalizeVenueName(name)), name);
   });
 });

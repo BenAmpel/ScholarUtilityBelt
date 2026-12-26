@@ -1,0 +1,230 @@
+# English names of KCI journals that are also on an international list and belong to one journal only.
+# Checked in Crossref on 25 December 2026: every journal registered under exactly this name (with and without "the", "and", "&")
+# has the ISSN that KCI gives. Then read by eye; four names that journals elsewhere also use were left out.
+Acute and Critical Care
+Advances in Traditional Medicine
+ALGAE
+Allergy, Asthma & Immunology Research
+Analytical Science & Technology
+Anesthesia and Pain Medicine
+Animal Bioscience
+Animal Cells and Systems
+Annals of Child Neurology
+Annals of Coloproctology
+Annals of Dermatology
+Annals of geriatric medicine and research
+Annals of Hepato-Biliary-Pancreatic Surgery
+Annals of Laboratory Medicine
+Annals of Occupational and Environmental Medicine
+Annals of Pediatric Endocrinology & Metabolism
+Annals of Rehabilitation Medicine
+Annals of Surgical Treatment and Research
+Applied Biological Chemistry
+Applied Chemistry for Engineering
+Applied Science and Convergence Technology
+Archives of Craniofacial Surgery
+Archives of Design Research
+Archives of Pharmacal Research
+Archives of Plastic Surgery
+Asia Marketing Journal
+Asia Pacific Journal of Information Systems
+Asia-Pacific Journal of Atmospheric Sciences
+Asia-Pacific Journal of Financial Studies
+Asian Communication Research
+Asian Journal of Atmospheric Environment
+Asian Journal of Peacebuilding
+ASIAN JOURNAL OF TECHNOLOGY INNOVATION
+Asian Journal of Women's Studies
+Asian Nursing Research
+Asian Perspective
+Asian Review of Financial Research
+Asian Social Work and Policy Review
+Asian Spine Journal
+Asian Women
+BioChip Journal
+Biomaterials Research
+Biomolecules & Therapeutics
+Biotechnology and Bioprocess Engineering
+Blood Research
+BMB Reports
+Cancer Research and Treatment
+Carbon Letters
+Child Health Nursing Research
+Childhood Kidney diseases
+Clinical and Experimental Emergency Medicine
+Clinical and Experimental Otorhinolaryngology
+Clinical and Experimental Pediatrics
+Clinical and Experimental Reproductive Medicine
+Clinical and Molecular Hepatology
+Clinical Endoscopy
+Clinical Hypertension
+Clinical Psychopharmacology and Neuroscience
+Clinical Transplantation and Research
+Communications for Statistical Applications and Methods
+CORROSION SCIENCE AND TECHNOLOGY
+Current Applied Physics
+Current Optics and Photonics
+Discourse 201
+Economic and Environmental Geology
+Electronic Materials Letters
+English Teaching
+Environmental Engineering Research
+Epidemiology and Health
+ETRI Journal
+Exercise Science
+Experimental Neurobiology
+Fashion and Textiles
+Fibers and Polymers
+Food Engineering Progress
+Food Science and Biotechnology
+Food Science and Preservation
+Food Science of Animal Resources
+Forest Science and Technology
+Geosciences Journal
+Geosystem Engineering
+Gut and Liver
+Healthcare Informatics Research
+Human-centric Computing and Information Sciences
+ICT Express
+IEIE Transactions on Smart Processing & Computing
+Imaging Science in Dentistry
+Immune Network
+Industrial Engineering & Management Systems
+Infection and Chemotherapy
+Integrative Medicine Research
+International Area Studies Review
+International Economic Journal
+International Journal of Aeronautical and Space Sciences
+International Journal of Automotive Technology
+International Journal of Concrete Structures and Materials
+International Journal of Control, Automation, and Systems
+International Journal of Fuzzy Logic and Intelligent systems
+International Journal of Gastrointestinal Intervention
+International Journal of Heart Failure
+International Journal of Naval Architecture and Ocean Engineering
+International Journal of Precision Engineering and Manufacturing
+International Journal of Precision Engineering and Manufacturing-Green Technology
+International Journal of STEEL STRUCTURES
+International Journal of Urban Sciences
+International Neurourology Journal
+International Review of Public Administration
+Intestinal research
+Investigative and Clinical Urology
+Investigative Magnetic Resonance Imaging
+Journal of Animal Science and Technology
+Journal of Applied Biological Chemistry
+Journal of Asia-Pacific Biodiversity
+Journal of Asia-Pacific Entomology
+Journal of Asian Sociology
+Journal of Audiology & Otology
+Journal of Bacteriology and Virology
+Journal of Biosystems Engineering
+Journal of Bone Metabolism
+Journal of Breast Cancer
+Journal of Cardiovascular Imaging
+Journal of Ceramic Processing Research
+Journal of Cerebrovascular and Endovascular Neurosurgery
+Journal of Chest Surgery
+Journal of Communications and Networks
+Journal of Confucian Philosophy and Culture
+Journal of Crop Science and Biotechnology
+Journal of Derivatives and Quantitative Studies
+Journal of Distribution Science
+Journal of East Asia and International Law
+Journal of East Asian Studies
+Journal of Ecology and Environment
+Journal of Economic Integration
+Journal of Educational Evaluation for Health Professions
+Journal of Ethnic Foods
+Journal of Eurasian Studies
+Journal of Exercise Rehabilitation
+Journal of Gastric Cancer
+Journal of Ginseng Research
+Journal of Global Fashion Marketing
+Journal of Global Sport Management
+Journal of Information and Communication Convergence Engineering
+Journal of Information Display
+Journal of Information Processing Systems
+Journal of Information Science Theory and Practice
+Journal of Institute of Control, Robotics and Systems
+Journal of International Logistics and Trade
+Journal of Lipid and Atherosclerosis
+Journal of Liver Cancer
+Journal of Magnetics
+Journal of Mechanical Science and Technology
+Journal of Medicinal Food
+Journal of Microbiology
+Journal of Microbiology and Biotechnology
+Journal Of Movement Disorders
+Journal of Neurocritical Care
+Journal of Obesity & Metabolic Syndrome
+Journal of Ocean Engineering and Technology
+Journal of Pathology and Translational Medicine
+Journal of People, Plants, and Environment
+Journal of Periodontal & Implant Science
+Journal of Pharmaceutical Investigation
+Journal of Pharmacopuncture
+Journal of Plant Biology
+Journal of Plant Biotechnology
+Journal of Power Electronics
+Journal of Preventive Medicine and Public Health
+Journal of Rheumatic Diseases
+Journal of Sensor Science and Technology
+Journal of stroke
+Journal of Trauma and Injury
+Journal of Veterinary Clinics
+Journal of Veterinary Science
+Journal of Wound Management and Research
+Journal of Yeungnam Medical Science
+Kidney Research and Clinical Practice
+Knee Surgery and Related Research
+KSCE Journal of Civil Engineering
+Kyungpook Mathematical Journal
+Laboratory Animal Research
+Linguistic Research
+Macromolecular Research
+Metals and Materials International
+Microbiology and Biotechnology Letters
+Molecular & Cellular Toxicology
+Molecules and Cells
+Multicultural Education Review
+Mycobiology
+Nano Convergence
+Natural Product Sciences
+Neurointervention
+Neurospine
+New Physics: Sae Mulli
+Nuclear Engineering and Technology
+Nuclear Medicine and Molecular Imaging
+Nutrition Research and Practice
+Obstetrics & Gynecology Science
+Ocean and Polar Research
+Ocean Science Journal
+Osong Public Health and Research Perspectives
+Pacific Focus
+Parasites, Hosts and Diseases
+Pediatric Gastroenterology, Hepatology & Nutrition
+Plant Biotechnology Reports
+Plant Breeding and Biotechnology
+Preventive Nutrition and Food Science
+PSYCHIATRY INVESTIGATION
+Radiation oncology journal
+Research in Community and Public Health Nursing
+Research in Plant Disease
+Safety and Health at Work
+Science Editing
+Signs and Society
+sleep medicine research
+Spatial Information Research
+Sungkyun Journal of East Asian Studies
+The Asian Journal of Shipping and Logistics
+The World Journal of Men's Health
+Tissue Engineering and Regenerative Medicine
+Toxicological Research
+Transactions on Electrical and Electronic Materials
+Translational and Clinical Pharmacology
+Tuberculosis and Respiratory Diseases
+ULTRASONOGRAPHY
+Vascular specialist international
+Women's Health Nursing
+Yonsei Medical Journal

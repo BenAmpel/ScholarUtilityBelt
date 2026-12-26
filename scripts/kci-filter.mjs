@@ -3,7 +3,7 @@
 // using the extension's own name normaliser:
 //  - the name is on the bundled SCImago, ABDC, ABS or impact factor list and does not say Korea, or
 //  - it does not say Korea and has fewer than two words that name a subject ("Journal of Education").
-// None of the bundled lists carries an ISSN, so a shared name cannot be confirmed as the same journal.
+// None of the bundled lists carries an ISSN, so a shared name is kept only when scripts/kci-issn-confirmed.txt has it.
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { hasCjk, normalizeVenueName } from "../src/common/quality.js";
@@ -29,6 +29,9 @@ for (const file of ["abdc2025.csv", "abs2024.csv", "journal_impact_2024.csv.gz"]
   }
 }
 
+const confirmed = new Set(fs.readFileSync(new URL("kci-issn-confirmed.txt", import.meta.url), "utf8").split("\n")
+  .filter((l) => l && !l.startsWith("#")).map((l) => normalizeVenueName(l)));
+
 const FILLER = new Set(("journal journals review reviews studies study research of the and for on in a an to " +
   "international quarterly annual annals bulletin proceedings society association theory practice new science " +
   "sciences academic papers").split(" "));
@@ -41,6 +44,7 @@ function usable(name) {
   if (!key) return false;
   if (hasCjk(key)) return true;
   const korean = /korea|hanguk/.test(key);
+  const byIssn = confirmed.has(key);
   const shared = international.has(key);
   const generic = !korean && key.split(" ").filter((w) => !FILLER.has(w)).length < 2;
   // Counted once per distinct English name.
@@ -49,10 +53,11 @@ function usable(name) {
     counts.englishNames += 1;
     if (shared) counts.onInternationalList += 1;
     if (shared && korean) counts.keptAsKorean += 1;
-    if (shared && !korean) counts.droppedShared += 1;
+    if (byIssn && !korean) counts.issnConfirmed += 1;
+    else if (shared && !korean) counts.droppedShared += 1;
     else if (generic) counts.droppedGeneric += 1;
   }
-  return korean || (!shared && !generic);
+  return korean || byIssn || (!shared && !generic);
 }
 
 const rows = [];
