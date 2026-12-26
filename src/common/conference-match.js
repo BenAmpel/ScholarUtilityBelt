@@ -244,7 +244,7 @@ function printedAcronyms(venue) {
     // A bracket with several capitals and no ordinary words: "(CVPR)", "(ICSE-SEIP)", "(CVPR 2019)", "(PerCom Workshops)".
     if ((t.match(/[A-Z]/g) || []).length >= 2 && t.split(/\s+/).length <= 3) out.push(acronymKey(t));
   }
-  const tail = s.match(/\s[-–—]\s+([A-Za-z][\w+&/ ]{1,14}?)\s*['’]?\s?(?:(?:19|20)?\d{2})?\s*$/);
+  const tail = s.match(/\s[-–—]\s+([A-Za-z][\w+&/@ -]{1,14}?)\s*['’]?\s?(?:(?:19|20)?\d{2})?\s*$/);
   if (tail && !SEPARATE_VOLUME.test(tail[1]) && (tail[1].match(/[A-Z]/g) || []).length >= 2) out.push(acronymKey(tail[1]));
   // Scholar closes the spaces around a dash: "ICASSP 2023-2023 IEEE International Conference on ...".
   const head = s.match(LEADING_ACRONYM);
@@ -273,7 +273,7 @@ export function matchConference(rawVenue, index, shared = null) {
   let venue = String(rawVenue || "").replace(/\s+/g, " ");
   if (venue.length > MAX_VENUE) return null;
   // USENIX prints the year bare: "(OSDI 20)", "(USENIX Security 21)".
-  venue = venue.replace(/\(([A-Z][\w+&/-]*(?: [A-Z][\w+&/-]*){0,2}) (\d{2})\)/g, "($1 '$2)");
+  venue = venue.replace(/\(((?=[^()]*[A-Z][^()]*[A-Z])[A-Za-z][\w+&/@-]*(?: [A-Z][\w+&/@-]*){0,2}) (\d{2})\)/g, "($1 '$2)");
   // Volumes 1 and 2 of ACL, NAACL and the like are the long and short papers; demos, student workshop and tutorials follow.
   // ASPLOS and others split the main papers over more volumes, so the number says nothing there.
   if (/computational linguistics/i.test(venue) && /\bvol(?:ume|\.)?\s*(?:[3-9]|\d{2})\b/i.test(venue)) return null;
@@ -282,14 +282,15 @@ export function matchConference(rawVenue, index, shared = null) {
   // Take the acronym back out of the name before reading its words: brackets, "CHI '21:" in front, "- WWW '18" at the end.
   let bare = String(venue || "").replace(/\(([^()]{2,40})\)/g, (all, t) => (printed.includes(acronymKey(t)) || /^(?:19|20)\d{2}$/.test(t.trim()) ? " " : ` ${t} `));
   if (printed.length) {
-    bare = bare.replace(/\s[-–—]\s+[A-Za-z][\w+&/ ]{1,14}?\s*['’]?\s?(?:(?:19|20)?\d{2})?\s*$/, (m) => (printed.includes(acronymKey(m.replace(/^\s*[-–—]\s*/, ""))) ? " " : m))
+    bare = bare.replace(/\s[-–—]\s+[A-Za-z][\w+&/@ -]{1,14}?\s*['’]?\s?(?:(?:19|20)?\d{2})?\s*$/, (m) => (printed.includes(acronymKey(m.replace(/^\s*[-–—]\s*/, ""))) ? " " : m))
       .replace(LEADING_ACRONYM, " ");
   }
   const { kept, sponsors } = readName(bare);
   const key = strictKey(kept);
   if (!key) return null;
   // An acronym in the text that is not this conference's says it is another one: "(COMM)", "(ICSE-SEIP)".
-  const agrees = (e) => !e.acronyms.size || printed.every((p) => e.acronyms.has(p));
+  // A list writes "IEEE BigData" and "IEEE VIS" where print has "(BigData)" and "(VIS)".
+  const agrees = (e) => !e.acronyms.size || printed.every((p) => e.acronyms.has(p) || [...e.sponsors].some((s) => e.acronyms.has(s + p)));
   const sameSponsor = (e) => !sponsors.size || !e.sponsors.size || [...sponsors].some((s) => e.sponsors.has(s));
   const only = (list) => (list.length === 1 ? list[0] : null);
 
@@ -308,6 +309,12 @@ export function matchConference(rawVenue, index, shared = null) {
     if ((joint || printed.every((p) => official.entry.acronyms.has(p) || official.acronyms.includes(p))) && (!official.acm || sponsors.has("acm"))) return official.entry;
     // "International Conference on Multimedia" without ACM: not known to be ACM Multimedia, nor anything else.
     if (official.acm && !sponsors.size && !printed.length) return null;
+  }
+  // One word beside the sponsor's ("SIGGRAPH Asia", "IEEE Visualization"): only the whole name will do.
+  if (!key.includes(" ") && kept.length > 1) {
+    const whole = kept.map(([w]) => w).join("");
+    const named = index.entries.filter((e) => e.names.has(whole) && agrees(e));
+    if (named.length) return only(named);
   }
   if (key.includes(" ")) {
     const exact = namedSponsor((index.byKey.get(key) || []).filter((e) => agrees(e) && sameSponsor(e)), sponsors);

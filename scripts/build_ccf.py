@@ -50,6 +50,7 @@ SPACES = [
 ALSO = {
     ("The Web Conference", CONFERENCE): ["International World Wide Web Conference"],
     ("ACM Conference on Computer Supported Cooperative Work and Social Computing", CONFERENCE): ["ACM Conference on Computer Supported Cooperative Work"],
+    ("IEEE Transactions on Neural Networks and learning systems", JOURNAL): ["IEEE Transactions on Neural Networks"],
     ("IEEE Transactions on Networking", JOURNAL): ["IEEE/ACM Transactions on Networking"],
     ("IEEE Transactions on Audio, Speech and Language Processing", JOURNAL): ["IEEE/ACM Transactions on Audio, Speech and Language Processing"],
     ("ACM SIGOPS Annual Technical Conference", CONFERENCE): ["USENIX Annual Technical Conference", "USENIX ATC"],

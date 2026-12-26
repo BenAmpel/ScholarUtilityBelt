@@ -1026,8 +1026,28 @@ function getFindingsBadge(venue) {
   } };
 }
 
+/**
+ * "ACM Transactions on Graphics (TOG)": the name without its own abbreviation, or "". The bracket must be capitals whose
+ * letters run through the name in order from the start of a word; "(Basel)", "(London)" or "(II)" tell journals apart.
+ */
+export function withoutOwnAbbreviation(venue) {
+  const m = String(venue || "").slice(0, MAX_VENUE).match(/^(.*[^(\s])\s*\(([A-Z][A-Za-z&/-]{1,11})\)\s*$/);
+  if (!m || (m[2].match(/[A-Z]/g) || []).length < 2 || /^[IVX]+$/.test(m[2])) return "";
+  const words = m[1].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const letters = m[2].toLowerCase().replace(/[^a-z]/g, "");
+  const runsFrom = (text) => { let i = 0; for (const c of text) if (c === letters[i]) i++; return i === letters.length; };
+  return words.some((w, i) => w[0] === letters[0] && runsFrom(words.slice(i).join(""))) ? m[1] : "";
+}
+
 export function qualityBadgesForVenue(venue, qIndex) {
   venue = String(venue || "").replace(/\s+/g, " ");
+  const bare = withoutOwnAbbreviation(venue);
+  if (bare && !looksLikeConference(bare)) {
+    const [whole, short] = [normalizeVenueName(venue), normalizeVenueName(bare)];
+    const maps = listMaps(qIndex);
+    const lists = (name) => maps.filter((m) => m?.has?.(name)).length;
+    if (lists(short) > lists(whole)) venue = bare; // a list or two may have the name with its abbreviation
+  }
   const v = venue.length > MAX_VENUE ? "" : normalizeVenueName(venue);
   if (!v) return [];
 
