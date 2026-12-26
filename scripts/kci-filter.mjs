@@ -1,0 +1,70 @@
+// Second step of scripts/build_kci.py, which runs it. Reads [[code, korean, foreign], ...] as JSON on stdin and
+// writes {rows, counts} to stdout. It blanks English names that would put a KCI badge on another country's journal,
+// using the extension's own name normaliser:
+//  - the name is on the bundled SCImago, ABDC, ABS or impact factor list and does not say Korea, or
+//  - it does not say Korea and has fewer than two words that name a subject ("Journal of Education").
+// None of the bundled lists carries an ISSN, so a shared name cannot be confirmed as the same journal.
+import fs from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { hasCjk, normalizeVenueName } from "../src/common/quality.js";
+
+const read = (name) => {
+  const body = fs.readFileSync(new URL(`../src/data/${name}`, import.meta.url));
+  return (name.endsWith(".gz") ? gunzipSync(body) : body).toString("utf8");
+};
+const international = new Set();
+const addName = (name) => {
+  for (const syn of String(name).replace(/^"|"$/g, "").split("|")) {
+    for (const part of [syn, syn.split(":")[0]]) {
+      const key = normalizeVenueName(part);
+      if (key) international.add(key);
+    }
+  }
+};
+for (const key of Object.keys(JSON.parse(read("scimago_2024_quartiles.json.gz")).index)) international.add(key);
+for (const file of ["abdc2025.csv", "abs2024.csv", "journal_impact_2024.csv.gz"]) {
+  for (const line of read(file).split(/\r?\n/).slice(1)) {
+    const comma = line.lastIndexOf(",");
+    if (comma > 0) addName(line.slice(0, comma).trim());
+  }
+}
+
+const FILLER = new Set(("journal journals review reviews studies study research of the and for on in a an to " +
+  "international quarterly annual annals bulletin proceedings society association theory practice new science " +
+  "sciences academic papers").split(" "));
+const counts = { rows: 0, englishNames: 0, onInternationalList: 0, keptAsKorean: 0, droppedShared: 0, droppedGeneric: 0, issnConfirmed: 0 };
+const seen = new Set();
+
+/** True when the name may be used. CJK keys are Korean names; only Latin keys can collide. */
+function usable(name) {
+  const key = normalizeVenueName(name);
+  if (!key) return false;
+  if (hasCjk(key)) return true;
+  const korean = /korea|hanguk/.test(key);
+  const shared = international.has(key);
+  const generic = !korean && key.split(" ").filter((w) => !FILLER.has(w)).length < 2;
+  // Counted once per distinct English name.
+  if (!seen.has(key)) {
+    seen.add(key);
+    counts.englishNames += 1;
+    if (shared) counts.onInternationalList += 1;
+    if (shared && korean) counts.keptAsKorean += 1;
+    if (shared && !korean) counts.droppedShared += 1;
+    else if (generic) counts.droppedGeneric += 1;
+  }
+  return korean || (!shared && !generic);
+}
+
+const rows = [];
+for (const [code, korean, foreign] of JSON.parse(fs.readFileSync(0, "utf8"))) {
+  let ko = korean;
+  if (ko && !usable(ko)) {
+    // "마케팅논집(Journal of Marketing Studies)" reads as the English name: keep the Korean part.
+    const outer = ko.replace(/\s*[(（][^()（）]*[)）]\s*$/, "");
+    ko = hasCjk(outer) && hasCjk(normalizeVenueName(outer)) ? outer : "";
+  }
+  const en = foreign && usable(foreign) ? foreign : "";
+  if (ko || en) rows.push([code, ko, en]);
+}
+counts.rows = rows.length;
+process.stdout.write(JSON.stringify({ rows, counts }));

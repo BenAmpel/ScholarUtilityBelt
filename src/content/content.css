@@ -1615,7 +1615,8 @@ body[data-su-theme="dark"] .su-add-to-list-save { color: #e9d5ff; border-color: 
 .su-badge.su-jcr { background: #fdf2f8; border-color: rgba(190,24,93,0.22); }
 .su-badge.su-preprint { background: #f1f5f9; border-color: rgba(71,85,105,0.35); color: #475569; font-weight: 500; }
 .su-badge.su-findings { background: #f1f5f9; border-color: rgba(71,85,105,0.35); color: #475569; font-weight: 500; }
-.su-badge.su-era { background: #eff6ff; border-color: rgba(29,78,216,0.28); }
+.su-badge.su-era,
+.su-badge.su-kci { background: #eff6ff; border-color: rgba(29,78,216,0.28); }
 .su-badge.su-norwegian { background: #ecfdf5; border-color: rgba(5,150,105,0.28); }
 .su-badge.su-h5 { background: #e0f2fe; border-color: rgba(6,182,212,0.28); }
 .su-badge.su-emerging { background: #ecfdf3; border-color: rgba(16,185,129,0.28); color: #065f46; }
@@ -1631,7 +1632,8 @@ body[data-su-badge-palette="bold"] .su-badge.su-utd24 { background: #ddd6fe; bor
 body[data-su-badge-palette="bold"] .su-badge.su-core,
 body[data-su-badge-palette="bold"] .su-badge.su-ccf { background: #fecaca; border-color: #ef4444; color: #7f1d1d; }
 body[data-su-badge-palette="bold"] .su-badge.su-jcr { background: #fbcfe8; border-color: #ec4899; color: #831843; }
-body[data-su-badge-palette="bold"] .su-badge.su-era { background: #bfdbfe; border-color: #3b82f6; color: #1e3a8a; }
+body[data-su-badge-palette="bold"] .su-badge.su-era,
+body[data-su-badge-palette="bold"] .su-badge.su-kci { background: #bfdbfe; border-color: #3b82f6; color: #1e3a8a; }
 body[data-su-badge-palette="bold"] .su-badge.su-norwegian { background: #bbf7d0; border-color: #22c55e; color: #065f46; }
 body[data-su-badge-palette="bold"] .su-badge.su-h5 { background: #bae6fd; border-color: #06b6d4; color: #0e7490; }
 body[data-su-badge-palette="bold"] .su-badge.su-emerging { background: #a7f3d0; border-color: #10b981; color: #065f46; }
@@ -1648,7 +1650,8 @@ body[data-su-badge-palette="colorblind"] .su-badge.su-utd24 { background: #ede9f
 body[data-su-badge-palette="colorblind"] .su-badge.su-core,
 body[data-su-badge-palette="colorblind"] .su-badge.su-ccf { background: #fecaca; border-color: #ef4444; color: #7f1d1d; }
 body[data-su-badge-palette="colorblind"] .su-badge.su-jcr { background: #fbcfe8; border-color: #ec4899; color: #831843; }
-body[data-su-badge-palette="colorblind"] .su-badge.su-era { background: #bfdbfe; border-color: #3b82f6; color: #1e3a8a; }
+body[data-su-badge-palette="colorblind"] .su-badge.su-era,
+body[data-su-badge-palette="colorblind"] .su-badge.su-kci { background: #bfdbfe; border-color: #3b82f6; color: #1e3a8a; }
 body[data-su-badge-palette="colorblind"] .su-badge.su-norwegian { background: #dcfce7; border-color: #16a34a; color: #14532d; }
 body[data-su-badge-palette="colorblind"] .su-badge.su-h5 { background: #cffafe; border-color: #06b6d4; color: #0e7490; }
 body[data-su-badge-palette="colorblind"] .su-badge.su-emerging { background: #dcfce7; border-color: #16a34a; color: #14532d; }
@@ -1666,6 +1669,7 @@ body[data-su-badge-palette="mono"] .su-badge.su-core,
 body[data-su-badge-palette="mono"] .su-badge.su-ccf,
 body[data-su-badge-palette="mono"] .su-badge.su-jcr,
 body[data-su-badge-palette="mono"] .su-badge.su-era,
+body[data-su-badge-palette="mono"] .su-badge.su-kci,
 body[data-su-badge-palette="mono"] .su-badge.su-norwegian,
 body[data-su-badge-palette="mono"] .su-badge.su-h5,
 body[data-su-badge-palette="mono"] .su-badge.su-preprint,
@@ -1685,7 +1689,8 @@ body[data-su-badge-palette="material"] .su-badge.su-utd24 { background: #f3e8fd;
 body[data-su-badge-palette="material"] .su-badge.su-core,
 body[data-su-badge-palette="material"] .su-badge.su-ccf { background: #fef2f2; border-color: #ea4335; color: #991b1b; }
 body[data-su-badge-palette="material"] .su-badge.su-jcr { background: #fde8f2; border-color: #d81b60; color: #7a1240; }
-body[data-su-badge-palette="material"] .su-badge.su-era { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
+body[data-su-badge-palette="material"] .su-badge.su-era,
+body[data-su-badge-palette="material"] .su-badge.su-kci { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
 body[data-su-badge-palette="material"] .su-badge.su-norwegian { background: #e6f4ea; border-color: #34a853; color: #0d652d; }
 body[data-su-badge-palette="material"] .su-badge.su-h5 { background: #e0f7fa; border-color: #00acc1; color: #0b5563; }
 body[data-su-badge-palette="material"] .su-badge.su-preprint { background: #f1f5f9; border-color: #94a3b8; color: #334155; }
@@ -1701,7 +1706,8 @@ body[data-su-badge-palette="fluent"] .su-badge.su-utd24 { background: #f3e9fb; b
 body[data-su-badge-palette="fluent"] .su-badge.su-core,
 body[data-su-badge-palette="fluent"] .su-badge.su-ccf { background: #fde8e8; border-color: #a4262c; color: #611a1f; }
 body[data-su-badge-palette="fluent"] .su-badge.su-jcr { background: #fdf2f8; border-color: #c239b3; color: #6b1b61; }
-body[data-su-badge-palette="fluent"] .su-badge.su-era { background: #e7f0fb; border-color: #0f6cbd; color: #083a6d; }
+body[data-su-badge-palette="fluent"] .su-badge.su-era,
+body[data-su-badge-palette="fluent"] .su-badge.su-kci { background: #e7f0fb; border-color: #0f6cbd; color: #083a6d; }
 body[data-su-badge-palette="fluent"] .su-badge.su-norwegian { background: #e6f5ec; border-color: #107c10; color: #0b3d0b; }
 body[data-su-badge-palette="fluent"] .su-badge.su-h5 { background: #e6f7f6; border-color: #038387; color: #0b3a3b; }
 body[data-su-badge-palette="fluent"] .su-badge.su-preprint { background: #f3f4f6; border-color: #9ca3af; color: #374151; }
@@ -1717,7 +1723,8 @@ body[data-su-badge-palette="nord"] .su-badge.su-utd24 { background: #f0eaf3; bor
 body[data-su-badge-palette="nord"] .su-badge.su-core,
 body[data-su-badge-palette="nord"] .su-badge.su-ccf { background: #f3e8e8; border-color: #bf616a; color: #6d2f36; }
 body[data-su-badge-palette="nord"] .su-badge.su-jcr { background: #ede9f0; border-color: #b48ead; color: #5c3f56; }
-body[data-su-badge-palette="nord"] .su-badge.su-era { background: #e5e9f0; border-color: #5e81ac; color: #3b4f6b; }
+body[data-su-badge-palette="nord"] .su-badge.su-era,
+body[data-su-badge-palette="nord"] .su-badge.su-kci { background: #e5e9f0; border-color: #5e81ac; color: #3b4f6b; }
 body[data-su-badge-palette="nord"] .su-badge.su-norwegian { background: #e6f1ef; border-color: #8fbcbb; color: #365e5c; }
 body[data-su-badge-palette="nord"] .su-badge.su-h5 { background: #e8eef5; border-color: #81a1c1; color: #3b566e; }
 body[data-su-badge-palette="nord"] .su-badge.su-preprint { background: #eceff4; border-color: #a3b1c2; color: #4c566a; }
@@ -1733,7 +1740,8 @@ body[data-su-badge-palette="solarized"] .su-badge.su-utd24 { background: #efe8fb
 body[data-su-badge-palette="solarized"] .su-badge.su-core,
 body[data-su-badge-palette="solarized"] .su-badge.su-ccf { background: #fde1e1; border-color: #dc322f; color: #7b1b18; }
 body[data-su-badge-palette="solarized"] .su-badge.su-jcr { background: #fde8f2; border-color: #d33682; color: #7b1b48; }
-body[data-su-badge-palette="solarized"] .su-badge.su-era { background: #e3f2fd; border-color: #268bd2; color: #0b4a6f; }
+body[data-su-badge-palette="solarized"] .su-badge.su-era,
+body[data-su-badge-palette="solarized"] .su-badge.su-kci { background: #e3f2fd; border-color: #268bd2; color: #0b4a6f; }
 body[data-su-badge-palette="solarized"] .su-badge.su-norwegian { background: #f1f7e7; border-color: #859900; color: #3b4a00; }
 body[data-su-badge-palette="solarized"] .su-badge.su-h5 { background: #e6f6f4; border-color: #2aa198; color: #0b5a55; }
 body[data-su-badge-palette="solarized"] .su-badge.su-preprint { background: #f1f5f9; border-color: #94a3b8; color: #334155; }
@@ -1750,6 +1758,7 @@ body[data-su-badge-palette="monoAccent"] .su-badge.su-core,
 body[data-su-badge-palette="monoAccent"] .su-badge.su-ccf,
 body[data-su-badge-palette="monoAccent"] .su-badge.su-jcr,
 body[data-su-badge-palette="monoAccent"] .su-badge.su-era,
+body[data-su-badge-palette="monoAccent"] .su-badge.su-kci,
 body[data-su-badge-palette="monoAccent"] .su-badge.su-norwegian,
 body[data-su-badge-palette="monoAccent"] .su-badge.su-h5,
 body[data-su-badge-palette="monoAccent"] .su-badge.su-preprint,
@@ -1769,7 +1778,8 @@ body[data-su-badge-palette="highContrast"] .su-badge.su-utd24 { background: #ede
 body[data-su-badge-palette="highContrast"] .su-badge.su-core,
 body[data-su-badge-palette="highContrast"] .su-badge.su-ccf { background: #fee2e2; border-color: #b91c1c; color: #7f1d1d; }
 body[data-su-badge-palette="highContrast"] .su-badge.su-jcr { background: #fce7f3; border-color: #be185d; color: #831843; }
-body[data-su-badge-palette="highContrast"] .su-badge.su-era { background: #dbeafe; border-color: #1d4ed8; color: #1e3a8a; }
+body[data-su-badge-palette="highContrast"] .su-badge.su-era,
+body[data-su-badge-palette="highContrast"] .su-badge.su-kci { background: #dbeafe; border-color: #1d4ed8; color: #1e3a8a; }
 body[data-su-badge-palette="highContrast"] .su-badge.su-norwegian { background: #dcfce7; border-color: #15803d; color: #14532d; }
 body[data-su-badge-palette="highContrast"] .su-badge.su-h5 { background: #cffafe; border-color: #0e7490; color: #164e63; }
 body[data-su-badge-palette="highContrast"] .su-badge.su-preprint { background: #e2e8f0; border-color: #475569; color: #1f2937; }
@@ -1785,7 +1795,8 @@ body[data-su-badge-palette="inverted"] .su-badge.su-utd24 { background: #1f1633;
 body[data-su-badge-palette="inverted"] .su-badge.su-core,
 body[data-su-badge-palette="inverted"] .su-badge.su-ccf { background: #2a1212; border-color: #fecaca; color: #fee2e2; }
 body[data-su-badge-palette="inverted"] .su-badge.su-jcr { background: #2a1220; border-color: #fbcfe8; color: #fce7f3; }
-body[data-su-badge-palette="inverted"] .su-badge.su-era { background: #0f172a; border-color: #93c5fd; color: #dbeafe; }
+body[data-su-badge-palette="inverted"] .su-badge.su-era,
+body[data-su-badge-palette="inverted"] .su-badge.su-kci { background: #0f172a; border-color: #93c5fd; color: #dbeafe; }
 body[data-su-badge-palette="inverted"] .su-badge.su-norwegian { background: #0b1f1a; border-color: #a7f3d0; color: #d1fae5; }
 body[data-su-badge-palette="inverted"] .su-badge.su-h5 { background: #0b1e2a; border-color: #7dd3fc; color: #e0f2fe; }
 body[data-su-badge-palette="inverted"] .su-badge.su-preprint { background: #111827; border-color: #9ca3af; color: #e5e7eb; }
@@ -1801,7 +1812,8 @@ body[data-su-badge-palette="warm"] .su-badge.su-utd24 { background: #fee2e2; bor
 body[data-su-badge-palette="warm"] .su-badge.su-core,
 body[data-su-badge-palette="warm"] .su-badge.su-ccf { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
 body[data-su-badge-palette="warm"] .su-badge.su-jcr { background: #fef3c7; border-color: #d97706; color: #78350f; }
-body[data-su-badge-palette="warm"] .su-badge.su-era { background: #fff1e6; border-color: #fb923c; color: #7c2d12; }
+body[data-su-badge-palette="warm"] .su-badge.su-era,
+body[data-su-badge-palette="warm"] .su-badge.su-kci { background: #fff1e6; border-color: #fb923c; color: #7c2d12; }
 body[data-su-badge-palette="warm"] .su-badge.su-norwegian { background: #fff7e6; border-color: #f59e0b; color: #7c2d12; }
 body[data-su-badge-palette="warm"] .su-badge.su-h5 { background: #ffe4e6; border-color: #fb7185; color: #7f1d1d; }
 body[data-su-badge-palette="warm"] .su-badge.su-preprint { background: #f1f5f9; border-color: #94a3b8; color: #334155; }
@@ -3506,7 +3518,8 @@ body[data-su-theme="dark"] .su-badge.su-utd24 { background: #2d2a3d; border-colo
 body[data-su-theme="dark"] .su-badge.su-core,
 body[data-su-theme="dark"] .su-badge.su-ccf { background: #3d2a2a; border-color: #5c4040; }
 body[data-su-theme="dark"] .su-badge.su-jcr { background: #3d2a35; border-color: #5c4050; }
-body[data-su-theme="dark"] .su-badge.su-era { background: #1a2d4d; border-color: #2d4a70; }
+body[data-su-theme="dark"] .su-badge.su-era,
+body[data-su-theme="dark"] .su-badge.su-kci { background: #1a2d4d; border-color: #2d4a70; }
 body[data-su-theme="dark"] .su-badge.su-norwegian { background: #1a3d2d; border-color: #2d5c47; }
 body[data-su-theme="dark"] .su-badge.su-h5 { background: #1a2d3d; border-color: #2d4a60; }
 body[data-su-theme="dark"] .su-badge.su-preprint { background: #2d2d2d; border-color: #5f6368; color: #bdc1c6; }
@@ -3521,7 +3534,8 @@ body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-utd24 { ba
 body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-ccf { background: #4a1f1f; border-color: #ef4444; color: #fecaca; }
 body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-jcr { background: #4a1f33; border-color: #ec4899; color: #fbcfe8; }
-body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-era { background: #1a2f52; border-color: #3b82f6; color: #bfdbfe; }
+body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-kci { background: #1a2f52; border-color: #3b82f6; color: #bfdbfe; }
 body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-norwegian { background: #0f4d2d; border-color: #22c55e; color: #bbf7d0; }
 body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-h5 { background: #0f3340; border-color: #06b6d4; color: #bae6fd; }
 body[data-su-theme="dark"][data-su-badge-palette="bold"] .su-badge.su-preprint { background: #3a3f45; border-color: #9aa0a6; color: #e2e8f0; }
@@ -3537,7 +3551,8 @@ body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-utd2
 body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-ccf { background: #4a1f1f; border-color: #ef4444; color: #fecaca; }
 body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-jcr { background: #4a1f33; border-color: #ec4899; color: #fbcfe8; }
-body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-era { background: #1a2f52; border-color: #3b82f6; color: #bfdbfe; }
+body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-kci { background: #1a2f52; border-color: #3b82f6; color: #bfdbfe; }
 body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-norwegian { background: #0f3a26; border-color: #16a34a; color: #dcfce7; }
 body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-h5 { background: #0f3340; border-color: #06b6d4; color: #cffafe; }
 body[data-su-theme="dark"][data-su-badge-palette="colorblind"] .su-badge.su-preprint { background: #3a3f45; border-color: #9aa0a6; color: #e2e8f0; }
@@ -3554,6 +3569,7 @@ body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-ccf,
 body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-jcr,
 body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-kci,
 body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-norwegian,
 body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-h5,
 body[data-su-theme="dark"][data-su-badge-palette="mono"] .su-badge.su-preprint,
@@ -3573,7 +3589,8 @@ body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-utd24 
 body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-ccf { background: #4a1f1f; border-color: #ea4335; color: #fef2f2; }
 body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-jcr { background: #4a1f33; border-color: #d81b60; color: #fde8f2; }
-body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-era { background: #0b2a52; border-color: #1a73e8; color: #e8f0fe; }
+body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-kci { background: #0b2a52; border-color: #1a73e8; color: #e8f0fe; }
 body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-norwegian { background: #0f3a24; border-color: #34a853; color: #e6f4ea; }
 body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-h5 { background: #0b3440; border-color: #00acc1; color: #e0f7fa; }
 body[data-su-theme="dark"][data-su-badge-palette="material"] .su-badge.su-preprint { background: #2b2f33; border-color: #8a8f95; color: #e8eaed; }
@@ -3589,7 +3606,8 @@ body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-utd24 { 
 body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-ccf { background: #4a1f1f; border-color: #a4262c; color: #fde8e8; }
 body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-jcr { background: #4a1f33; border-color: #c239b3; color: #fdf2f8; }
-body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-era { background: #0b2a52; border-color: #0f6cbd; color: #e7f0fb; }
+body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-kci { background: #0b2a52; border-color: #0f6cbd; color: #e7f0fb; }
 body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-norwegian { background: #0f3a24; border-color: #107c10; color: #e6f5ec; }
 body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-h5 { background: #0b3440; border-color: #038387; color: #e6f7f6; }
 body[data-su-theme="dark"][data-su-badge-palette="fluent"] .su-badge.su-preprint { background: #2b2f33; border-color: #8a8f95; color: #e8eaed; }
@@ -3605,7 +3623,8 @@ body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-utd24 { ba
 body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-ccf { background: #3a2427; border-color: #bf616a; color: #f3e8e8; }
 body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-jcr { background: #352a3a; border-color: #b48ead; color: #ede9f0; }
-body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-era { background: #2e3440; border-color: #5e81ac; color: #e5e9f0; }
+body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-kci { background: #2e3440; border-color: #5e81ac; color: #e5e9f0; }
 body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-norwegian { background: #2f3a3f; border-color: #8fbcbb; color: #e6f1ef; }
 body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-h5 { background: #2f3743; border-color: #81a1c1; color: #e8eef5; }
 body[data-su-theme="dark"][data-su-badge-palette="nord"] .su-badge.su-preprint { background: #3b3f45; border-color: #8a8f95; color: #eceff4; }
@@ -3621,7 +3640,8 @@ body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-utd24
 body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-ccf { background: #4a1f1f; border-color: #dc322f; color: #fde1e1; }
 body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-jcr { background: #4a1f33; border-color: #d33682; color: #fde8f2; }
-body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-era { background: #1e2a3a; border-color: #268bd2; color: #e3f2fd; }
+body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-kci { background: #1e2a3a; border-color: #268bd2; color: #e3f2fd; }
 body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-norwegian { background: #2a3319; border-color: #859900; color: #f1f7e7; }
 body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-h5 { background: #1d3a3a; border-color: #2aa198; color: #e6f6f4; }
 body[data-su-theme="dark"][data-su-badge-palette="solarized"] .su-badge.su-preprint { background: #2b2f33; border-color: #8a8f95; color: #e8eaed; }
@@ -3638,6 +3658,7 @@ body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-core
 body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-ccf,
 body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-jcr,
 body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-kci,
 body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-norwegian,
 body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-h5,
 body[data-su-theme="dark"][data-su-badge-palette="monoAccent"] .su-badge.su-preprint,
@@ -3657,7 +3678,8 @@ body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-ut
 body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-ccf { background: #4a1f1f; border-color: #b91c1c; color: #fee2e2; }
 body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-jcr { background: #4a1f33; border-color: #be185d; color: #fce7f3; }
-body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-era { background: #0b2a52; border-color: #1d4ed8; color: #dbeafe; }
+body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-kci { background: #0b2a52; border-color: #1d4ed8; color: #dbeafe; }
 body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-norwegian { background: #0f3a24; border-color: #15803d; color: #dcfce7; }
 body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-h5 { background: #0b3340; border-color: #0e7490; color: #cffafe; }
 body[data-su-theme="dark"][data-su-badge-palette="highContrast"] .su-badge.su-preprint { background: #2b2f33; border-color: #9aa0a6; color: #e2e8f0; }
@@ -3673,7 +3695,8 @@ body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-utd24 
 body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-ccf { background: #fee2e2; border-color: #7f1d1d; color: #2a1212; }
 body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-jcr { background: #fce7f3; border-color: #831843; color: #2a1220; }
-body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-era { background: #dbeafe; border-color: #1e3a8a; color: #0f172a; }
+body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-kci { background: #dbeafe; border-color: #1e3a8a; color: #0f172a; }
 body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-norwegian { background: #d1fae5; border-color: #065f46; color: #0b1f1a; }
 body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-h5 { background: #e0f2fe; border-color: #0e7490; color: #0b1e2a; }
 body[data-su-theme="dark"][data-su-badge-palette="inverted"] .su-badge.su-preprint { background: #e5e7eb; border-color: #6b7280; color: #111827; }
@@ -3689,7 +3712,8 @@ body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-utd24 { ba
 body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-ccf { background: #4a1f1f; border-color: #dc2626; color: #fee2e2; }
 body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-jcr { background: #4a3a0f; border-color: #d97706; color: #fef3c7; }
-body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-era { background: #4a2a0f; border-color: #fb923c; color: #fff1e6; }
+body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-kci { background: #4a2a0f; border-color: #fb923c; color: #fff1e6; }
 body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-norwegian { background: #4a2f0f; border-color: #f59e0b; color: #fff7e6; }
 body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-h5 { background: #4a1f27; border-color: #fb7185; color: #ffe4e6; }
 body[data-su-theme="dark"][data-su-badge-palette="warm"] .su-badge.su-preprint { background: #2b2f33; border-color: #9aa0a6; color: #e2e8f0; }
@@ -5231,7 +5255,8 @@ body[data-su-badge-palette="refined"] .su-badge.su-utd24 { background: #f7f3ff; 
 body[data-su-badge-palette="refined"] .su-badge.su-core,
 body[data-su-badge-palette="refined"] .su-badge.su-ccf { background: #f7f3ff; border-color: #d4bffc; color: #5b2da0; }
 body[data-su-badge-palette="refined"] .su-badge.su-jcr { background: #f7f3ff; border-color: #d4bffc; color: #5b2da0; }
-body[data-su-badge-palette="refined"] .su-badge.su-era { background: #f0f4ff; border-color: #b4c6fc; color: #2d3a8c; }
+body[data-su-badge-palette="refined"] .su-badge.su-era,
+body[data-su-badge-palette="refined"] .su-badge.su-kci { background: #f0f4ff; border-color: #b4c6fc; color: #2d3a8c; }
 body[data-su-badge-palette="refined"] .su-badge.su-norwegian { background: #edf9f0; border-color: #a3dfb8; color: #1a5c2e; }
 body[data-su-badge-palette="refined"] .su-badge.su-h5 { background: #f0f9ff; border-color: #a8d8f0; color: #0c5e8a; }
 body[data-su-badge-palette="refined"] .su-badge.su-emerging { background: #edf9f0; border-color: #a3dfb8; color: #1a5c2e; }
@@ -5249,7 +5274,8 @@ body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-utd24 {
 body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-ccf { background: #2a1e40; border-color: #4a3570; color: #c4a8f0; }
 body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-jcr { background: #2a1e40; border-color: #4a3570; color: #c4a8f0; }
-body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-era { background: #1e2340; border-color: #3d4a7a; color: #a8b8f0; }
+body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-kci { background: #1e2340; border-color: #3d4a7a; color: #a8b8f0; }
 body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-norwegian { background: #162e1e; border-color: #2a5a3a; color: #7ed89a; }
 body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-h5 { background: #0e2a3a; border-color: #1a4a6a; color: #7ac0e8; }
 body[data-su-theme="dark"][data-su-badge-palette="refined"] .su-badge.su-emerging { background: #162e1e; border-color: #2a5a3a; color: #7ed89a; }
@@ -5271,7 +5297,8 @@ body[data-su-badge-palette="inkPaper"] .su-badge.su-utd24 { background: transpar
 body[data-su-badge-palette="inkPaper"] .su-badge.su-core,
 body[data-su-badge-palette="inkPaper"] .su-badge.su-ccf { background: transparent; border-color: #aaa; color: #333; }
 body[data-su-badge-palette="inkPaper"] .su-badge.su-jcr { background: transparent; border-color: #aaa; color: #333; }
-body[data-su-badge-palette="inkPaper"] .su-badge.su-era { background: transparent; border-color: #ccc; color: #555; }
+body[data-su-badge-palette="inkPaper"] .su-badge.su-era,
+body[data-su-badge-palette="inkPaper"] .su-badge.su-kci { background: transparent; border-color: #ccc; color: #555; }
 body[data-su-badge-palette="inkPaper"] .su-badge.su-norwegian { background: transparent; border-color: #ccc; color: #555; }
 body[data-su-badge-palette="inkPaper"] .su-badge.su-h5 { background: transparent; border-color: #ddd; color: #666; }
 body[data-su-badge-palette="inkPaper"] .su-badge.su-emerging { background: transparent; border-color: #ccc; color: #555; }
@@ -5289,7 +5316,8 @@ body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-utd24 
 body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-ccf { background: transparent; border-color: #666; color: #bbb; }
 body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-jcr { background: transparent; border-color: #666; color: #bbb; }
-body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-era { background: transparent; border-color: #555; color: #999; }
+body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-kci { background: transparent; border-color: #555; color: #999; }
 body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-norwegian { background: transparent; border-color: #555; color: #999; }
 body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-h5 { background: transparent; border-color: #444; color: #888; }
 body[data-su-theme="dark"][data-su-badge-palette="inkPaper"] .su-badge.su-emerging { background: transparent; border-color: #555; color: #999; }
@@ -5314,7 +5342,8 @@ body[data-su-badge-palette="signal"] .su-badge.su-fnege { background: #dbeafe; b
 body[data-su-badge-palette="signal"] .su-badge.su-core,
 body[data-su-badge-palette="signal"] .su-badge.su-ccf { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
 body[data-su-badge-palette="signal"] .su-badge.su-jcr { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
-body[data-su-badge-palette="signal"] .su-badge.su-era { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+body[data-su-badge-palette="signal"] .su-badge.su-era,
+body[data-su-badge-palette="signal"] .su-badge.su-kci { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
 body[data-su-badge-palette="signal"] .su-badge.su-norwegian { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
 body[data-su-badge-palette="signal"] .su-badge.su-h5 { background: #fff; border-color: #e2e8f0; color: #94a3b8; }
 body[data-su-badge-palette="signal"] .su-badge.su-emerging { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
@@ -5332,7 +5361,8 @@ body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-fnege { 
 body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-core,
 body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-ccf { background: #1e293b; border-color: #334155; color: #94a3b8; }
 body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-jcr { background: #1e293b; border-color: #334155; color: #94a3b8; }
-body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-era { background: #1e293b; border-color: #334155; color: #94a3b8; }
+body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-era,
+body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-kci { background: #1e293b; border-color: #334155; color: #94a3b8; }
 body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-norwegian { background: #1e293b; border-color: #334155; color: #94a3b8; }
 body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-h5 { background: #0f172a; border-color: #1e293b; color: #64748b; }
 body[data-su-theme="dark"][data-su-badge-palette="signal"] .su-badge.su-emerging { background: #1e3a5f; border-color: #2563eb; color: #93c5fd; }

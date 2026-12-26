@@ -1162,6 +1162,8 @@ export const LIST_EDITIONS = {
   ccf: { label: "China Computer Federation (CCF) recommended venues", edition: null, source: "CCF recommended conference list, parsed from saved CCF pages (scripts/parse_ccf_mhtml.py)" },
   era: { label: "Excellence in Research for Australia (ERA) journal list", edition: "2023", source: "ERA 2023 journal list workbook (scripts/convert_era_xlsx_to_txt.py)" },
   // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.js does not record one.
+  // data.go.kr file 3049043, dated 25 August 2025 (scripts/build_kci.py).
+  kci: { label: "KCI journal list (National Research Foundation of Korea)", edition: "25 August 2025", source: "National Research Foundation of Korea, KCI journal information (data.go.kr)", sourceUrl: "https://www.data.go.kr/data/3049043/fileData.do" },
   norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.js)", sourceUrl: "https://kanalregister.hkdir.no/" },
   h5: { label: "Google Scholar Metrics, 5-year h-index", edition: "2025", source: "Google Scholar Metrics pages (scripts/scrape_scholar_h5.py)" },
   if: { label: "Journal Impact Factor", edition: "2024", source: "JIF 2024 column of the bundled journal_impact_2024.csv.gz" },
@@ -1193,6 +1195,7 @@ const BADGE_SOURCE_ROWS = [
   { kind: "core", badge: "CORE", name: "CORE/ICORE 2026 conference ranking", list: "CORE conference ranking", file: "src/data/core_icore2026.csv", key: "core_icore2026" },
   { kind: "ccf", badge: "CCF", name: "China Computer Federation recommended venues", list: "China Computer Federation (CCF) recommended venues", file: "src/data/ccf_ranks.csv" },
   { kind: "era", badge: "ERA 2023", name: "Excellence in Research for Australia 2023 journal list", list: "Excellence in Research for Australia (ERA) journal list", file: "src/data/era2023.txt.gz" },
+  { kind: "kci", badge: "KCI", name: "KCI journal list", list: "KCI journal list (National Research Foundation of Korea)", file: "src/data/kci2025.txt.gz", key: "kci" },
   { kind: "norwegian", badge: "Level 1/2", name: "Norwegian Register for Scientific Journals", list: "Norwegian Register for Scientific Journals", file: "src/data/norwegian_compact.json.gz" },
   { kind: "h5", badge: "h5", name: "Google Scholar Metrics 5-year h-index", list: "Google Scholar Metrics, 5-year h-index", file: "src/data/venue_h5_index.json.gz" },
   { kind: "if", badge: "IF", name: "Journal Impact Factor 2024", list: "Journal Impact Factor", file: "src/data/journal_impact_2024.csv.gz" },
@@ -1232,6 +1235,8 @@ export function explainBadge(badge, meta = {}) {
     edition = jm?.year ? String(jm.year) : "Not recorded in your imported file";
     const cat = m.jcrData?.category;
     category = cat ? String(cat) : "Not recorded in your imported file";
+  } else if (badge.kind === "kci") {
+    category = "Not applicable. KCI says whether a journal is indexed (Excellent, Listed or Candidate), not how it ranks.";
   } else if (badge.kind === "custom") {
     list = `Your list: ${m.listName || String(m.system || "").replace(/^Your list:\s*/, "") || "My list"}`;
     edition = "Your own list, imported in Options";
@@ -1389,6 +1394,7 @@ export function rankDiffersText(badge) {
     out.push(`To use a newer copy, replace the text in the ${PASTE_BOXES[kind]} box in Options, under Quality Badges, then save.`);
   } else {
     out.push("Options cannot load a newer copy of this list, so the badge follows the bundled edition. Your own journal list in Options can add your label beside it.");
+    if (kind === "kci") out.push("KCI says whether a journal is indexed, not how it ranks.");
     if (kind === "if") out.push("Importing JCR CSVs adds separate JCR badges. It does not change this one.");
   }
   return out;
@@ -1403,6 +1409,7 @@ const SOURCE_SITE_NAMES = {
   fnege: "Harzing",
   ft50: "Financial Times",
   utd24: "UT Dallas",
+  kci: "data.go.kr",
   core: "CORE",
   norwegian: "Norwegian Register",
 };

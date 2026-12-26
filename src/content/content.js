@@ -59,6 +59,9 @@
   let normalizeVhbRank;
   let qualityBadgesForVenue;
   let customBadgeForVenue;
+  let kciBadgeForVenue;
+  let kciEnabled;
+  let loadKciIndex;
   let renderBadgeExplanation;
   let listWithEdition;
   let renderWrongMatchLink;
@@ -170,7 +173,7 @@
   async function ensureModulesLoaded() {
     if (modulesLoaded) return;
     // Load all three modules in parallel instead of sequentially (Option C)
-    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers, newSince] = await Promise.all([
+    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers, newSince, kci] = await Promise.all([
       importModuleWithRetry("dist/common/storage.js"),
       importModuleWithRetry("dist/common/quality.js"),
       importModuleWithRetry("dist/content/dom-cache.js"),
@@ -184,7 +187,9 @@
       importModuleWithRetry("dist/common/genealogy-search.js"),
       importModuleWithRetry("dist/common/seen-markers.js"),
       importModuleWithRetry("dist/content/new-since.js"),
+      importModuleWithRetry("dist/common/kci.js"),
     ]);
+    ({ kciBadgeForVenue, kciEnabled } = kci);
     seenMod = seenMarkers;
     newSinceMod = newSince;
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
@@ -269,6 +274,7 @@
       loadH5Index,
       loadVhbIndex,
       loadImpactIndex,
+      loadKciIndex,
       loadRetractionBloom,
       bloomHasDoi,
       checkRetractionStatus,
@@ -4701,6 +4707,8 @@
         rawBadges = qualityBadgesForVenue(venueKey, state.qIndex) || [];
         if (state.venueQualityCache) state.venueQualityCache.set(venueKey, rawBadges);
       }
+      const kciBadge = kciBadgeForVenue(venueKey, state.kciIndex);
+      if (kciBadge) rawBadges = [...rawBadges, kciBadge];
       const customBadge = customBadgeForVenue(venueKey, state.customVenue);
       if (customBadge) rawBadges = [customBadge, ...rawBadges];
     }
@@ -4792,6 +4800,7 @@
       jcr: "Clarivate JCR (Journal Citation Reports) impact quartile or indicator.",
       if: `${listWithEdition?.("if") || "Journal Impact Factor"}.`,
       ft50: "Financial Times 50 list of top journals used in business school research.",
+      kci: "KCI (Korea Citation Index): whether the journal is indexed (Excellent, Listed, Candidate). Not a rank.",
       utd24: "UT Dallas 24: top journals from the UTD Top 100 Business School Research Rankings.",
       core: "CORE/ICORE conference ranking (A*, A, B, C).",
       ccf: "China Computer Federation conference ranking.",
@@ -4815,6 +4824,7 @@
         case "norwegian": return /^Level\s+[12]$/i.test(t);
         case "ft50": return t === "FT50";
         case "utd24": return t === "UTD24";
+        case "kci": return /^KCI( Excellent| Candidate)?$/.test(t);
         case "era": return t === "ERA 2023";
         case "preprint": return /^(SSRN|arXiv|bioRxiv|medRxiv|Research Square|SocArXiv|PsyArXiv|ChemRxiv|EdArXiv|OSF Preprints|Preprints\.org|Zenodo)$/i.test(t);
         case "h5": return /^h5:\s*\d+$/i.test(t);
@@ -6137,10 +6147,18 @@
     state.hiddenVenues = new Set(hiddenVenues);
     state.hiddenAuthors = new Set(hiddenAuthors);
     // The two datasets do not depend on each other: load them together.
-    const [retractionBloom, torturedPhrases] = await Promise.all([
+    // The KCI list is fetched only when its badge is on: by the reader's choice, or for a Korean reader.
+    const showKci = settings.showQualityBadges && kciEnabled(settings, {
+      uiLang: chrome.i18n?.getUILanguage?.() || navigator.language,
+      host: location.hostname,
+      hl: new URLSearchParams(location.search).get("hl") || ""
+    });
+    const [retractionBloom, torturedPhrases, kciIndex] = await Promise.all([
       settings.showRetractionWatch ? loadRetractionBloom() : null,
-      settings.showTorturedPhrases !== false ? loadTorturedPhrases() : null
+      settings.showTorturedPhrases !== false ? loadTorturedPhrases() : null,
+      showKci ? loadKciIndex() : null
     ]);
+    state.kciIndex = kciIndex || null;
     state.retractionBloom = retractionBloom || null;
     state.torturedPhrases = torturedPhrases || null;
     applyTheme(settings.theme);

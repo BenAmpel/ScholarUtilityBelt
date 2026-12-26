@@ -37,6 +37,7 @@ import {
 import { RANKING_PREFS_KEY, normalizePrefs, rankingPrefChoices } from "../common/badge-prefs.js";
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataJson, fetchDataText } from "../common/gzip-fetch.js";
+import { kciEnabled } from "../common/kci.js";
 import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames, PRO_NOTICES_SINCE_KEY, BASELINE_FOLLOW_DAYS } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
@@ -69,7 +70,8 @@ const QUALITY_BADGE_IDS = {
   norwegian: "qbNorwegian",
   preprint: "qbPreprint",
   h5: "qbH5",
-  findings: "qbFindings"
+  findings: "qbFindings",
+  kci: "qbKci"
 };
 
 const AUTHOR_STATS_IDS = {
@@ -257,6 +259,11 @@ async function load() {
     const input = el(id);
     if (input) input.checked = qb[kind] !== false;
   }
+  // KCI has no fixed default (see kciEnabled). Its choice is stored only once the reader has made one.
+  const kciBox = el("qbKci");
+  kciBox.checked = kciEnabled(s, { uiLang: chrome.i18n?.getUILanguage?.() || navigator.language });
+  kciBox.dataset.chosen = typeof qb.kci === "boolean" ? "true" : "";
+  kciBox.addEventListener("change", () => { kciBox.dataset.chosen = "true"; });
   setPrimaryRankingsUI(s[RANKING_PREFS_KEY]);
   const asv = s.authorStatsVisible || {};
   for (const [kind, id] of Object.entries(AUTHOR_STATS_IDS)) {
@@ -666,6 +673,7 @@ async function handleSave() {
     const input = el(id);
     qualityBadgeKinds[kind] = input ? input.checked : true;
   }
+  if (!el("qbKci").dataset.chosen) delete qualityBadgeKinds.kci;
   const authorStatsVisible = {};
   for (const [kind, id] of Object.entries(AUTHOR_STATS_IDS)) {
     const input = el(id);

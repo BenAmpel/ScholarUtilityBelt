@@ -1,4 +1,5 @@
 import { normalizeVenueName, normalizeVhbRank } from "../common/quality.js";
+import { buildKciIndex } from "../common/kci.js";
 import { fetchDataJson, fetchDataText } from "../common/gzip-fetch.js";
 
 export async function loadEraAndNorwegian() {
@@ -47,6 +48,19 @@ export async function loadEraAndNorwegian() {
   // A failed fetch leaves every list empty; keep that answer for this render only, so the next one tries again.
   if (eraSet.size || norwegianMap.size || absIndex.size) window.__suEraNorwegian = result;
   return result;
+}
+
+// Called only when the reader has KCI badges on.
+export async function loadKciIndex() {
+  if (window.__suKciIndex) return window.__suKciIndex;
+  let index = new Map();
+  try {
+    index = buildKciIndex(await fetchDataText("src/data/kci2025.txt.gz"));
+  } catch (_) {
+    // No KCI badges this time; the next refresh tries again.
+  }
+  if (index.size) window.__suKciIndex = index;
+  return index;
 }
 
 export async function loadH5Index() {
