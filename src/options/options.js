@@ -38,6 +38,7 @@ import { RANKING_PREFS_KEY, normalizePrefs, rankingPrefChoices } from "../common
 import { cleanListName, describeMerge, mergeCustomVenueList, parseCustomVenueCsv, describeImportDetail } from "../common/custom-venues.js";
 import { fetchDataJson, fetchDataText } from "../common/gzip-fetch.js";
 import { kciEnabled } from "../common/kci.js";
+import { tssciEnabled } from "../common/tssci.js";
 import { getEntitlementStatus, TRIAL_DAYS, foreverFeatureNames, PRO_NOTICES_SINCE_KEY, BASELINE_FOLLOW_DAYS } from "../common/entitlement.js";
 import { initPromoCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
@@ -71,8 +72,12 @@ const QUALITY_BADGE_IDS = {
   preprint: "qbPreprint",
   h5: "qbH5",
   findings: "qbFindings",
-  kci: "qbKci"
+  kci: "qbKci",
+  tssci: "qbTssci"
 };
+
+// On by default only for readers in that country.
+const REGIONAL_BADGES = { kci: kciEnabled, tssci: tssciEnabled };
 
 const AUTHOR_STATS_IDS = {
   filterQ1: "asFilterQ1",
@@ -259,11 +264,13 @@ async function load() {
     const input = el(id);
     if (input) input.checked = qb[kind] !== false;
   }
-  // KCI has no fixed default (see kciEnabled). Its choice is stored only once the reader has made one.
-  const kciBox = el("qbKci");
-  kciBox.checked = kciEnabled(s, { uiLang: chrome.i18n?.getUILanguage?.() || navigator.language });
-  kciBox.dataset.chosen = typeof qb.kci === "boolean" ? "true" : "";
-  kciBox.addEventListener("change", () => { kciBox.dataset.chosen = "true"; });
+  // These have no fixed default (see kciEnabled, tssciEnabled). A choice is stored only once the reader has made one.
+  for (const [kind, enabled] of Object.entries(REGIONAL_BADGES)) {
+    const box = el(QUALITY_BADGE_IDS[kind]);
+    box.checked = enabled(s, { uiLang: chrome.i18n?.getUILanguage?.() || navigator.language });
+    box.dataset.chosen = typeof qb[kind] === "boolean" ? "true" : "";
+    box.addEventListener("change", () => { box.dataset.chosen = "true"; });
+  }
   setPrimaryRankingsUI(s[RANKING_PREFS_KEY]);
   const asv = s.authorStatsVisible || {};
   for (const [kind, id] of Object.entries(AUTHOR_STATS_IDS)) {
@@ -673,7 +680,9 @@ async function handleSave() {
     const input = el(id);
     qualityBadgeKinds[kind] = input ? input.checked : true;
   }
-  if (!el("qbKci").dataset.chosen) delete qualityBadgeKinds.kci;
+  for (const kind of Object.keys(REGIONAL_BADGES)) {
+    if (!el(QUALITY_BADGE_IDS[kind]).dataset.chosen) delete qualityBadgeKinds[kind];
+  }
   const authorStatsVisible = {};
   for (const [kind, id] of Object.entries(AUTHOR_STATS_IDS)) {
     const input = el(id);

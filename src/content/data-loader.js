@@ -1,5 +1,6 @@
 import { normalizeVenueName, normalizeVhbRank } from "../common/quality.js";
 import { buildKciIndex } from "../common/kci.js";
+import { buildTssciIndex } from "../common/tssci.js";
 import { fetchDataJson, fetchDataText } from "../common/gzip-fetch.js";
 
 export async function loadEraAndNorwegian() {
@@ -64,6 +65,19 @@ export async function loadKciIndex() {
     // No KCI badges this time; the next refresh tries again.
   }
   if (index.size) window.__suKciIndex = index;
+  return index;
+}
+
+// Called only when the reader has TSSCI and THCI badges on.
+export async function loadTssciIndex() {
+  if (window.__suTssciIndex) return window.__suTssciIndex;
+  let index = new Map();
+  try {
+    index = buildTssciIndex(await fetchDataText("src/data/tssci2025.txt.gz"));
+  } catch (_) {
+    // No badges this time; the next refresh tries again.
+  }
+  if (index.size) window.__suTssciIndex = index;
   return index;
 }
 

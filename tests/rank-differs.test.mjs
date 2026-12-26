@@ -147,6 +147,7 @@ describe("Check at the source", () => {
     utd24: "https://jsom.utdallas.edu/the-utd-top-100-business-school-research-rankings/list-of-journals",
     norwegian: "https://kanalregister.hkdir.no/",
     kci: "https://www.data.go.kr/data/3049043/fileData.do",
+    tssci: "https://www.hss.ntu.edu.tw/zh-tw/thcitssci/50",
   };
   const NONE = ["ccf", "era", "h5", "if", "jcr", "custom"];
   const CORE = "https://portal.core.edu.au/conf-ranks/";

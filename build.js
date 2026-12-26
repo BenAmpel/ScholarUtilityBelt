@@ -163,6 +163,10 @@ const TARGETS = [
     args: ['src/common/kci.js', '--bundle=false', '--minify', '--outfile=dist/common/kci.js', '--log-level=warning'],
   },
   {
+    label: 'common/tssci.js',
+    args: ['src/common/tssci.js', '--bundle=false', '--minify', '--outfile=dist/common/tssci.js', '--log-level=warning'],
+  },
+  {
     label: 'common/quality.js',
     args: ['src/common/quality.js', '--bundle=false', '--minify', '--outfile=dist/common/quality.js', '--log-level=warning'],
   },

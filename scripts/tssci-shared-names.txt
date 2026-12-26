@@ -1,0 +1,88 @@
+# Names of TSSCI and THCI journals that journals outside Taiwan use too, or that are too general to tell apart. They get no
+# badge on their own; the journal's other name still does. Checked on 26 December 2026 in Wikidata (Chinese names in
+# traditional and simplified characters, since databases convert between them), then by eye.
+# Chinese names
+經濟研究
+地理學報
+建築學報
+管理評論
+管理學報
+音樂研究
+人口學刊
+教育學報
+藝術評論
+藝術學研究
+法制史研究
+漢學研究
+文化研究
+新史學
+中國現代文學
+教科書研究
+戲劇研究
+# English names
+Arts Review
+Bulletin of Chinese
+Bulletin of Historical Research
+Bulletin of Special Education
+Chinese Journal of Psychology
+Chinese Political Science Review
+Chinese Studies
+City and Planning
+Communication & Society
+Education Journal
+Educational Policy Forum
+Educational Review
+Fair Trade Journal
+Historical Inquiry
+Journal of Accounting Review
+Journal of Archaeology and Anthropology
+Journal of Architecture
+Journal of Art Studies
+Journal of Chinese Language Teaching
+Journal of Chinese Studies
+Journal of Communication Research and Practice
+Journal of Contemporary Accounting
+Journal of Design
+Journal of e-Business
+Journal of Education & Psychology
+Journal of Educational Practice and Research
+Journal of Educational Research and Development
+Journal of Electoral Studies
+Journal of Financial Studies
+Journal of Futures and Options
+Journal of Geographical Science
+Journal of History and Anthropology
+Journal of Housing Studies
+Journal of Human Resource Management
+Journal of Information Management
+Journal of Library and Information Science Research
+Journal of Library and Information Studies
+Journal of Management & Systems
+Journal of Management and Business Research
+Journal of Medical Education
+Journal of Music Research
+Journal of Population Studies
+Journal of Social Sciences and Philosophy
+Journal of Special Education
+Journal of Sports Performance
+Journal of Technology Management
+Journal of Textbook Research
+Journal of Theater Studies
+Journal of Tourism and Leisure Studies
+Journal of Women's and Gender Studies
+Language and Linguistics
+Literature & Philosophy
+Management Review
+Modern Chinese Literature
+New History
+Organization and Management
+Physical Education Journal
+Psychological Testing
+Public Administration & Policy
+Research in Applied Psychology
+Research in Arts Education
+Review of English and American Literature
+Social Policy & Social Work
+Sports & Exercise Research
+Studies in the Japanese Language and Literature
+Studies In Sinology
