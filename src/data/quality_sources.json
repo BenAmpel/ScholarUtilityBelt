@@ -29,6 +29,14 @@
       "licence": "No limit on use (data.go.kr)",
       "builtBy": "scripts/build_kci.py"
     },
+    "tssci2025": {
+      "rows": 181,
+      "url": "https://www.hss.ntu.edu.tw/zh-tw/thcitssci/50",
+      "source": "Research Institute for the Humanities and Social Sciences, National Science and Technology Council, Taiwan: core journals in force on 26 December 2026 (196 journals, 2023 to 2025 reviews)",
+      "licence": "Used with the institute's permission",
+      "validUntil": "Literature, linguistics, history and philosophy: 31 December 2026. Rebuild when the next review is published.",
+      "builtBy": "scripts/build_tssci.py"
+    },
     "ft50": {
       "count": 50,
       "edition": "April 2026",

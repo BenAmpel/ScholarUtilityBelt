@@ -45,6 +45,7 @@ const SYSTEM_ORDER = [
   ["era", "ERA"],
   ["norwegian", "Norwegian level"],
   ["kci", "KCI (Korea)"],
+  ["tssci", "TSSCI / THCI (Taiwan)"],
   ["h5", "h5-index"],
   ["if", "Impact Factor"],
   ["jcr", "JCR quartile"],
@@ -147,6 +148,7 @@ export function badgeStrength(badge) {
     case "if": { const v = Number(badge.metadata?.impact); return Number.isFinite(v) && v > 0 ? Math.min(0.9, v / 12) : 0; }
     case "era": return 0.3;
     case "kci": return 0.3; // indexed or not, not a rank
+    case "tssci": return badge.metadata?.tier === 1 ? 0.4 : 0.3; // both tiers are core journals
     case "custom": return 0.5;
     default: return 0;
   }
@@ -232,6 +234,9 @@ export function badgeTooltip(badge, meta = {}) {
       break;
     case "kci":
       body = `${listLabel(kind, meta)}: ${m.status || "Listed"}. An index status, not a rank`;
+      break;
+    case "tssci":
+      body = `${listLabel(kind, meta)}: ${m.index || "core journal"}, Tier ${m.tier}`;
       break;
     case "h5":
       body = `${listLabel(kind, meta)}: h5-index ${m.h5 ?? text.replace(/^h5:\s*/i, "")}`;

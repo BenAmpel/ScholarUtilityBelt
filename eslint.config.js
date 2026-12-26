@@ -112,6 +112,7 @@ module.exports = [
       "src/common/gzip-fetch.js",
       "src/common/conference-match.js",
       "src/common/kci.js",
+      "src/common/tssci.js",
       "src/common/reference-import.js",
       "src/common/reference-import.js",
       "src/common/rob.js",

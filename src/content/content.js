@@ -63,6 +63,9 @@
   let kciBadgeForVenue;
   let kciEnabled;
   let loadKciIndex;
+  let tssciBadgeForVenue;
+  let tssciEnabled;
+  let loadTssciIndex;
   let renderBadgeExplanation;
   let listWithEdition;
   let renderWrongMatchLink;
@@ -174,7 +177,7 @@
   async function ensureModulesLoaded() {
     if (modulesLoaded) return;
     // Load all three modules in parallel instead of sequentially (Option C)
-    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers, newSince, kci] = await Promise.all([
+    const [storage, quality, domCache, dataLoader, entitlement, scholarLinks, customVenues, reloadBanner, openalexMatch, genealogySearch, seenMarkers, newSince, kci, tssci] = await Promise.all([
       importModuleWithRetry("dist/common/storage.js"),
       importModuleWithRetry("dist/common/quality.js"),
       importModuleWithRetry("dist/content/dom-cache.js"),
@@ -189,8 +192,10 @@
       importModuleWithRetry("dist/common/seen-markers.js"),
       importModuleWithRetry("dist/content/new-since.js"),
       importModuleWithRetry("dist/common/kci.js"),
+      importModuleWithRetry("dist/common/tssci.js"),
     ]);
     ({ kciBadgeForVenue, kciEnabled } = kci);
+    ({ tssciBadgeForVenue, tssciEnabled } = tssci);
     seenMod = seenMarkers;
     newSinceMod = newSince;
     ({ compileCustomVenueIndex, addVenueToStoredList, buildAddToListControl, customListLabels, shouldOfferAddToList } = customVenues);
@@ -277,6 +282,7 @@
       loadVhbIndex,
       loadImpactIndex,
       loadKciIndex,
+      loadTssciIndex,
       loadRetractionBloom,
       bloomHasDoi,
       checkRetractionStatus,
@@ -4712,6 +4718,8 @@
       }
       const kciBadge = kciBadgeForVenue(venueKey, state.kciIndex);
       if (kciBadge) rawBadges = [...rawBadges, kciBadge];
+      const tssciBadge = tssciBadgeForVenue(venueKey, state.tssciIndex);
+      if (tssciBadge) rawBadges = [...rawBadges, tssciBadge];
       const customBadge = customBadgeForVenue(venueKey, state.customVenue, state.qIndex);
       if (customBadge) rawBadges = [customBadge, ...rawBadges];
     }
@@ -4804,6 +4812,7 @@
       if: `${listWithEdition?.("if") || "Journal Impact Factor"}.`,
       ft50: "Financial Times 50 list of top journals used in business school research.",
       kci: "KCI (Korea Citation Index): whether the journal is indexed (Excellent, Listed, Candidate). Not a rank.",
+      tssci: "Taiwan core journal: TSSCI (social sciences) or THCI (humanities), Tier 1 or 2.",
       utd24: "UT Dallas 24: top journals from the UTD Top 100 Business School Research Rankings.",
       core: "CORE/ICORE conference ranking (A*, A, B, C).",
       ccf: "China Computer Federation conference ranking.",
@@ -4828,6 +4837,7 @@
         case "ft50": return t === "FT50";
         case "utd24": return t === "UTD24";
         case "kci": return /^KCI( Excellent| Candidate)?$/.test(t);
+        case "tssci": return /^(TSSCI|THCI|THCI\/TSSCI) Tier [12]$/.test(t);
         case "era": return t === "ERA 2023";
         case "preprint": return /^(SSRN|arXiv|bioRxiv|medRxiv|Research Square|SocArXiv|PsyArXiv|ChemRxiv|EdArXiv|OSF Preprints|Preprints\.org|Zenodo)$/i.test(t);
         case "h5": return /^h5:\s*\d+$/i.test(t);
@@ -6151,18 +6161,22 @@
     state.hiddenVenues = new Set(hiddenVenues);
     state.hiddenAuthors = new Set(hiddenAuthors);
     // The two datasets do not depend on each other: load them together.
-    // The KCI list is fetched only when its badge is on: by the reader's choice, or for a Korean reader.
-    const showKci = settings.showQualityBadges && kciEnabled(settings, {
+    // The KCI and TSSCI lists are fetched only when their badge is on: by the reader's choice, or for a reader there.
+    const reader = {
       uiLang: chrome.i18n?.getUILanguage?.() || navigator.language,
       host: location.hostname,
       hl: new URLSearchParams(location.search).get("hl") || ""
-    });
-    const [retractionBloom, torturedPhrases, kciIndex] = await Promise.all([
+    };
+    const showKci = settings.showQualityBadges && kciEnabled(settings, reader);
+    const showTssci = settings.showQualityBadges && tssciEnabled(settings, reader);
+    const [retractionBloom, torturedPhrases, kciIndex, tssciIndex] = await Promise.all([
       settings.showRetractionWatch ? loadRetractionBloom() : null,
       settings.showTorturedPhrases !== false ? loadTorturedPhrases() : null,
-      showKci ? loadKciIndex() : null
+      showKci ? loadKciIndex() : null,
+      showTssci ? loadTssciIndex() : null
     ]);
     state.kciIndex = kciIndex || null;
+    state.tssciIndex = tssciIndex || null;
     state.retractionBloom = retractionBloom || null;
     state.torturedPhrases = torturedPhrases || null;
     applyTheme(settings.theme);
