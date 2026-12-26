@@ -155,6 +155,10 @@ const TARGETS = [
     args: ['src/common/rating-prompt.js', '--bundle=false', '--minify', '--outfile=dist/common/rating-prompt.js', '--log-level=warning'],
   },
   {
+    label: 'common/conference-match.js',
+    args: ['src/common/conference-match.js', '--bundle=false', '--minify', '--outfile=dist/common/conference-match.js', '--log-level=warning'],
+  },
+  {
     label: 'common/kci.js',
     args: ['src/common/kci.js', '--bundle=false', '--minify', '--outfile=dist/common/kci.js', '--log-level=warning'],
   },

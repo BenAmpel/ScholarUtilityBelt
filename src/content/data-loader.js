@@ -7,6 +7,7 @@ export async function loadEraAndNorwegian() {
   let eraSet = new Set();
   let norwegianMap = new Map();
   let absIndex = new Map();
+  let subtitleNames = {};
   try {
     // The Norwegian register is fetched together with the other two, not after them.
     const [eraText, absText, norJson] = await Promise.all([
@@ -26,6 +27,8 @@ export async function loadEraAndNorwegian() {
       for (const [key, level] of Object.entries(norJson)) {
         if (level === "1" || level === "2") norwegianMap.set(key, level);
       }
+      // Where the subtitle begins, for names whose punctuation the other lists have lost.
+      if (norJson["#names"] && typeof norJson["#names"] === "object") subtitleNames = norJson["#names"];
     }
 
     for (const line of (absText || "").split(/\r?\n/)) {
@@ -43,8 +46,9 @@ export async function loadEraAndNorwegian() {
     eraSet = new Set();
     norwegianMap = new Map();
     absIndex = new Map();
+    subtitleNames = {};
   }
-  const result = { eraSet, norwegianMap, absIndex };
+  const result = { eraSet, norwegianMap, absIndex, subtitleNames };
   // A failed fetch leaves every list empty; keep that answer for this render only, so the next one tries again.
   if (eraSet.size || norwegianMap.size || absIndex.size) window.__suEraNorwegian = result;
   return result;

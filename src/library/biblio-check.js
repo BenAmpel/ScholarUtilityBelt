@@ -57,6 +57,7 @@ async function buildContext() {
     eraSet: eraNorwegian.eraSet,
     absIndex: eraNorwegian.absIndex,
     norwegianMap: eraNorwegian.norwegianMap,
+    subtitleNames: eraNorwegian.subtitleNames,
     h5Index
   });
   ctx = { qIndex, bloom, bloomHasDoi };

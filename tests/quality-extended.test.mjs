@@ -175,18 +175,18 @@ describe("compileQualityIndex (edge cases)", () => {
 
 describe("badges say when they come from a close (prefix) match", async () => {
   const { compileQualityIndex, qualityBadgesForVenue } = await import("../src/common/quality.js");
-  const idx = compileQualityIndex({ qualityAbdcRanks: "Journal of Information Technology,A\nMIS Quarterly Management Information Systems,A*" });
+  const idx = compileQualityIndex({ qualityAbdcRanks: "Journal of Information Technology,A\nMIS Quarterly: Management Information Systems,A*" });
   it("an exact match carries no near-match note", () => {
     const b = qualityBadgesForVenue("Journal of Information Technology", idx).find((x) => x.kind === "abdc");
     assert.ok(b);
     assert.equal(b.metadata.nearMatch, undefined);
   });
-  it("a prefix match names the list entry and the venue it read", () => {
-    const b = qualityBadgesForVenue("MIS Quarterly", idx).find((x) => x.kind === "abdc");
-    assert.ok(b);
-    assert.equal(b.text, "ABDC A*");
-    assert.equal(b.metadata.nearMatch, "mis quarterly management information systems");
-    assert.equal(b.metadata.venueRead, "mis quarterly");
+  it("a cut name says which list entry it was completed to", () => {
+    assert.equal(qualityBadgesForVenue("MIS Quarterly", idx).find((x) => x.kind === "abdc")?.text, "ABDC A*");
+    const b = qualityBadgesForVenue("Journal of Information …", idx).find((x) => x.kind === "abdc");
+    assert.equal(b?.text, "ABDC A");
+    assert.equal(b.metadata.nearMatch, "journal of information technology");
+    assert.equal(b.metadata.venueRead, "journal of information");
   });
 });
 
@@ -196,11 +196,10 @@ describe("prefix matches never guess between different venues", async () => {
     const idx = compileQualityIndex({}, { h5Index: { "journal of neuroscience nursing": 52, "journal of neuroscience psychology and economics": 31 } });
     assert.equal(qualityBadgesForVenue("Journal of Neuroscience", idx).find((b) => b.kind === "h5"), undefined);
   });
-  it("entries that all agree still give the badge, and say how many matched", () => {
+  it("other journals that start with the name never stand in for it, even when they agree", () => {
     const idx = compileQualityIndex({ qualityQuartiles: "MIS Quarterly Executive,Q1\nMIS Quarterly Management Information Systems,Q1" });
     const b = qualityBadgesForVenue("MIS Quarterly", idx).find((x) => x.kind === "quartile");
-    assert.equal(b?.text, "Q1");
-    assert.equal(b.metadata.nearMatchCount, 2);
+    assert.equal(b, undefined);
   });
   it("a list's colon subtitle makes the short name an exact match", () => {
     const idx = compileQualityIndex({}, { absIndex: new Map([["MIS Quarterly: Management Information Systems", "4*"], ["MIS Quarterly Executive", "2"]]) });
@@ -237,7 +236,7 @@ describe("a known journal never takes another known journal's badge", async () =
     assert.equal(qualityBadgesForVenue("Computer", idx).find((b) => b.kind === "abdc"), undefined);
   });
   it("a truncated Scholar venue still matches its one list entry", () => {
-    assert.equal(h5Of("Journal of Experimental Psychology: Learning", { "journal of experimental psychology learning memory and cognition": 80 }), "h5: 80");
+    assert.equal(h5Of("Journal of Experimental Psychology: Learning …", { "journal of experimental psychology learning memory and cognition": 80 }), "h5: 80");
   });
 });
 
@@ -267,9 +266,9 @@ describe("FT50 and UTD24 go through the same known-title and specificity rules",
     assert.deepEqual(kinds("Management"), []);
   });
   it("a truncated Scholar venue still matches, with the entry shown on hover", () => {
-    const b = qualityBadgesForVenue("Production and Operations", idx).find((x) => x.kind === "ft50");
+    const b = qualityBadgesForVenue("Production and Operations …", idx).find((x) => x.kind === "ft50");
     assert.equal(b?.metadata.nearMatch, "production and operations management");
-    assert.deepEqual(kinds("Production and Operations"), ["ft50", "utd24"]);
+    assert.deepEqual(kinds("Production and Operations …"), ["ft50", "utd24"]);
   });
   it("an exact title still matches", () => {
     assert.deepEqual(kinds("Management Science"), ["ft50", "utd24"]);
@@ -324,7 +323,7 @@ describe("venue lines that are not the list entry they start with", async () => 
     const custom = { name: "Mine", map: new Map([["journal of marketing", "A*"], ["production and operations management", "Top"]]) };
     assert.equal(customBadgeForVenue("Journal of Marketing Research", custom), null);
     assert.equal(customBadgeForVenue("Journal of Marketing", custom).text, "A*");
-    assert.equal(customBadgeForVenue("Production and Operations", custom).metadata.nearMatch, "production and operations management");
+    assert.equal(customBadgeForVenue("Production and Operations …", custom).metadata.nearMatch, "production and operations management");
   });
 });
 
@@ -347,15 +346,15 @@ describe("first-word index for near matches", async () => {
   it("sees entries added to a list after its first lookup", () => {
     const map = new Map([["journal of finance", "A"]]);
     const custom = { name: "Mine", map };
-    assert.equal(customBadgeForVenue("Production and Operations", custom), null);
+    assert.equal(customBadgeForVenue("Production and Operations …", custom), null);
     map.set("production and operations management", "Top");
-    assert.equal(customBadgeForVenue("Production and Operations", custom)?.text, "Top");
+    assert.equal(customBadgeForVenue("Production and Operations …", custom)?.text, "Top");
   });
   it("reads the current value, not one cached in the index", () => {
     const map = new Map([["production and operations management", "B"]]);
     const custom = { name: "Mine", map };
-    assert.equal(customBadgeForVenue("Production and Operations", custom)?.text, "B");
+    assert.equal(customBadgeForVenue("Production and Operations …", custom)?.text, "B");
     map.set("production and operations management", "A");
-    assert.equal(customBadgeForVenue("Production and Operations", custom)?.text, "A");
+    assert.equal(customBadgeForVenue("Production and Operations …", custom)?.text, "A");
   });
 });

@@ -110,6 +110,7 @@ module.exports = [
       "src/common/pro-plans.js",
       "src/common/custom-venues.js",
       "src/common/gzip-fetch.js",
+      "src/common/conference-match.js",
       "src/common/kci.js",
       "src/common/reference-import.js",
       "src/common/reference-import.js",

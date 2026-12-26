@@ -6127,6 +6127,7 @@
         eraSet: eraNorwegian.eraSet,
         absIndex: eraNorwegian.absIndex,
         norwegianMap: eraNorwegian.norwegianMap,
+        subtitleNames: eraNorwegian.subtitleNames,
         h5Index
       });
       // Do not keep an index built while a bundled list failed to load: the next render rebuilds it with the list.
