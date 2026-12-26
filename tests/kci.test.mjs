@@ -72,8 +72,8 @@ describe("KCI default", () => {
 
 describe("the shipped KCI file", () => {
   it("holds the expected rows and keys", () => {
-    assert.equal(shipped.trim().split("\n").length, 2815);
-    assert.equal(shippedIndex.size, 4766);
+    assert.equal(shipped.trim().split("\n").length, 2814);
+    assert.equal(shippedIndex.size, 4761);
   });
   it("badges well-known Korean journals", () => {
     assert.equal(text("경영학연구"), "KCI Excellent");
@@ -95,6 +95,7 @@ describe("the shipped KCI file", () => {
     const confirmed = new Set(readFileSync(new URL("../scripts/kci-issn-confirmed.txt", import.meta.url), "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map(normalizeVenueName));
     assert.deepEqual(shared.filter((k) => !confirmed.has(k)), []);
     for (const name of ["Asia Pacific Journal of Information Systems", "Gut and Liver", "ETRI Journal"]) assert.ok(shippedIndex.has(normalizeVenueName(name)), name);
+    assert.ok(![...shippedIndex.keys()].some((k) => /\p{Script=Han}/u.test(k) && !/\p{Script=Hangul}/u.test(k)), "a name in Han characters only");
     // Names that journals outside Korea use too: KCI's "Journal of Moral Education" is not Taylor & Francis's.
     for (const name of ["Journal of Moral Education", "Journal of Information Systems", "Journal of Curriculum Studies", "Journal of Contemporary European Studies", "Journal of Business Research"]) assert.ok(!shippedIndex.has(normalizeVenueName(name)), name);
   });
