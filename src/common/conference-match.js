@@ -373,11 +373,11 @@ export function matchAcronym(venue, index) {
   if (!looksLikeAcronym(name)) return null;
   let a = acronymKey(name);
   // "ACM SIGMOD 2024", "IEEE INFOCOM 2018": the sponsor must be the entry's. "IEEE ICIS" is not the information systems ICIS.
-  const sponsor = index?.byAcronym?.has(a) ? null : name.match(/^(ACM|IEEE)\s+/);
+  const sponsor = index?.byAcronym?.has(a) ? null : name.match(/^((?:ACM|IEEE|USENIX)(?:\/[A-Z]{3,6})*)\s+/);
   if (sponsor) {
     a = acronymKey(name.slice(sponsor[0].length));
     const all = index?.byAcronym?.get(a) || [];
-    const own = all.filter((e) => e.sponsors.has(sponsor[1].toLowerCase()));
+    const own = all.filter((e) => sponsor[1].toLowerCase().split("/").some((s) => e.sponsors.has(s)));
     if (own.length) return own.length === 1 ? own[0] : null;
     return all.length === 1 && !all[0].sponsors.size ? all[0] : null;
   }
@@ -386,7 +386,8 @@ export function matchAcronym(venue, index) {
   if (list.length > 1 && SEASON.test(text)) return null;
   const owner = Object.hasOwn(BARE_ACRONYM_OWNER, a) && BARE_ACRONYM_OWNER[a];
   const owned = owner && index?.entries?.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === owner);
-  if (owned) return owned;
+  // "ICIS 2024 Proceedings" is how AISeL prints it; "ICIS 2024" alone is only most likely this one, and is shown as a close match.
+  if (owned) return list.length > 1 && !/\bproceedings\b/i.test(venue) ? { ...owned, assumed: true } : owned;
   if (list.length === 1) return list[0];
   // Others stay undecided: DAC is Design Automation and also Digital Arts and Culture.
   return list.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === a) || null;

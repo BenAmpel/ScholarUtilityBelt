@@ -214,6 +214,15 @@ describe("round two of the outside review", () => {
     for (const v of ["ICIS 2024", "ACM CHI 2024", "Proc. of CHI 2024", "CHI 2024 (CHI '24)", "IEEE DSN 2020"]) assert.match(core(v), /^A/, v);
   });
 
+  it("a shared acronym given to its usual owner is marked as not certain", () => {
+    const vetted = (v) => badges(v).find((b) => b.kind === "core")?.metadata.nearMatchVetted;
+    assert.equal(vetted("ICIS 2024"), false);
+    assert.notEqual(vetted("ICIS 2024 Proceedings"), false);
+    assert.notEqual(vetted("CVPR 2024"), false);
+    assert.equal(core("IEEE/CVF CVPR 2024"), "A*");
+    assert.ok(texts("USENIX NSDI 2024").includes("CCF A")); // CORE lists it as "National: USA"
+  });
+
   it("\"International Conference on Management of Data\" is SIGMOD's only as ACM prints it", () => {
     for (const v of ["International Conference on Management of Data", "14th International Conference on Management of Data", "International Conference on Management of Data (COMAD)"]) assert.equal(core(v), "", v);
     for (const v of ["Proceedings of the 2022 International Conference on Management of Data", "Proceedings of the 2021 ACM SIGMOD International Conference on Management of Data"]) assert.equal(core(v), "A*", v);

@@ -1021,7 +1021,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
     const entry = matchConference(venue, index) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index) : null);
     if (!entry) return null;
     const key = normalizeVenueName(entry.title);
-    if (key !== v) nearMatch[kind] = { key, count: 1, vetted: true };
+    if (key !== v) nearMatch[kind] = { key, count: 1, vetted: !entry.assumed };
     return { rank: entry.rank, title: entry.title };
   };
 
