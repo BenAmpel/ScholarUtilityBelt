@@ -209,7 +209,7 @@ describe("round two of the outside review", () => {
     }
     assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - CHI Conference 2024 - dl.acm.org")), "A*");
     assert.equal(q.extractVenueFromAuthorsVenue("A Smith - Nature, 2024 - Workshops.com"), "Nature");
-    assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - International Conference on Software Engineering, 2023 SEIP - dl.acm.org")), "");
+    for (const v of ["International Conference on Software Engineering, 2023 SEIP", "ICSE, 2023 SEIP", "2024 ICSE - SEIP", "ICSE - SEIP", "ICSE'23 - SEIP", "ICSE 2023 SEIP", "CHI 2024 EA", "2023 IEEE/ACM ICSE - SEIP", "ACM Human Factors in Computing Systems (CHI), 2024 - EA"]) assert.equal(core(q.extractVenueFromAuthorsVenue(`A Smith - ${v} - dl.acm.org`)), "", v);
     assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - International Conference on Software Engineering, 2023, 1-12 - dl.acm.org")), "A*");
     for (const between of ["SEIP", "ICSE-SEIP", "Software engineering in practice"]) assert.equal(core(q.extractVenueFromAuthorsVenue(`A Smith - ICSE 2023 - ${between} - ieeexplore.ieee.org`)), "", between);
     assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - ICSE 2023 - ieeexplore.ieee.org")), "A*");

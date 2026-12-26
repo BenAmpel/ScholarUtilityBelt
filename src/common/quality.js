@@ -143,7 +143,8 @@ function stripPages(text) {
  * volume: a word for one, "Industry Track", or another acronym in brackets, "(ICSE-SEIP)". Kept for the conference rules.
  */
 const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b/gi;
-const isConferenceLine = (venue) => looksLikeConference(venue) || /^(?:\S+ )?\S*[A-Z]\S*[A-Z]\S*\s*['’]?\d{2,4}$/.test(venue);
+// An acronym anywhere can make the line a conference's: "2023 IEEE/ACM ICSE", "Human Factors in Computing Systems (CHI)".
+const isConferenceLine = (venue) => looksLikeConference(venue) || /[A-Z][A-Za-z]*[A-Z]/.test(venue);
 const withVolume = (venue, leftOut, between = []) => {
   const text = String(leftOut || "");
   const said = [...between.map((p) => [p.replace(/[()]/g, " ").trim()]), ...text.matchAll(LEFT_OUT), ...text.matchAll(/\([^()]*[A-Z][^()]*[A-Z][^()]*\)/g)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
@@ -196,7 +197,7 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
     const behind = parts.slice(end + 1);
     const publisher = behind.pop() || "";
     const isHost = (p) => /^\S+\.[a-z]{2,}$/i.test(p);
-    if (isConferenceLine(venue)) between = behind.filter((p) => !isHost(p));
+    if (isConferenceLine(venue)) between = behind.filter((p) => !isHost(p) && /\p{L}{2}/u.test(p));
     leftOut = [...behind, publisher].filter((p) => !isHost(p)).join(" ");
   }
   // The year at the end, or before what a line without a separator adds after it.
