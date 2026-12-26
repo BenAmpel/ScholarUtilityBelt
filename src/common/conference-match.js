@@ -50,6 +50,7 @@ const MAIN_VOLUME = /\b(?:volume|vol|v)\.?\s*(?:\d+|[ivx]+)\b\s*:?|\b(?:long|sho
 const compact = (s) => foldLatin(s).replace(/[^a-z0-9]+/g, "");
 const compactWords = (s) => new Set(foldLatin(s).replace(/[^a-z0-9]+/g, " ").trim().split(" "));
 /** "CHI '21", "WWW 2018", "ICDE-2019" and "ICIS 2024-Summer I" to "chi", "www", "icde", "icis". */
+const SEASON = /(?:19|20)\d{2}[\s-]+(?:spring|summer|fall|autumn|winter)\b/i;
 const acronymKey = (s) => compact(String(s || "").replace(/((?:19|20)\d{2})[\s-]+(?:spring|summer|fall|autumn|winter)(?:[\s-]+[ivx]+)?\s*$/i, "$1").replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, ""));
 
 function readName(name) {
@@ -89,7 +90,7 @@ function similar(a, b) {
 // must be in the list's name, so that a reused acronym cannot take the title. A title that starts with ACM needs an ACM
 // (or SIG) in the venue text: plain "International Conference on Multimedia" is not known to be ACM Multimedia.
 const OFFICIAL_TITLES = [
-  { acronyms: ["sigmod"], list: "management data", titles: ["International Conference on Management of Data"] },
+  { acronyms: ["sigmod"], list: "management data", titles: ["International Conference on Management of Data"], dated: true },
   { acronyms: ["www"], list: "world wide web", titles: ["ACM Web Conference", "ACM on Web Conference", "The Web Conference", "World Wide Web Conference", "International Conference on World Wide Web", "International World Wide Web Conference"] },
   { acronyms: ["pods"], list: "principles database systems", titles: ["ACM Symposium on Principles of Database Systems"] },
   { acronyms: ["sigcse"], list: "computer science education", titles: ["ACM Technical Symposium on Computer Science Education"] },
@@ -220,7 +221,7 @@ export function buildConferenceIndex(rows, { knownAcronyms = null } = {}) {
     if (holders.size > 1) for (const e of holders) if (!looksLikeConference(e.title)) holders.delete(e);
     if (holders.size !== 1) continue;
     const entry = [...holders][0];
-    for (const t of o.titles) byOfficial.set(t.key, { entry, acm: t.acm });
+    for (const t of o.titles) byOfficial.set(t.key, { entry, acm: t.acm, dated: o.dated, acronyms: o.acronyms });
     for (const a of o.acronyms) if (!byAcronym.has(a)) { byAcronym.set(a, [entry]); entry.acronyms.add(a); }
   }
   return { entries, byKey, bySubject, byOfficial, byAcronym };
@@ -287,7 +288,10 @@ export function matchConference(rawVenue, index) {
   const sameSponsor = (e) => !sponsors.size || !e.sponsors.size || [...sponsors].some((s) => e.sponsors.has(s));
   const only = (list) => (list.length === 1 ? list[0] : null);
 
-  const official = index.byOfficial.get(key);
+  let official = index.byOfficial.get(key);
+  // Without ACM or the acronym, "International Conference on Management of Data" is SIGMOD only with the year in front, as ACM
+  // prints it; India's COMAD has the same name and counts its editions ("14th International Conference on ...").
+  if (official?.dated && !sponsors.has("acm") && !printed.length && !/^\s*(?:proceedings of the )?(?:19|20)\d{2} international\b/i.test(venue)) official = null;
   const asPrinted = (e) => e.names.has(compact(kept.map(([w]) => w).join("")));
   if (official) {
     // The h5 list has some of these titles as rows of their own. In a rank list the same words can be another conference:
@@ -296,7 +300,7 @@ export function matchConference(rawVenue, index) {
     if (own.length === 1) return own[0];
     // "(EMNLP-IJCNLP)" after the full joint title.
     const joint = / and .*joint conference/.test(key) && printed.every((p) => [...official.entry.acronyms].some((a) => p.startsWith(a) || p.endsWith(a)));
-    if ((joint || agrees(official.entry)) && (!official.acm || sponsors.has("acm"))) return official.entry;
+    if ((joint || printed.every((p) => official.entry.acronyms.has(p) || official.acronyms.includes(p))) && (!official.acm || sponsors.has("acm"))) return official.entry;
     // "International Conference on Multimedia" without ACM: not known to be ACM Multimedia, nor anything else.
     if (official.acm && !sponsors.size && !printed.length) return null;
   }
@@ -358,15 +362,28 @@ const BARE_ACRONYM_OWNER = {
  * Engineering, Fast Software Encryption).
  */
 export function matchAcronym(venue, index) {
-  const s = String(venue || "").replace(/,\s*[a-z]?\d[\d\s,–-]*$/i, "").replace(/^\s*(?:proceedings of (?:the )?|proc\.? )/i, "")
+  const s = String(venue || "").replace(/,\s*[a-z]?\d[\d\s,–-]*$/i, "").replace(/^\s*(?:proceedings of (?:the )?|proc\.? (?:of (?:the )?)?)/i, "")
     .replace(/^\s*(?:19|20)\d{2}\s+/, "").replace(/[\s,]+proceedings\s*$/i, "").trim();
-  if (!s || s.length > 24) return null;
-  const name = s.replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, "");
+  if (!s || s.length > 40) return null;
+  // "CHI 2024 (CHI '24)" says it twice.
+  const twice = s.match(/^([^()]+?)\s*\(([^()]+)\)$/);
+  const text = twice && acronymKey(twice[1]) === acronymKey(twice[2]) ? twice[1] : s;
+  if (text.length > 24) return null;
+  const name = text.replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, "");
   if (!looksLikeAcronym(name)) return null;
   let a = acronymKey(name);
-  // "ACM SIGMOD 2024", "IEEE INFOCOM 2018".
-  if (!index?.byAcronym?.has(a)) a = acronymKey(name.replace(/^(?:ACM|IEEE)\s+/, ""));
+  // "ACM SIGMOD 2024", "IEEE INFOCOM 2018": the sponsor must be the entry's. "IEEE ICIS" is not the information systems ICIS.
+  const sponsor = index?.byAcronym?.has(a) ? null : name.match(/^(ACM|IEEE)\s+/);
+  if (sponsor) {
+    a = acronymKey(name.slice(sponsor[0].length));
+    const all = index?.byAcronym?.get(a) || [];
+    const own = all.filter((e) => e.sponsors.has(sponsor[1].toLowerCase()));
+    if (own.length) return own.length === 1 ? own[0] : null;
+    return all.length === 1 && !all[0].sponsors.size ? all[0] : null;
+  }
   const list = index?.byAcronym?.get(a) || [];
+  // "ICIS 2024-Summer I" is IEEE/ACIS's: the information systems conference meets once a year.
+  if (list.length > 1 && SEASON.test(text)) return null;
   const owner = Object.hasOwn(BARE_ACRONYM_OWNER, a) && BARE_ACRONYM_OWNER[a];
   const owned = owner && index?.entries?.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === owner);
   if (owned) return owned;

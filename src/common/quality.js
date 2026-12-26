@@ -138,10 +138,15 @@ function stripPages(text) {
   const rest = text.replace(TRAILING_PAGES, "");
   return rest === text ? text : rest.replace(/(?<!\b(?:volume|vol|v|part|series|section|type|no|number|issue|iss)\.?)\s+(?!(?:19|20)\d{2}\b)\d{1,4}$/i, "");
 }
+/** Text left out of the venue may still say that the paper is in a separate volume; the conference rules must see it. */
+const LEFT_OUT = /\b(?:workshops?|companion|adjunct|extended abstracts?|posters?|demos?|demonstrations?|tutorials?|treos?|doctoral consortium|late[- ]breaking|findings|satellite)\b/i;
+const withVolume = (venue, leftOut) => {
+  const m = String(leftOut || "").match(LEFT_OUT);
+  return m && !LEFT_OUT.test(venue) ? `${venue} (${m[0]})` : venue;
+};
 function stripLocators(text) {
-  return stripPages(text
-    .split(" · ")[0]
-    .replace(/\s*·\s*[^·]+$/, ""))
+  const dot = text.search(/\s*·/);
+  return stripPages(dot > 0 ? withVolume(text.slice(0, dot), text.slice(dot)) : text)
     // The \b keeps the V of "ICCV 2021", "ECCV 2020" and "WACV 2021" (they read as "ICC", "ECC", "WAC").
     .replace(ISSUE, (all, volume, issue) => {
       if (SEPARATE_VOLUME.test(issue)) return all;
@@ -178,11 +183,11 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
     // Up to the part that ends in the year; without a year, only the part after the authors.
     let end = 1;
     for (let i = 1; i < parts.length; i++) if (/(?:^|,\s*)(?:19|20)\d{2}$/.test(parts[i])) { end = i; break; }
-    venue = parts.slice(1, end + 1).join(" - ");
+    venue = withVolume(parts.slice(1, end + 1).join(" - "), parts.slice(end + 1).filter((p) => !/^\S+\.[a-z]{2,}$/i.test(p)).join(" "));
   }
   // The year at the end, or before what a line without a separator adds after it.
   const dated = venue.match(/^(.+),\s*(?:19|20)\d{2}\s*$/) || venue.match(/^(.+?),\s*(?:19|20)\d{2}\b/);
-  if (dated) venue = dated[1];
+  if (dated) venue = withVolume(dated[1], venue.slice(dated[1].length));
   // Only a year or a web host: this line names no venue.
   if (/^(?:19|20)\d{2}$/.test(venue) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(venue)) return "";
   return stripLocators(venue);

@@ -201,6 +201,24 @@ describe("round two of the outside review", () => {
     assert.ok(performance.now() - start < 1500, `${Math.round(performance.now() - start)} ms`);
   });
 
+  it("what the line says about a separate volume reaches the matcher, wherever it stands", () => {
+    for (const line of ["CHI Conference, 2024 (Workshops)", "CHI Conference 2024 · Extended Abstracts", "A Smith - CHI Conference 2024 - Extended Abstracts - dl.acm.org", "A Smith - CHI Conference 2024, 2024 - Companion - dl.acm.org"]) {
+      assert.equal(core(q.extractVenueFromAuthorsVenue(line)), "", line);
+    }
+    assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - CHI Conference 2024 - dl.acm.org")), "A*");
+    assert.equal(q.extractVenueFromAuthorsVenue("A Smith - Nature, 2024 - Workshops.com"), "Nature");
+  });
+
+  it("a sponsor or a season says which conference an acronym is", () => {
+    for (const v of ["ICIS 2024-Summer I", "IEEE ICIS 2024"]) assert.ok(!badges(v).some((b) => /information systems$/.test(b.metadata?.venueMatched || "")), v);
+    for (const v of ["ICIS 2024", "ACM CHI 2024", "Proc. of CHI 2024", "CHI 2024 (CHI '24)", "IEEE DSN 2020"]) assert.match(core(v), /^A/, v);
+  });
+
+  it("\"International Conference on Management of Data\" is SIGMOD's only as ACM prints it", () => {
+    for (const v of ["International Conference on Management of Data", "14th International Conference on Management of Data", "International Conference on Management of Data (COMAD)"]) assert.equal(core(v), "", v);
+    for (const v of ["Proceedings of the 2022 International Conference on Management of Data", "Proceedings of the 2021 ACM SIGMOD International Conference on Management of Data"]) assert.equal(core(v), "A*", v);
+  });
+
   it("an impact factor is a plain number", () => {
     const i = q.compileQualityIndex({}, { impactIndex: new Map([["Aa Journal", "5.2"], ["Bb Journal", "<0.1"], ["Cc Journal", "1-2"], ["Dd Journal", 3]]) });
     assert.deepEqual([...i.impact], [["aa journal", 5.2], ["dd journal", 3]]);
