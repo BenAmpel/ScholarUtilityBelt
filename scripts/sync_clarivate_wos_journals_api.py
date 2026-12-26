@@ -29,19 +29,14 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 import requests
 
+from venue_keys import normalize_venue_name  # the same keys as the extension
+
 
 BASE_URL = "https://api.clarivate.com/apis/wos-journals/v1"
 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def normalize_venue_name(s: str) -> str:
-    s = str(s or "").lower().replace("&", " and ")
-    s = re.sub(r"[^a-z0-9]+", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
 
 
 def qnorm(x: Any) -> str:

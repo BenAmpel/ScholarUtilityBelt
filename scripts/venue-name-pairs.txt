@@ -1,0 +1,513 @@
+# Names that are one journal, checked by hand (2026-12-25): the name in SCImago | what another list adds to it.
+# Only for names whose ISSNs are not in the Norwegian register; read by build_norwegian_compact.mjs. A name that several
+# journals share (Engineering Journal, Studia Theologica, Oral Surgery) does not belong here.
+# These were judged by reading the two names, not by ISSN. Before adding a line, find both names under one ISSN.
+accountability in research | ethics integrity and policy
+acta geographica slovenica | geografski zbornik
+african journal of agricultural and resource economics | afjare
+african vision and eye health | journal
+ahuri final report | series
+algal research | biomass biofuels and bioproducts
+american history | leesburg
+american statistician | amstat
+anadolu arastirmalari | anatolian research
+anatomical record | advances in integrative anatomy and evolutionary biology
+annals of anatomy | anatomischer anzeiger
+ansiedad y estres | anxiety and stress
+anti infective agents | in medicinal chemistry
+anuario lope de vega | texto literatura cultura
+applicationes mathematicae | warsaw
+arhiv za higijenu rada i toksikologiju | archives of industrial hygiene and toxicology
+beitrage zur algebra und geometrie | contributions to algebra and geometry
+bio based and applied economics | journal
+biofuels bioproducts and biorefining | biofpr
+biology and environment | proceedings of the royal irish academy
+bogoslovska smotra | ephemerides theologicae zagrabienses
+brazilian neurosurgery | arquivos brasileiros de neurocirurgia
+bulletin of the school of oriental and african studies | university of london
+business systems research | journal
+cahiers de recherches medievales | et humanistes
+canadian journal of history | annales canadiennes d histoire
+canadian psychology | psychologie canadienne
+canadian public administration | administration publique du canada
+capitale culturale | studies on the value of cultural heritage
+ceska gynekologie | czech gynaecology
+chemistry of heterocyclic compounds | new york 1951 a series of monographs
+china economic review | amsterdam
+chinese journal of inorganic chemistry | english
+chinese science bulletin | chinese
+cirp annals | manufacturing technology
+clinical cardiology | hoboken an indexed and peer reviewed journal for advances in the treatment of cardiovascular disease
+clinical chemistry | washington dc international journal of molecular diagnostics and laboratory medicine
+cognitive studies | etudes cognitives
+communication and society | spain
+comparative economic research | central and eastern europe
+comparative medicine | memphis
+comprehensive child and adolescent nursing | building evidence for practice
+comptes rendus biologies | academie des sciences
+comptes rendus chimie | academie des sciences
+comptes rendus mecanique | academie des sciences
+computers and graphics | uk
+construction innovation | england
+corrosion science and technology | korea
+craft research | journal
+credit and capital markets | kredit und kapital
+critical arts | south north cultural and media studies
+critical care | uk
+croatian journal of education | hrvatski casopis za odgoj i obrazovanje
+cumhuriyet ilahiyat dergisi | cumhuriyet theology journal
+custos e agronegocio | on line
+danza e ricerca | laboratorio di studi scritture visioni
+dialog so vremenem | dialogue with time
+disegnare idee immagini | ideas images
+east asian pragmatics | equinox
+ecological chemistry and engineering s | chemia i inzynieria ekologiczna s
+economic geology | and the bulletin of the society of economic geologists
+economic thought | journal
+education and culture | west lafayette
+egitim ve bilim | education and science
+ejournal of edemocracy and open government | jedem
+eksploatacja i niezawodnosc | maintenance and reliability
+emakeele seltsi aastaraamat | the yearbook of the estonian mother tongue society
+energy systems | optimization modeling simulation and economic aspects
+english academy review | southern african journal of english studies
+environmental hazards | human and policy dimensions
+environmental health engineering and management | journal
+environmental management | new york an international journal for decision makers scientists and environmental auditors
+epistemology and philosophy of science | epistemologiya i filosofiya nauki
+esaim mathematical modelling and numerical analysis | esaim m2an
+european business review | bingley
+european journal of education | research development and policies
+evidence based hrm | ebhrm
+financial review | statesboro
+financial review | us
+folia pharmacologica japonica | kyoto
+folklor edebiyat | folklore literature
+food structure | netherlands
+foreign policy | washington
+fortschritte der physik | progress of physics
+frontiers in mechanical engineering | switzerland
+frontiers of mathematics | in china
+frontiers of mechanical engineering | in china
+funkcialaj ekvacioj | serio internacia
+fuzzy economic review | review of the international association for fuzzy set management and economy
+gabi journal | generics and biosimilars initiative journal
+galactica media journal of media studies | galaktika media zhurnal media issledovanij
+geofizicheskiy zhurnal | geophysical journal
+geosfernye issledovaniya | geosphere research
+global energy interconnection | china
+global environmental change | human and policy dimensions
+global food security | agriculture policy economics and environment
+grey systems | theory and application
+hacienda publica espanola | review of public economics
+haseki tip bulteni | medical bulletin of haseki
+hispanic research journal | iberian and latin american studies
+historical reflections | reflexions historiques
+historical social research | historische sozialforschung
+history of science | review of literature and research
+hrvatski geografski glasnik | croatian geographical bulletin
+human affairs | postdisciplinary humanities and social sciences quarterly
+human biology | detroit the international journal of population biology and genetics
+human resource management journal | uk
+ideggyogyaszati szemle | clinical neuroscience
+ids bulletin | institute of development studies
+ieee control systems | magazine
+ieee design and test | of computers
+ieee multimedia | magazine
+ieee security and privacy | magazine
+ifla journal | international federation of library associations
+ilr review | industrial and labor relations review
+imagologiya i komparativistika | imagology and comparative studies
+in bo | ricerche e progetti per il territorio la citta e l architettura
+infant mental health journal | infancy and early childhood
+insurance markets and companies | analyses and actuarial computations
+integrative biology | interdisciplinary approaches for molecular and cellular life sciences
+inteligencia artificial | iberoamerican journal of artificial intelligence
+interdisciplinaria archaeologica | natural sciences in archaeology
+international and multidisciplinary journal of social sciences | rimcis
+international journal of bifurcation and chaos | in applied sciences and engineering
+international small business journal | researching entrepreneurship
+internet interventions | the application of information technology in mental and behavioural health
+investigaciones historicas | epoca moderna y contemporanea
+iranian journal of chemistry and chemical engineering | international english edition
+israel medical association journal | isaj
+israeli journal of aquaculture bamidgeh | ija
+journal of applied logics | ifcolog journal of logics and their applications
+journal of applied mechanics | transactions of the asme
+journal of architecture and planning | king saud university
+journal of biomechanical engineering | transactions of the asme
+journal of bone and joint surgery | american volume
+journal of chemical sciences | bangalore
+journal of clinical medicine research | canada
+journal of cloud computing | advances systems and applications
+journal of construction engineering and management | asce
+journal of contemporary mathematical analysis | armenian academy of sciences
+journal of contemporary physics | armenian academy of sciences
+journal of defense modeling and simulation | applications methodology technology jdms
+journal of electrical engineering | elektrotechnicky casopis
+journal of energy resources technology | transactions of the asme
+journal of engineering materials and technology | transactions of the asme
+journal of european studies | chalfont saint giles
+journal of fluids engineering | transactions of the asme
+journal of hand surgery | american volume
+journal of information and communication technology | malaysia
+journal of isakos | joint disorders and orthopaedic sports medicine
+journal of legal studies | chicago
+journal of management in engineering | asce
+journal of manufacturing science and engineering | transactions of the asme
+journal of materials research and technology | jmrandt
+journal of measurement and evaluation in education and psychology | epod
+journal of mechanisms and robotics | transactions of the asme
+journal of media psychology | theories methods and applications
+journal of medicinal plants and by products | jmpb
+journal of offshore mechanics and arctic engineering | transactions of the asme
+journal of orofacial orthopedics | fortschritte der kieferorthopadie
+journal of outdoor recreation and tourism | research planning and management
+journal of palaeogeography | english
+journal of petroleum exploration and production | technology
+journal of physiology | london
+journal of politeness research | language behaviour culture
+journal of posthuman studies | philosophy technology media
+journal of sichuan university medical science | edition
+journal of signal processing systems | for signal image and video technology
+journal of solar energy engineering | transactions of the asme
+journal of the american institute for conservation | of historic and artistic works
+journal of the american medical directors association | jamda long term care management applied research and clinical issues
+journal of the association for information science and technology | jasist
+journal of the korean chemical society | daehan hwahak hoe jee
+journal of the london mathematical society | second series
+journal of tribology | transactions of the asme
+journal of turbomachinery | transactions of the asme
+journal of vibration and acoustics | transactions of the asme
+juridical tribune | review of comparative and international law
+jurnal teknologi | sciences and engineering
+kardiochirurgia i torakochirurgia polska | polish journal of thoracic and cardiovascular surgery
+keats shelley journal | keats shelley byron hunt and their circles
+kierkegaard studies | yearbook
+klinik psikiyatri dergisi | turkish journal of clinical psychiatry
+knowledge and process management | print edition the journal of corporate transformation
+konstantinove listy | constantines letters
+krytyka prawa | niezalezne studia nad prawem
+labor history | us
+labor studies in working class history | of the americas
+led i sneg | ice and snow
+lengua y migracion | language and migration
+lesnoy zhurnal | forestry journal
+lied und populare kultur | song and popular culture
+literature and history | third series
+loisir et societe | society and leisure
+luso brazilian review | devoted to the culture of the portuguese speaking world
+marine ecology | an evolutionary perspective
+materials research | ibero american journal of materials
+mathematical models and methods in applied sciences | m3as
+mechanical engineering | journal
+medecine nucleaire | imagerie fonctionnelle et metabolique
+medijske studije | media studies
+medycyna weterynaryjna | veterinary medicine science and practice
+memoria y civilizacion | anuario de historia
+memorias do instituto oswaldo cruz | rio de janeiro
+mesto a dejiny | the city and history
+metodicki ogledi | methodical review
+middle east current psychiatry | mecpsych
+military operations research | alexandria
+museum international | english edition
+national academy science letters | india
+nature conservation | bulgaria
+neizvestnyi dostoevskii | the unknown dostoevsky
+neurophysiologie clinique | clinical neurophysiology
+new york university law review | new york
+nineteenth century literature | berkeley
+nonlinear engineering | modeling and application
+nordisk judaistik | scandinavian jewish studies
+noropsikiyatri arsivi | archives of neuropsychiatry
+norsk geografisk tidsskrift | norwegian journal of geography
+npj aging | and mechanisms of disease
+nwig new west indian guide | nieuwe west indische gids
+obrabotka metallov | metal working and material science
+obrana a strategie | defence and strategy
+obrazovanie i nauka | education and science
+occupational medicine | oxford
+open house international | sustainable and smart architecture and urban studies
+oral and maxillofacial surgery | heidelberg
+orthopaedic nursing | journal
+oxford economic papers | new series
+palaeontographica abteilung b palaeophytologie | palaeobotany palaeophytology
+panta rei | digital journal of history and didactics of history
+papers and proceedings of the royal society of tasmania | hobart
+pediatria i medycyna rodzinna | paediatrics and family medicine
+pediatric rheumatology | online journal
+pharmacy practice | granada
+philosophia africana | print analysis of philosophy and issues in africa and the black diaspora
+philosophia christi | series
+physica medica | european journal of medical physics
+physics reports | review section of physics letters
+pielegniarstwo xxi wieku | nursing in the 21 century
+polish archives of internal medicine | polskie archiwum medycyny wewnetrznej
+politicka misao | croatian political science review
+polityka energetyczna | energy policy journal
+prilozi instituta za arheologiju | u zagrebu
+probability and mathematical statistics | poland
+problemy analiza | issues of analysis
+progress in physical geography | earth and environment
+psychological research | psychologische forschung
+quality innovation prosperity | kvalita inovacia prosperita
+raumforschung und raumordnung | spatial research and planning
+recherche et applications en marketing | english edition
+religion and society | advances in research
+rendiconti lincei | scienze fisiche e naturali
+reti saperi linguaggi | italian journal of cognitive sciences
+review of economics | jahrbuch fur wirtschaftswissenschaften
+review of regional research | jahrbuch fur regionalwissenschaft
+revista brasileira de farmacognosia | brazilian journal of pharmacognosy
+revista brasileira de zootecnia | brazilian journal of animal science
+revista de educacion y derecho | educational and law review
+revista de estudos constitucionais hermeneutica e teoria do direito | rechtd
+revista de gestao ambiental e sustentabilidade | geas
+revista de historia moderna | anales de la universidad de alicante
+revista de humanidades de valparaiso | rhv
+revista de investigacion clinica | clinical and translational investigation
+revista de la facultad de agronomia | de la universidad del zulia
+revista de nutricao | brazilian journal of nutrition
+revista digital de investigacion en docencia universitaria | ridu
+revista espanola de ciencia politica | recp
+revista interuniversitaria de formacion del profesorado | rifop
+revista latinoamericana de investigacion en matematica educativa | relime
+revue roumaine de linguistique | romanian review of linguistics
+rudn journal of sociology | vestnik rossiiskogo universiteta druzhby narodov seriya sotsiologiya
+rural theology | international ecumencial and interdisciplinary perspectives
+russian history | histoire russe
+samuel beckett today aujourd hui | annual bilingual review
+science of nature | naturwissenschaften
+scires it | scientific research and information technology
+sequential analysis | design methods and applications
+siberian electronic mathematical reports | sibirskie elektronnye matematicheskie izvestiya
+siberian historical research | sibirskie istoricheskie issledovaniya
+sibirskiy psikhologicheskiy zhurnal | siberian journal of psychology
+sigma journal of engineering and natural sciences | sigma muhendislik ve fen bilimleri dergisi
+slovensky narodopis | slovak ethnology
+social science information | sur les sciences sociales
+social sciences and missions | sciences sociales et missions
+society and economy | in central and eastern europe
+south african journal of chemistry | suid afrikaanse tydskrif vir chemie
+sportverletzung sportschaden | grundlagen praevention rehabilitation
+strategic analysis | of the institute for defence studies and analysis
+strategic change | briefings in entrepreneurial finance
+structural dynamics | us
+studien zur deutschen sprache und literatur | alman dili ve edebiyati dergisi
+studies in history | new delhi
+studies in the education of adults | niace
+surgical endoscopy | and other interventional techniques
+surgical oncology | oxford
+surgical technology international | international developments in surgery and surgical research
+tehnicki vjesnik | technical gazette
+theatre journal | baltimore
+tourism and hospitality management | croatia
+turk kardiyoloji dernegi arsivi | archives of the turkish society of cardiology
+turk onkoloji dergisi | turkish journal of oncology
+turk osteoporoz dergisi | turkish journal of osteoporosis
+turkish journal of history | tarih dergisi
+ulusal travma ve acil cerrahi dergisi | turkish journal of trauma and emergency surgery
+uluslararasi iliskiler | international relations
+urbani izziv | urban challenge
+verbum et ecclesia | south africa
+vestnik sankt peterburgskogo universiteta ekonomika | st petersburg university journal of economic studies
+vestnik tomskogo gosudarstvennogo universiteta filologiya | tomsk state university journal of philology
+vestnik tomskogo gosudarstvennogo universiteta matematika i mekhanika | tomsk state university journal of mathematics and mechanics
+vie et milieu | life and environment
+vlc arquitectura | research journal
+voprosy leksikografii | russian journal of lexicography
+voprosy onomastiki | problems of onomastics
+world competition | law and economics review
+world of music | new series
+world wide web | internet and web information systems
+wspolczesna onkologia | contemporary oncology
+zagadnienia filozoficzne w nauce | philosophical problems in science
+zbornik matice srpske za slavistiku | matica srpska journal of slavic studies
+zolotoordynskoe obozrenie | golden horde review
+acta geologica sinica | english edition
+acta mechanica sinica | lixue xuebao
+acta paediatrica | international journal of paediatrics
+advanced control for applications | engineering and industrial systems
+africa development | afrique et developpement
+aids care | psychological and socio medical aspects of aids hiv
+akusherstvo i ginekologiya | russian federation
+american literature | a journal of literary history criticism and bibliography
+amia annual symposium proceedings | amia symposium amia symposium
+annales des telecommunications | annals of telecommunications
+applied earth science | transactions of the institute of mining and metallurgy
+applied nanoscience | switzerland
+arquivos brasileiros de cirurgia digestiva abcd | brazilian archives of digestive surgery
+artificial intelligence for engineering design analysis and manufacturing | aiedam
+atlantic studies | global currents
+baozha yu chongji | explosion and shock waves
+biomedical materials | bristol
+canadian acoustics | acoustique canadienne
+canadian bulletin of medical history | bulletin canadien d histoire de la m decine
+canadian foreign policy | journal
+canadian journal of women and the law | revue juridique la femme et le droit
+canadian public policy | analyse de politiques
+cancer journal | united states
+chinese journal of polymer science | english edition
+chuan bo li xue | journal of ship mechanics
+current problems in dermatology | switzerland
+dianzi yu xinxi xuebao | journal of electronics and information technology
+digital philology | journal of medieval cultures
+dili xuebao | acta geographica sinica
+discrete event dynamic systems | theory and applications
+eire ireland | a journal of irish studies
+ekologiya cheloveka | human ecology
+elearning and software for education | conference
+election law journal | rules politics and policy
+environmental technology | united kingdom
+epe journal european power electronics and drives | journal
+epidemiologia e servicos de saude | revista do sistema unico de saude do brasil
+european archives of paediatric dentistry | official journal of the european academy of paediatric dentistry
+european cardiology | review
+european conference on e learning | ecel
+european conference on information warfare and security | eccws
+european journal of paediatric dentistry | official journal of european academy of paediatric dentistry
+european review of history | revue europeenne d histoire
+european studies | the review of european law economics and politics
+european surgery | acta chirurgica austriaca
+fashion theory | journal of dress body and culture
+food additives and contaminants part b | surveillance
+forschung im ingenieurwesen | engineering research
+gazzetta medica italiana | archivio per le scienze mediche
+gender a vyzkum | gender and research
+geographical bulletin | gamma theta upsilon
+glass and ceramics | english translation of steklo i keramika
+gosudarstvo religiia tserkov v rossii i za rubezhom | state religion and church in russia and worldwide
+guangzi xuebao | acta photonica sinica
+health economics | united kingdom
+heythrop journal | quarterly review of philosophy and theology
+historic environment | policy and practice
+hiv aids | research and palliative care
+hkie transactions | hong kong institution of engineers
+hrvatski meteoroloski casopis | croatian meteorological journal
+huagong jinzhan | chemical industry and engineering progress
+human factors and ergonomics in manufacturing | and service industries
+human geography | united kingdom
+ieee asme international conference on advanced intelligent mechatronics | aim
+ieee international conference on consumer electronics berlin | icce berlin
+ieee international conference on control and automation | icca
+ieee international symposium on biomedical imaging | from nano to macro
+ieee latin american symposium on circuits and systems | lascas
+iete technical review | institution of electronics and telecommunication engineers india
+international conference on computer human interaction research and applications chira | proceedings
+international conference on digital audio effects | dafx
+international conference on electronic business | iceb
+international conference on harmonics and quality of power | ichqp
+international conference on numerical simulation of optoelectronic devices | nusod
+international conference on parallel and distributed systems | icpads
+international conference on sensing technology | icst
+international conference on the european energy market | eem
+international ieee embs conference on neural engineering | ner
+international journal of art therapy | inscape
+international journal of pediatrics | united kingdom
+international journal of powder metallurgy | princeton new jersey
+international journal of social quality | united states
+international journal of therapeutic massage and bodywork | research education and practice
+international symposium on medical information and communication technology | ismict
+iranian polymer journal | english edition
+ite journal | institute of transportation engineers
+itl international journal of applied linguistics | belgium
+johns hopkins apl technical digest | applied physics laboratory
+journal for the study of religion | nature and culture
+journal of child psychology and psychiatry | and allied disciplines
+journal of child sexual abuse | research treatment and program innovations for victims suvivors and offenders
+journal of chromatography b | analytical technologies in the biomedical and life sciences
+journal of cold regions engineering | asce
+journal of comparative psychology | washington d c 1983
+journal of electronic testing | theory and applications jetta
+journal of engineering and technology management | jet m
+journal of engineering mechanics | asce
+journal of evidence based social work | united states
+journal of gastroenterology and hepatology | australia
+journal of geosciences | czech republic
+journal of geotechnical and geoenvironmental engineering | asce
+journal of hydraulic research | de recherches hydrauliques
+journal of hydrologic engineering | asce
+journal of iberian women writers | revista de escritoras ibericas
+journal of inflammation | united kingdom
+journal of irrigation and drainage engineering | asce
+journal of laparoendoscopic and advanced surgical techniques | part a
+journal of medicine and philosophy | united kingdom
+journal of optical technology | a translation of opticheskii zhurnal
+journal of optics | united kingdom
+journal of remote sensing | united states
+journal of surveying engineering | asce
+journal of the chinese institute of engineers | transactions of the chinese institute of engineers series a chung kuo kung ch eng hsuch k an
+journal of the chinese society of mechanical engineers | transactions of the chinese institute of engineers series c chung kuo chi hsueh kung ch eng hsuebo pao
+journal of the college of physicians and surgeons | pakistan
+journal of the illuminating engineering institute of japan | shomei gakkai shi
+journal of venomous animals and toxins | including tropical diseases
+journal of vestibular research | equilibrium and orientation
+journal of water resources planning and management | asce
+kona powder and particle | journal
+lecture notes of the institute for computer sciences social informatics and telecommunications engineering | lnicst
+leibniz international proceedings in informatics | lipics
+lithuanian historical studies | lithuanian institute of history
+materials and structures | materiaux et constructions
+materials science and technology | united kingdom
+measurement and control | united kingdom
+medical anthropology | cross cultural studies in health and illness
+medicina oral | patologia oral y cirugia bucal
+mexican studies | estudios mexicanos
+mis quarterly | management information systems
+multiple sclerosis | journal
+new england review | middlebury series
+nippon kinzoku gakkaishi | journal of the japan institute of metals
+nongye jixie xuebao | transactions of the chinese society for agricultural machinery
+nonlinear analysis | theory methods and applications
+ocean yearbook | online
+online learning | journal
+open medicine | poland
+open psychology | journal
+ophthalmic surgery lasers and imaging | retina
+optics and spectroscopy | english translation of optika i spektroskopiya
+physiotherapy canada | physiotherapie canada
+plant genetic resources | characterisation and utilisation
+primary care | companion for cns disorders
+proceedings elmar | international symposium electronics in marine
+progress in biomedical optics and imaging | proceedings of spie
+progress in natural science | materials international
+psychological trauma | theory research practice and policy
+qinghua daxue xuebao | journal of tsinghua university
+research in engineering design | theory applications and concurrent engineering
+revista panamericana de salud publica | pan american journal of public health
+revue d elevage et de medecine veterinaire des pays tropicaux | france
+revue de synthese | centre international de synthese
+russian journal of coordination chemistry | koordinatsionnaya khimiya
+scientia forestalis | forest sciences
+shiyou kantan yu kaifa | petroleum exploration and development
+shokuhin eiseigaku zasshi | journal of the food hygienic society of japan
+shuikexue jinzhan | advances in water science
+shuili xuebao | journal of hydraulic engineering
+sign language and linguistics | online
+socialni studia | social studies
+sodobna pedagogika | journal of contemporary educational studies
+strojniski vestnik | journal of mechanical engineering
+studies in religion | sciences religieuses
+tdr the drama review | a journal of performance studies
+theatre research in canada | recherches theatrales au canada
+theoretical and mathematical physics | russian federation
+therapeutische umschau | revue therapeutique
+transactions of nonferrous metals society of china | english edition
+translation spaces | the netherlands
+tropical grasslands | forrajes tropicales
+verfassung und recht in ubersee | law and politics in africa asia and latin america
+welding in the world | le soudage dans le monde
+wuli huaxue xuebao | acta physico chimica sinica
+wuli xuebao | acta physica sinica
+xibei gongye daxue xuebao | journal of northwestern polytechnical university
+xitong gongcheng lilun yu shijian | system engineering theory and practice
+xiyou jinshu cailiao yu gongcheng | rare metal materials and engineering
+yantu lixue | rock and soil mechanics
+yearbook international tribunal for the law of the sea | annuaire tribunal international du droit de la mer
+zeitschrift fur auslandisches offentliches recht | und volkerrecht
+zeitschrift fur psychologie | journal of psychology
+zhendong yu chongji | journal of vibration and shock
+zhongguo jiguang | chinese journal of lasers
+zidonghua xuebao | acta automatica sinica
+international higher education | chestnut hill
+mis quarterly | management information systems research center misrc

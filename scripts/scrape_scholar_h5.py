@@ -37,6 +37,8 @@ from typing import Optional
 import requests
 from bs4 import BeautifulSoup
 
+from venue_keys import normalize_venue_name  # the same keys as the extension
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "src" / "data"
 
@@ -68,28 +70,6 @@ REQUEST_DELAY = 2.0
 def die(msg: str) -> None:
     print(msg, file=sys.stderr)
     raise SystemExit(2)
-
-
-def normalize_venue_name(name: str) -> str:
-    """Normalize venue name for consistent matching."""
-    return (
-        name.lower()
-        .replace("&", " and ")
-        .replace("/", " ")
-        .replace("-", " ")
-        .replace("'", "")
-        .replace('"', "")
-        .replace(".", "")
-        .replace(",", "")
-        .replace(":", "")
-        .replace(";", "")
-        .replace("(", "")
-        .replace(")", "")
-        .replace("[", "")
-        .replace("]", "")
-        .replace("{", "")
-        .replace("}", "")
-    )
 
 
 def parse_h5_from_text(text: str) -> Optional[dict]:

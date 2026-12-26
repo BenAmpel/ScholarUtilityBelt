@@ -367,7 +367,7 @@ describe("qualityBadgesForVenue", () => {
   });
 
   it("still matches a real multi-word ERA entry by prefix", () => {
-    const idx = compileQualityIndex({}, { eraSet: new Set(["mis quarterly management information systems"]) });
+    const idx = compileQualityIndex({}, { eraSet: new Set(["mis quarterly management information systems"]), subtitleNames: { "mis quarterly management information systems": "mis quarterly" } });
     const badges = qualityBadgesForVenue("MIS Quarterly", idx);
     assert.ok(badges.some((b) => b.kind === "era"), "should have an ERA badge");
   });

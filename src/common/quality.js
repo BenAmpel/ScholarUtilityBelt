@@ -1,5 +1,6 @@
 // Venue quality index helpers.
 // Everything here is local-only; no network calls.
+import { buildConferenceIndex, cleanListName, foldLatin, looksLikeConference, matchAcronym, matchConference, sharedAcronyms, MAX_VENUE, SEPARATE_VOLUME } from "./conference-match.js";
 
 // Big annual CS/ML conferences (NeurIPS, ICML-style "Nth Annual Conference on X")
 // spell the ordinal out in their official proceedings title instead of using a
@@ -73,10 +74,25 @@ function normalizeVenueNameUncached(s) {
   return CJK_SCRIPT.test(s) ? normalizeCjkVenueName(s) : normalizeLatinVenueName(s);
 }
 
-function normalizeLatinVenueName(s) {
+// Letters of another alphabet (Cyrillic, Greek, Arabic). Such a name keeps its letters, so that what is left of it after
+// dropping them ("журнал MIS" to "mis") cannot be another venue's name. A real English title beside it (two words) wins.
+const OTHER_SCRIPT = /[^\P{L}\p{Script=Latin}\p{Script=Common}]/u;
+
+/**
+ * The key an accented name had before accents were folded ("Revue française" was "revue fran aise"), or "" when it is the
+ * same as today's. The bundled SJR, h5 and Norwegian indexes, imported SJR files and hidden venues hold such keys.
+ */
+export function legacyVenueKey(s) {
+  // eslint-disable-next-line no-control-regex
+  if (/^[\x00-\x7f]*$/.test(String(s || ""))) return "";
+  const old = normalizeLatinVenueName(CJK_SCRIPT.test(s) ? String(s).normalize("NFKC") : s, false);
+  return CJK_SCRIPT.test(s) || old === normalizeVenueName(s) ? "" : old;
+}
+
+function normalizeLatinVenueName(s, fold = true) {
+  if (fold && !CJK_SCRIPT.test(s) && OTHER_SCRIPT.test(s) && !/[a-z]{3,}[^\p{L}\p{N}]+(?:\p{L}{1,2}[^\p{L}\p{N}]+)*[a-z]{3,}/iu.test(s)) return String(s).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().replace(/(?:\s+\d+)+$/, "");
   // After the character-class replace the string holds only a-z, 0-9 and single spaces.
-  let t = String(s || "")
-    .toLowerCase()
+  let t = (fold ? foldLatin(s) : String(s || "").toLowerCase())
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
@@ -112,104 +128,89 @@ function normalizeLatinVenueName(s) {
   return t;
 }
 
+// Volume and issue numbers, page ranges and the publisher after "·": what follows a venue's name on a Scholar line.
+const LOCATOR = String.raw`(?:pp?\.?\s*)?[A-Za-z]{0,3}-?\d[\d.]*(?:e\d+)?(?:\s*[-–]\s*[A-Za-z]{0,3}-?\d[\d.]*(?:e\d+)?)?`;
+const TRAILING_PAGES = new RegExp(String.raw`(?:,\s*${LOCATOR})+\s*$`);
+// What stands in brackets after a volume number: "41 (1)", "12 (Suppl 2)", "81 (PB)". "2024 (Workshops)" is not that.
+const ISSUE = /\s*\b(\d+)\s*\(([^)]*)\)/g;
+/** The pages at the end, and the volume a line without an issue leaves in front of them ("Nature 521, 436-444"). A year belongs to the name. */
+function stripPages(text) {
+  const rest = text.replace(TRAILING_PAGES, "");
+  return rest === text ? text : rest.replace(/(?<!\b(?:volume|vol|v|part|series|section|type|no|number|issue|iss)\.?)\s+(?!(?:19|20)\d{2}\b)\d{1,4}$/i, "");
+}
+const isHost = (p) => /^\S+\.[a-z]{2,}$/i.test(p);
+/**
+ * Text left out of the venue (after a year, a middle dot or a later dash) may still say that the paper is in a separate
+ * volume: a word for one, "Industry Track", or another acronym in brackets, "(ICSE-SEIP)". Kept for the conference rules.
+ */
+const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b/gi;
+const withVolume = (venue, leftOut, between = []) => {
+  const text = String(leftOut || "");
+  const said = [...between.map((p) => [p.replace(/[()]/g, " ").trim()]), ...text.matchAll(LEFT_OUT), ...text.matchAll(/\([^()]*[A-Z][^()]*[A-Z][^()]*\)/g)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
+  return said.length ? `${venue} ${said.map((t) => `(${t})`).join(" ")}` : venue;
+};
+function stripLocators(text) {
+  const dot = text.search(/\s*·/);
+  return stripPages(dot > 0 ? withVolume(text.slice(0, dot), text.slice(dot)) : text)
+    // The \b keeps the V of "ICCV 2021", "ECCV 2020" and "WACV 2021" (they read as "ICC", "ECC", "WAC").
+    .replace(ISSUE, (all, volume, issue) => {
+      if (SEPARATE_VOLUME.test(issue)) return all;
+      return /^(?:19|20)\d{2}$/.test(volume) && (!/\d/.test(issue) || /[A-Z]{3}/.test(issue)) ? all : "";
+    })
+    .replace(/\s*\(\d+\)/g, "")
+    // "(Volume 1: Long Papers)" describes the book, and stays for the conference rules to read.
+    .replace(/(^|[^(])\s*\b(?:Vol\.?|Volume|V\.?)\s*\d+/gi, "$1")
+    .replace(/\s*\b(?:No\.?|Number|Issue|Iss\.?)\s*\d+/gi, "")
+    .replace(/[\s,]+$/, "")
+    .trim();
+}
+
+/**
+ * The venue on a Scholar line. A search result reads "A Author, B Author - Journal Name, 2019 - publisher.com", an author
+ * profile "Journal Name 41 (1), 236-265, 2024". The venue may hold " - " itself ("Journal of X - Part B").
+ */
 export function extractVenueFromAuthorsVenue(authorsVenue) {
-  // Typical Scholar search: "A Author, B Author - Journal Name, 2019 - Publisher"
-  // Sometimes: "A Author - 2019 - ..."
-  // Author profile pages: "Journal Name 41 (1), 236-265, 2024" or "Journal Name, 2019"
-  // Multi-version papers: might have different formatting
-  const s = String(authorsVenue || "").trim();
-  
-  if (!s) return "";
-  
-  // Remove "Cited by X" text if present
-  let cleanText = s.replace(/\s*Cited by \d+\s*/gi, "").trim();
-  // Remove "All X versions" text if present
-  cleanText = cleanText.replace(/\s*All \d+ versions?\s*/gi, "").trim();
-  
-  const parts = cleanText.split(" - ").map((p) => p.trim()).filter(Boolean);
-  
-  // If we have " - " separator, venue is after the first separator
-  if (parts.length >= 2) {
-    const venueSeg = parts[1];
-    // Try to extract venue - handle patterns like:
-    // "Journal Name, Year"
-    // "Journal Name 41 (1), 236-265, Year"
-    // "Journal Name · Publisher"
-    const m = venueSeg.match(/^(.+?),\s*(19\d{2}|20\d{2})\b/);
-    if (m) {
-      let venue = m[1].trim();
-      // Remove page numbers if present (e.g., "236-265")
-      venue = venue.replace(/,\s*\d+[-–]\d+$/, "");
-      // Remove volume/issue numbers - these prevent matching with quality indices
-      // Patterns: "41 (1)", "41(1)", "Vol. 41", "Volume 41", "V41", "No. 1", etc. The \b keeps the V of "ICCV 2021",
-      // "ECCV 2020" and "WACV 2021" (they read as "ICC", "ECC", "WAC" and took those conferences' ranks).
-      venue = venue.replace(/\s*\b(?:Vol\.?|Volume|V\.?)\s*\d+/gi, "");
-      venue = venue.replace(/\s*\b(?:No\.?|Number|Issue|Iss\.?)\s*\d+/gi, "");
-      venue = venue.replace(/\s*\d+\s*\([^)]*\)/g, ""); // "41 (1)" or "41(1)"
-      venue = venue.replace(/\s*\(\d+\)/g, ""); // "(1)" standalone
-      // Remove common publisher suffixes like "· Publisher Name"
-      venue = venue.replace(/\s*·\s*[^·]+$/, "").trim();
-      return venue;
-    }
-    // If no year pattern, still try to clean up the venue segment
-    let venue = venueSeg.trim();
-    // Remove publisher info if present (usually after " · ")
-    venue = venue.split(" · ")[0].trim();
-    // Remove trailing page numbers
-    venue = venue.replace(/,\s*\d+[-–]\d+$/, "");
-    // Remove volume/issue numbers
-    venue = venue.replace(/\s*\b(?:Vol\.?|Volume|V\.?)\s*\d+/gi, "");
-    venue = venue.replace(/\s*\b(?:No\.?|Number|Issue|Iss\.?)\s*\d+/gi, "");
-    venue = venue.replace(/\s*\d+\s*\([^)]*\)/g, "");
-    venue = venue.replace(/\s*\(\d+\)/g, "");
-    return venue.trim();
+  // The venue is at the end, behind the authors.
+  const line = String(authorsVenue || "").replace(/\s+/g, " ").slice(-2 * MAX_VENUE)
+    .replace(/\s*Cited by \d+\s*/gi, "")
+    .replace(/\s*All \d+ versions?\s*/gi, "")
+    .trim();
+  if (!line) return "";
+  const parts = line.split(" - ").map((p) => p.trim()).filter(Boolean);
+  let venue = parts[0] || "";
+  let leftOut = "";
+  let between = [];
+  // "..., 9128 - 9143, 2020" is one profile line, not authors and a venue.
+  if (parts.length === 2 && /^[A-Za-z]?\d+(?:,\s*(?:19|20)\d{2})?$/.test(parts[1]) && !/^(?:19|20)\d{2}$/.test(parts[1])) venue = parts.join("-");
+  // "Revista Direito e Sociedade - REDES 9 (2), 139, 2021" is a profile line too: no initials in front, no publisher after.
+  else if (parts.length === 2 && /,\s*(?:19|20)\d{2}$/.test(parts[1]) && /\S\s+\S+\s+\S/.test(parts[0]) && !/(?:^|,\s*|…\s*)\p{Lu}{1,5}(?:-\p{Lu})?\s+\p{L}/u.test(parts[0])) venue = parts.join(" - ");
+  // "Procedia - Social and Behavioral Sciences 2 (2), 2794-2802, 2010": a volume or pages, and no initials in front.
+  else if (parts.length === 2 && /\d,\s*(?:19|20)\d{2}$/.test(parts[1]) && TRAILING_PAGES.test(parts[1].replace(/,\s*(?:19|20)\d{2}$/, "")) && !/(?:^|,\s*|…\s*)\p{Lu}{1,5}(?:-\p{Lu})?\s+\p{L}/u.test(parts[0])) venue = parts.join(" - ");
+  else if (parts.length > 1) {
+    // Up to the part that ends in the year; without a year, only the part after the authors.
+    let end = 1;
+    for (let i = 1; i < parts.length; i++) if (/(?:^|,\s*)(?:19|20)\d{2}$/.test(parts[i])) { end = i; break; }
+    venue = parts.slice(1, end + 1).join(" - ");
+    // Scholar puts only the publisher or host behind the venue. Anything between the two names a volume:
+    // "..., 2023 - ICSE-SEIP - ieeexplore.ieee.org".
+    const behind = parts.slice(end + 1);
+    const publisher = behind.pop() || "";
+    between = behind.filter((p) => !isHost(p) && /\p{L}{2}/u.test(p));
+    leftOut = [...behind, publisher].filter((p) => !isHost(p)).join(" ");
   }
-  
-  // If no " - " separator, try to extract venue directly
-  // Pattern: "Journal Name, Year" or "Journal Name 41 (1), 236-265, Year" or "Journal Name · Publisher"
-  if (parts.length === 1) {
-    const part = parts[0];
-    // Try "Journal Name, Year" or "Journal Name Volume (Issue), Pages, Year" pattern first
-    const m = part.match(/^(.+?),\s*(19\d{2}|20\d{2})\b/);
-    if (m) {
-      let venue = m[1].trim();
-      // Remove page numbers if present
-      venue = venue.replace(/,\s*\d+[-–]\d+$/, "");
-      // Remove volume/issue numbers
-      venue = venue.replace(/\s*\b(?:Vol\.?|Volume|V\.?)\s*\d+/gi, "");
-      venue = venue.replace(/\s*\b(?:No\.?|Number|Issue|Iss\.?)\s*\d+/gi, "");
-      venue = venue.replace(/\s*\d+\s*\([^)]*\)/g, "");
-      venue = venue.replace(/\s*\(\d+\)/g, "");
-      // Remove publisher suffixes
-      venue = venue.replace(/\s*·\s*[^·]+$/, "").trim();
-      return venue;
-    }
-    // Try "Journal Name · Publisher" pattern
-    const publisherMatch = part.match(/^(.+?)\s*·\s*/);
-    if (publisherMatch) {
-      let venue = publisherMatch[1].trim();
-      // Remove page numbers if present
-      venue = venue.replace(/,\s*\d+[-–]\d+$/, "");
-      // Remove volume/issue numbers
-      venue = venue.replace(/\s*\b(?:Vol\.?|Volume|V\.?)\s*\d+/gi, "");
-      venue = venue.replace(/\s*\b(?:No\.?|Number|Issue|Iss\.?)\s*\d+/gi, "");
-      venue = venue.replace(/\s*\d+\s*\([^)]*\)/g, "");
-      venue = venue.replace(/\s*\(\d+\)/g, "");
-      return venue.trim();
-    }
-    // If no patterns match, try to clean up anyway
-    let venue = part.trim();
-    // Remove trailing page numbers
-    venue = venue.replace(/,\s*\d+[-–]\d+$/, "");
-    // Remove volume/issue numbers
-    venue = venue.replace(/\s*\b(?:Vol\.?|Volume|V\.?)\s*\d+/gi, "");
-    venue = venue.replace(/\s*\b(?:No\.?|Number|Issue|Iss\.?)\s*\d+/gi, "");
-    venue = venue.replace(/\s*\d+\s*\([^)]*\)/g, "");
-    venue = venue.replace(/\s*\(\d+\)/g, "");
-    return venue.trim();
+  // The year at the end, or before what a line without a separator adds after it.
+  const dated = venue.match(/^(.+),\s*(?:19|20)\d{2}\s*$/) || venue.match(/^(.+?),\s*(?:19|20)\d{2}\b/);
+  if (dated) {
+    const tail = venue.slice(dated[1].length);
+    venue = dated[1];
+    leftOut = `${tail} ${leftOut}`;
+    // "..., 2023 SEIP"
+    const said = stripPages(tail.replace(/^,\s*\d{4}[\s,:;]*/, ""));
+    if (/\p{L}{2}/u.test(said) && !/^\W*(?:online|print|in press|early access|forthcoming)\W*$/i.test(said) && !isHost(said)) between = [said, ...between];
   }
-  
-  return "";
+  // Only a year or a web host: this line names no venue.
+  if (/^(?:19|20)\d{2}$/.test(venue) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(venue)) return "";
+  return withVolume(stripLocators(venue), leftOut, between);
 }
 
 function parseLines(s) {
@@ -220,24 +221,26 @@ function parseLines(s) {
 }
 
 function addSynonymsToSet(set, name) {
-  for (const syn of String(name || "").split("|")) {
+  for (const syn of cleanListName(name).split("|")) {
     const n = normalizeVenueName(syn);
     if (n) set.add(n);
   }
 }
 
 function addSynonymsToMap(map, name, value) {
-  for (const syn of String(name || "").split("|")) {
-    const n = normalizeVenueName(syn);
+  for (const syn of cleanListName(name).split("|")) {
+    const n = normalizeVenueName(cleanListName(syn));
     if (n) map.set(n, String(value || "").trim());
   }
 }
 
 // Lists write some journals with a subtitle that Scholar leaves off: ABS has "MIS Quarterly: Management Information
 // Systems", Scholar shows "MIS Quarterly". The part before the colon is the name to match on.
+// "Journal of Physics: Part B", "American Economic Review: Insights": what follows the colon names another journal.
+const SEPARATE_SERIES = /^\s*(?:(?:part|section|series|volume|letters?|supplements?|insights|workshops?|companion|conference series)\b|[a-z]\b(?!\s+[a-z]))/i;
 function subtitleHead(rawName) {
   const i = String(rawName || "").indexOf(":");
-  if (i <= 0) return "";
+  if (i <= 0 || SEPARATE_SERIES.test(String(rawName).slice(i + 1))) return "";
   const head = normalizeVenueName(String(rawName).slice(0, i));
   return head.includes(" ") || head.length >= 8 ? head : "";
 }
@@ -551,10 +554,17 @@ export function compileQualityIndex(settings, extra = {}) {
   // keys at the end, and only where no list entry already has that name.
   const subtitleAliases = new Map();
   const CONFLICT = Symbol("conflict");
+  // Name without its subtitle -> the full names seen with it, in any list. The bundled SJR, h5 and Norwegian indexes have
+  // lost the colon, so they learn from the other lists where a subtitle begins.
+  const subtitled = new Map();
   const noteAlias = (map, name, value) => {
     for (const syn of String(name || "").split("|")) {
       const head = subtitleHead(syn);
       if (!head) continue;
+      const full = normalizeVenueName(syn);
+      if (!subtitled.has(head)) subtitled.set(head, new Set());
+      subtitled.get(head).add(full);
+      if (!map) continue;
       if (!subtitleAliases.has(map)) subtitleAliases.set(map, new Map());
       const pending = subtitleAliases.get(map);
       const v = String(value || "").trim();
@@ -652,7 +662,9 @@ export function compileQualityIndex(settings, extra = {}) {
     const entries = extraImpact instanceof Map ? extraImpact.entries() : Object.entries(extraImpact);
     for (const [name, value] of entries) {
       const n = normalizeVenueName(name);
-      const num = typeof value === "number" ? value : parseFloat(String(value || "").replace(/[^0-9.]/g, ""));
+      // A plain number only: "<0.1", "1-2" and "2024: 5.2" say something else.
+      const text = String(value ?? "").trim();
+      const num = /^\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN;
       if (n && Number.isFinite(num) && num > 0) impact.set(n, num);
     }
   }
@@ -673,15 +685,21 @@ export function compileQualityIndex(settings, extra = {}) {
   // key -> the entry's own title (before the first "|"). The CORE portal searches titles, not the other names a row
   // carries, so the "Check at the source" search asks for this one.
   const coreTitles = new Map();
+  // Every row as the list prints it, those without a letter rank too: they still share an acronym with others.
+  const conferenceRows = { core: [], ccf: [] };
+  // The setting holds the old CORE portal's list and then ICORE2026; the header line repeated in the middle tells them apart.
+  let coreEdition = 0;
   for (const line of parseLines(settings.qualityCoreRanks || "")) {
     const idx = line.lastIndexOf(",");
     if (idx <= 0 || idx >= line.length - 1) continue;
     const name = line.slice(0, idx).trim();
     const rank = line.slice(idx + 1).trim();
+    if (name === "Venue" && rank === "Rank") coreEdition += 1;
+    else if (name && rank) conferenceRows.core.push([name, rank, coreEdition]);
     if (!name || !rank || !VALID_CORE.test(rank)) continue;
     addSynonymsToMap(core, name, rank);
     noteAlias(core, name, rank);
-    const title = name.split("|")[0].trim();
+    const title = cleanListName(name.split("|")[0]);
     for (const syn of name.split("|")) {
       coreTitles.set(normalizeVenueName(syn), title);
       const head = subtitleHead(syn);
@@ -694,6 +712,7 @@ export function compileQualityIndex(settings, extra = {}) {
     if (idx <= 0 || idx >= line.length - 1) continue;
     const name = line.slice(0, idx).trim();
     const rank = line.slice(idx + 1).trim();
+    if (name && rank && name !== "Venue") conferenceRows.ccf.push([name, rank]);
     if (!name || !rank || !VALID_CCF.test(rank)) continue;
     addSynonymsToMap(ccf, name, rank);
     noteAlias(ccf, name, rank);
@@ -733,6 +752,19 @@ export function compileQualityIndex(settings, extra = {}) {
   }
 
   // ERA is a set of titles; the same Map shape lets it share findBestMatchEntry's near-match rules.
+  // Head -> its one full name; dropped where two full names share it, or where both are journals of their own in SJR.
+  const subtitles = new Map(); // head -> its full names
+  const subtitleHeads = new Map(); // full name -> head
+  const pairNames = (head, full) => {
+    if (full === head || subtitleHeads.has(full) || (quartiles.has(head) && quartiles.has(full))) return;
+    subtitleHeads.set(full, head);
+    if (!subtitles.has(head)) subtitles.set(head, []);
+    subtitles.get(head).push(full);
+  };
+  // The register's own table was checked against ISSNs (scripts/build_norwegian_compact.mjs).
+  for (const [full, head] of Object.entries(extra?.subtitleNames || {})) pairNames(head, full);
+  for (const [head, fulls] of subtitled) if (fulls.size === 1) pairNames(head, [...fulls][0]);
+
   const eraMap = new Map();
   for (const entry of era) eraMap.set(entry, "listed");
 
@@ -743,43 +775,33 @@ export function compileQualityIndex(settings, extra = {}) {
       if (own && own.toUpperCase() !== value.toUpperCase()) quartileOverrides.set(key, value.toUpperCase());
     }
   }
-  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, listQuartiles, quartileOverrides, quartileListName: quartileListName(extra.quartilesMeta) };
+  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, conferenceRows, subtitles, subtitleHeads, listQuartiles, quartileOverrides, quartileListName: quartileListName(extra.quartilesMeta) };
 }
 
 
-// Minimum key length when venue "starts with key" so short abbreviations (e.g. "ais") don't match journals like "AIS Transactions on Replication Research"
-const MIN_KEY_LENGTH_FOR_PREFIX_MATCH = 12;
+// ── One journal, several spellings ──────────────────────────────────────────
+// A name is another journal's as soon as it has another word in it ("Applied Physics Research" is not "Applied Physics"),
+// so a complete name is looked up as it stands. What may differ is only what does not name anything: a subtitle, the
+// journal's own acronym, "special issue", an edition mark. Only a name Scholar cut short is looked up by its beginning.
 
-/**
- * findBestMatch, returning the [listKey, value] pair so a badge can say which list entry it came from.
- * Two kinds of near match, because Scholar truncates long venue names and lists add subtitles:
- *  - forward: list entries that extend the venue ("mis quarterly" -> "mis quarterly management information systems").
- *    When several entries extend it and their values differ, the venue is ambiguous ("journal of neuroscience" ->
- *    "...nursing" 52 or "...psychology and economics" 31) and no badge beats a wrong one.
- *  - reverse: the venue extends a list entry (a venue line with extra words); the longest such entry wins.
- * `known` (the SJR title index) holds full journal names. When the venue is one of them, an entry that is another of
- * them is a different journal ("acta orthopaedica belgica" is not "acta orthopaedica"), so it is never a match;
- * nor is a shorter entry inside it (reverse), since a complete title with more words is a different journal.
- * A forward match needs a venue name specific enough to be a truncation: one generic word ("computer", or "ieee"
- * from "Proceedings of the IEEE") would match whatever list entry starts with it.
- */
-// Words that make a venue line a different, lesser venue than the list entry it starts with: "ACM CCS Workshops",
-// "... Companion", "... Doctoral Consortium". A reverse match is never allowed to drop them.
-const COMPANION_WORDS = new Set(["workshop", "workshops", "companion", "consortium", "doctoral", "abstracts", "demo",
-  "demos", "demonstrations", "poster", "posters", "tutorial", "tutorials", "symposium", "student", "industry", "letters",
-  "supplement"]);
-
-// What a reverse match may leave over after the list entry. Allowed: numbers, "special issue", an acronym or short
-// code ("journal of marketing research jmr"), or the acronym and year a conference line repeats before a main-program
-// track ("... neurips 2026 evaluations and datasets track"). Anything else is another title: "management science and
-// engineering" is not "management science", "acm ccs workshops" is not ACM CCS.
-function reverseLeftoverOk(leftover) {
-  const words = leftover.split(" ").filter(Boolean);
-  if (!words.length || words.some((w) => COMPANION_WORDS.has(w))) return false;
-  if (words.every((w) => /^\d+$/.test(w))) return true;
-  if (words[0] === "special" && words[1] === "issue") return true;
-  if (/^[a-z]{2,10}\d{0,2} (?:19|20)\d{2}\b/.test(leftover)) return true;
-  return words.length === 1 && words[0].length <= 8 && !["and", "of", "on", "for", "in", "the"].includes(words[0]);
+const NAME_STOPWORDS = new Set(["of", "the", "and", "in", "on", "for", "a", "an", "to"]);
+/** True when `tail` spells the initials of `name`: "afa" after "annals of functional analysis". */
+function isOwnAcronym(name, tail) {
+  const letters = tail.replace(/ and /g, "").replace(/ /g, "");
+  if (letters.length < 2 || letters.length > 12 || tail.split(" ").length > 4) return false;
+  const words = name.split(" ");
+  const all = words.map((w) => w[0]).join("");
+  const main = words.filter((w) => !NAME_STOPWORDS.has(w)).map((w) => w[0]).join("");
+  // "Proceedings of the" is not part of a key: PNAS is "national academy of sciences ...".
+  if (letters.length >= 4 && letters[0] === "p" && main.startsWith(letters.slice(1))) return true;
+  return letters === all || letters === main || (letters.length >= 4 && (all.endsWith(letters) || main.endsWith(letters)));
+}
+const PERIODICAL = /\b(?:journal|review|quarterly|magazine|forum|bulletin|publication|periodical|newsletter|organ|revista|revue|rivista|zeitschrift|archiv|casopis|tijdschrift)\b/;
+const SUBTITLE_START = /^(?:an?|the|official|devoted|international|journal|quarterly|interdisciplinary|multidisciplinary|bulletin|magazine|revista|revue|rivista|zeitschrift|archiv|casopis|tijdschrift)\b/;
+const EDITION_MARK = /^(?:print|online|print online|print edition|online edition)$/;
+/** True when a list entry reads `name` plus `tail` and is still the journal called `name`. */
+function sameJournalTail(name, tail) {
+  return EDITION_MARK.test(tail) || tail.startsWith("including subseries ") || isOwnAcronym(name, tail) || (SUBTITLE_START.test(tail) && tail.includes(" ") && PERIODICAL.test(tail));
 }
 
 // A forward match (the entry starts with the venue) and a reverse match (the venue starts with the entry) both need the
@@ -808,71 +830,125 @@ function keysSharingFirstWord(map, venue) {
   return index.buckets.get(firstWord(venue)) || [];
 }
 
-function findBestMatchEntry(normalizedVenue, map, known = null, { truncated = false, noReverse = false } = {}) {
-  // A venue Scholar cut short ("Information Systems …") is not that exact title; only longer entries can be it.
-  if (!truncated && map.has(normalizedVenue)) return [normalizedVenue, map.get(normalizedVenue)];
-  // A Korean, Chinese or Japanese name matches exactly or not at all.
-  if (CJK_SCRIPT.test(normalizedVenue)) return null;
-  const venueIsKnownJournal = !truncated && !!known?.has?.(normalizedVenue);
-  // A forward match needs at least two words: one word ("sustainability", "communications") is a whole title of its
-  // own far more often than the cut-off start of a longer one.
-  const venueIsSpecific = normalizedVenue.includes(" ");
-  let forward = null;
-  let forwardAgrees = true;
-  let forwardCount = 0;
-  let reverse = null;
-  for (const key of keysSharingFirstWord(map, normalizedVenue)) {
-    if (!map.has(key)) continue;
-    const value = map.get(key);
-    if (venueIsKnownJournal && known.has(key)) continue;
-    if (key.startsWith(normalizedVenue + " ")) {
-      if (!venueIsSpecific) continue;
-      forwardCount += 1;
-      if (!forward) forward = [key, value];
-      else if (String(forward[1]) !== String(value)) forwardAgrees = false;
-      else if (key.length < forward[0].length) forward = [key, value];
-    } else if (!truncated && !noReverse && !venueIsKnownJournal && normalizedVenue.startsWith(key + " ")) {
-      // Require key to be multi-word or long enough so "ais" doesn't match "ais transactions on replication research" (journal)
-      if ((key.length >= MIN_KEY_LENGTH_FOR_PREFIX_MATCH || key.includes(" ")) && (!reverse || key.length > reverse[0].length)
-        && reverseLeftoverOk(normalizedVenue.slice(key.length + 1))) {
-        reverse = [key, value];
-      }
-    }
+/** The keys under which a list may hold the venue whose key is `v`, most literal first. */
+function namesOf(v, venue, qIndex) {
+  const names = [v];
+  const add = (n) => { if (n && !names.includes(n)) names.push(n); };
+  add(venue ? legacyVenueKey(venue) : "");
+  for (const n of [...names]) {
+    qIndex?.subtitles?.get(n)?.forEach(add);
+    add(qIndex?.subtitleHeads?.get(n));
   }
-  if (forward && forwardAgrees) return [forward[0], forward[1], forwardCount];
-  return reverse;
+  if (CJK_SCRIPT.test(v) || qIndex?.quartiles?.has?.(v)) return names;
+  const special = v.indexOf(" special issue");
+  if (special > 0) add(v.slice(0, special));
+  const words = v.split(" ");
+  for (let n = 1; n <= 2 && words.length - n >= 2; n++) {
+    const head = words.slice(0, -n).join(" ");
+    if (isOwnAcronym(head, words.slice(-n).join(" "))) add(head);
+  }
+  return names;
 }
 
 /**
- * Badge for the user's own venue list, or null. `custom` is { name, map } where `map` is
- * normalised venue to label. Exact match first, then the same prefix match the built-in
- * lists use. Kept out of compileQualityIndex so editing the list never invalidates its cache.
+ * The [key, value] a list holds for a complete venue name, or null: one of its spellings exactly, else the one entry that
+ * adds only a subtitle or the journal's acronym to it. `known` (the SJR titles) are journals of their own, so when the
+ * venue is one of them, another of them never stands in for it. Entries that disagree give nothing.
  */
-// Scholar marks a cut-off venue with "…" (or "..."). One at the start means the name's head is missing.
+function findEntry(names, map, known = null) {
+  if (!map?.size) return null;
+  for (const n of names) if (map.has(n)) return [n, map.get(n), 1];
+  const v = names[0];
+  if (CJK_SCRIPT.test(v) || !v.includes(" ")) return null;
+  const venueIsKnown = !!known?.has?.(v);
+  let found = null;
+  let count = 0;
+  for (const key of keysSharingFirstWord(map, v)) {
+    if (!key.startsWith(v + " ") || (venueIsKnown && known.has(key)) || !map.has(key)) continue;
+    if (!sameJournalTail(v, key.slice(v.length + 1))) continue;
+    const value = map.get(key);
+    count += 1;
+    if (found && JSON.stringify(found[1]) !== JSON.stringify(value)) return null;
+    if (!found || key.length < found[0].length) found = [key, value];
+  }
+  return found && [found[0], found[1], count];
+}
+
+// Scholar marks a cut-off venue with "…" (or "...").
 const ELLIPSIS = /…|\.\.\./;
 function isTruncatedVenue(venue) {
   return ELLIPSIS.test(String(venue || ""));
 }
 
-function cutNameIsAmbiguous(v, known) {
-  if (!known?.keys) return false;
-  let n = 0;
-  for (const key of keysSharingFirstWord(known, v)) if (key === v || key.startsWith(v + " ")) if (++n > 1) return true;
-  return false;
+/**
+ * The full name behind one Scholar cut short at its end, or "". Every list is searched for names that begin with what is
+ * left ("Information Systems …" could be Research, Journal or Frontiers), and only a single journal counts: agreeing
+ * ranks would still name the wrong one. A name cut at its start or in the middle says too little.
+ */
+function completeCutName(venue, maps, heads = null) {
+  const m = String(venue || "").match(/^([^…]*?)(\s*)(?:…|\.\.\.)\s*$/);
+  if (!m || ELLIPSIS.test(m[1])) return "";
+  const v = normalizeVenueName(m[1]);
+  // One word is a whole title far more often than the start of a longer one.
+  if (!v.includes(" ") || CJK_SCRIPT.test(v)) return "";
+  const start = m[2] ? v + " " : v;
+  let name = "";
+  const hits = new Set();
+  for (const map of maps) {
+    if (!map?.size) continue;
+    for (const key of keysSharingFirstWord(map, v)) if (key.length > v.length && key.startsWith(start)) hits.add(key);
+  }
+  // Subtitles of one journal ("MIS Quarterly: Management Information Systems", "... Systems Research Center").
+  const journals = new Set([...hits].map((key) => heads?.get(key) || key));
+  if (journals.size === 1) return [...journals][0];
+  for (const key of [...hits].sort((a, b) => a.length - b.length)) {
+    if (!name) name = key;
+    else if (!key.startsWith(name + " ") || !sameJournalTail(name, key.slice(name.length + 1))) return "";
+  }
+  return name;
 }
+const listMaps = (q) => (q ? [q.quartiles, q.abdc, q.abs, q.vhb, q.fnege, q.ft50, q.utd24, q.impact, q.eraMap, q.norwegian, q.h5, q.core, q.ccf, q.jcr] : []);
 
-export function customBadgeForVenue(venue, custom) {
+/**
+ * Badge for the user's own venue list, or null. `custom` is { name, map } where `map` is normalised venue to label. The
+ * same rules as the built-in lists; `qIndex`, when given, tells which other journals a cut-off name could be. Kept out
+ * of compileQualityIndex so editing the list never invalidates its cache.
+ */
+export function customBadgeForVenue(venue, custom, qIndex = null) {
   if (!custom || !custom.map || !custom.map.size) return null;
   const v = normalizeVenueName(venue);
   if (!v) return null;
-  // Exact, or a list entry that the venue is the cut-off start of; never a shorter entry inside a longer venue
-  // ("Journal of Marketing" on the list is not "Journal of Marketing Research"). A near match says so on hover.
-  const entry = findBestMatchEntry(v, custom.map, null, { truncated: isTruncatedVenue(venue), noReverse: true });
+  const full = isTruncatedVenue(venue) ? completeCutName(venue, [custom.map, ...listMaps(qIndex)], qIndex?.subtitleHeads) : v;
+  if (!full) return null;
+  const entry = findEntry(full === v ? namesOf(v, venue, qIndex) : namesOf(full, "", qIndex), custom.map, qIndex?.quartiles);
   if (!entry) return null;
   const metadata = { system: `Your list: ${custom.name || "My list"}`, listName: custom.name || "My list",
     venueShown: String(venue || "").replace(/\s+/g, " ").trim(), venueMatched: entry[0] };
   if (entry[0] !== v) Object.assign(metadata, { nearMatch: entry[0], nearMatchCount: entry[2] || 1, venueRead: v });
   return { kind: "custom", text: String(entry[1]), metadata };
+}
+
+// Conference entries of a list, indexed on first use (see conference-match.js). A list without its own rows (h5, the
+// Norwegian register) gives those of its names that read like a conference.
+const CONFERENCE_INDEX = new WeakMap();
+const SHARED_ACRONYMS = new WeakMap();
+function acronymsShared(qIndex) {
+  let hit = SHARED_ACRONYMS.get(qIndex);
+  if (!hit) {
+    hit = sharedAcronyms(conferenceIndex(qIndex.core, qIndex.conferenceRows?.core), conferenceIndex(qIndex.ccf, qIndex.conferenceRows?.ccf));
+    SHARED_ACRONYMS.set(qIndex, hit);
+  }
+  return hit;
+}
+function conferenceIndex(map, rows, acronyms) {
+  if (!map) return null;
+  let hit = CONFERENCE_INDEX.get(map);
+  if (!hit || hit.size !== map.size) {
+    const index = buildConferenceIndex(rows?.length ? rows : [...map].filter(([k]) => looksLikeConference(k)), { knownAcronyms: acronyms });
+    hit = { size: map.size, index };
+    CONFERENCE_INDEX.set(map, hit);
+  }
+  return hit.index;
 }
 
 // Pre-print server identifiers; display label used for badge. Checked against raw venue string (case-insensitive).
@@ -942,28 +1018,40 @@ function getFindingsBadge(venue) {
 }
 
 export function qualityBadgesForVenue(venue, qIndex) {
-  const v = normalizeVenueName(venue);
+  venue = String(venue || "").replace(/\s+/g, " ");
+  const v = venue.length > MAX_VENUE ? "" : normalizeVenueName(venue);
   if (!v) return [];
 
   const badges = [];
   let impactBadge = null;
-  // Badge kind -> the list entry a prefix (not exact) match landed on, shown on hover so a wrong match is visible.
+  // Badge kind -> the list entry a badge came from when its name is not the venue's own, shown on hover.
   const nearMatch = {};
-  // "Information Systems …" is the start of a longer name, not the journal Information Systems: no exact matches,
-  // only list entries that begin with it. "… Science" has lost its head, so no list badge at all.
   const truncated = isTruncatedVenue(venue);
-  // A cut name that several journals start with ("Information Systems …": Information Systems Journal, ... Research,
-  // ... Frontiers) could be any of them, even when one list holds only one of them. Then no list badge.
-  const headCut = /^\s*(?:…|\.\.\.)/.test(String(venue || "")) || (truncated && cutNameIsAmbiguous(v, qIndex.quartiles))
-    || !!qIndex.ambiguousTitles?.has?.(v);
-  const exact = (map) => (truncated ? undefined : map?.get?.(v));
-  const venueIsKnownTitle = !truncated && !!qIndex.quartiles?.has?.(v);
-  const fuzzy = (kind, map) => {
-    if (headCut) return null;
-    const entry = findBestMatchEntry(v, map, qIndex.quartiles, { truncated });
+  const isConferenceName = looksLikeConference(venue);
+  // The journal this is. For a cut-off name, the only journal in any list that it can be the start of, or "".
+  // A cut conference name gives nothing: "... Computer Vision and Pattern …" can go on with "Recognition Workshops", and
+  // many of the papers under such a name are workshop papers.
+  let full = !truncated ? v : completeCutName(venue, listMaps(qIndex), qIndex.subtitleHeads);
+  if (truncated && looksLikeConference(full) && !qIndex.quartiles?.has?.(full)) full = "";
+  const names = !full ? [] : namesOf(full, truncated ? "" : venue, qIndex);
+  const venueIsKnownTitle = !truncated && names.some((n) => qIndex.quartiles?.has?.(n));
+  // MDPI's "Applied Sciences" and the smaller journal of that name: only a list that has exactly this name.
+  const ambiguous = !!qIndex.ambiguousTitles?.has?.(v);
+  const find = (kind, map) => {
+    if (!full || !map) return null;
+    const entry = ambiguous ? (map.has(v) ? [v, map.get(v), 1] : null) : findEntry(names, map, qIndex.quartiles);
     if (!entry) return null;
-    if (entry[0] !== v) nearMatch[kind] = { key: entry[0], count: entry[2] || 1 };
+    if (entry[0] !== v) nearMatch[kind] = { key: entry[0], count: entry[2] || 1, vetted: !truncated };
     return entry[1];
+  };
+  const findConference = (kind, map, rows, acronyms) => {
+    if (!map || truncated) return null;
+    const index = conferenceIndex(map, rows, acronyms);
+    const entry = matchConference(venue, index, acronymsShared(qIndex)) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index, acronymsShared(qIndex)) : null);
+    if (!entry) return null;
+    const key = normalizeVenueName(entry.title);
+    if (key !== v) nearMatch[kind] = { key, count: 1, vetted: !entry.assumed };
+    return { rank: entry.rank, title: entry.title };
   };
 
   // Pre-print badge first so it's clearly visible
@@ -973,35 +1061,28 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const findings = getFindingsBadge(venue);
   if (findings) badges.push(findings);
 
-  // Try exact match first, then fuzzy match for ABDC
-  let abdc = exact(qIndex.abdc);
-  if (!abdc) {
-    abdc = fuzzy("abdc", qIndex.abdc);
-  }
+  const abdc = find("abdc", qIndex.abdc);
   const VALID_ABDC = /^A\*?$|^[BCD]$/i;
   if (abdc && VALID_ABDC.test(String(abdc).trim())) {
     const r = String(abdc).trim().toUpperCase();
     badges.push({ kind: "abdc", text: `ABDC ${r}`, metadata: { rank: r, system: listWithEdition("abdc") } });
   }
 
-  let vhb = exact(qIndex.vhb);
-  if (!vhb && qIndex.vhb) vhb = fuzzy("vhb", qIndex.vhb);
+  const vhb = find("vhb", qIndex.vhb);
   const VALID_VHB = /^A\+?$|^[BCDE]$/i;
   if (vhb && VALID_VHB.test(String(vhb).trim())) {
     const r = String(vhb).trim().toUpperCase().replace("*", "+");
     badges.push({ kind: "vhb", text: `VHB ${r}`, metadata: { rank: r, system: listWithEdition("vhb") } });
   }
 
-  let fnege = exact(qIndex.fnege);
-  if (!fnege && qIndex.fnege) fnege = fuzzy("fnege", qIndex.fnege);
+  const fnege = find("fnege", qIndex.fnege);
   const VALID_FNEGE = /^1\*?$|^[234]$/i;
   if (fnege && VALID_FNEGE.test(String(fnege).trim())) {
     const r = String(fnege).trim().replace(/\s+/g, "");
     badges.push({ kind: "fnege", text: `FNEGE ${r}`, metadata: { rank: r, system: "FNEGE 2025 (via Harzing JQL 72)" } });
   }
 
-  let abs = exact(qIndex.abs);
-  if (!abs && qIndex.abs) abs = fuzzy("abs", qIndex.abs);
+  const abs = find("abs", qIndex.abs);
   const VALID_ABS = /^4\*?$|^[1234]$/i;
   if (abs && VALID_ABS.test(String(abs).trim())) {
     const r = String(abs).trim();
@@ -1009,7 +1090,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
   }
 
   const VALID_QUARTILE = /^Q[1-4]$/i;
-  const jcr = exact(qIndex.jcr) || null;
+  const jcr = truncated ? null : find("jcr", qIndex.jcr);
   if (jcr) {
     if (jcr.jifQ && VALID_QUARTILE.test(String(jcr.jifQ))) badges.push({ kind: "jcr", text: `JIF ${String(jcr.jifQ).toUpperCase()}`, metadata: { quartile: jcr.jifQ, system: "JCR Journal Impact Factor", jif: jcr.jif, jcrData: jcr } });
     if (jcr.jciQ && VALID_QUARTILE.test(String(jcr.jciQ))) badges.push({ kind: "jcr", text: `JCI ${String(jcr.jciQ).toUpperCase()}`, metadata: { quartile: jcr.jciQ, system: "JCR Journal Citation Indicator", jci: jcr.jci, jcrData: jcr } });
@@ -1018,83 +1099,40 @@ export function qualityBadgesForVenue(venue, qIndex) {
       badges.push({ kind: "jcr", text: `5Y ${String(jcr.fiveYJifQ).toUpperCase()}`, metadata: { quartile: jcr.fiveYJifQ, system: "JCR 5-Year Impact Factor", fiveYJif: jcr.fiveYJif, jcrData: jcr } });
   }
 
-  let impact = exact(qIndex.impact);
-  if (impact == null && qIndex.impact) impact = fuzzy("if", qIndex.impact);
-  const impactNum = typeof impact === "number" ? impact : parseFloat(String(impact || "").replace(/[^0-9.]/g, ""));
+  const impact = find("if", qIndex.impact);
+  // A plain number only: "1-2" and "2024: 5.1" are not one.
+  const impactNum = typeof impact === "number" ? impact : /^\s*\d+(?:\.\d+)?\s*$/.test(String(impact || "")) ? Number(impact) : NaN;
   if (Number.isFinite(impactNum) && impactNum > 0) {
-    const display = impactNum.toFixed(1);
+    const display = impactNum < 0.05 ? "<0.1" : impactNum.toFixed(1);
     impactBadge = { kind: "if", text: `IF ${display}`, metadata: { impact: impactNum, system: listWithEdition("if") } };
   }
 
-  // Resolve CORE and CCF first so we can treat venue as conference when present.
-  // ICIS first: the bare acronym "icis" is also another, C-ranked conference in the CORE portal list.
-  // TREOs ("Technology, Research, Education, and Opinion") are ICIS's own separate,
-  // non-archival 1-2 page extended-abstract track -- not the peer-reviewed main
-  // proceedings the CORE A* rank below describes, e.g. "ICIS 2025 TREOS, 98". Workshops and the
-  // doctoral consortium are not the main proceedings either.
-  const companionTrack = /\b(?:treos?|workshops?|doctoral|consortium)\b/.test(v);
-  let core = null;
-  // The list entry an alias rule matched, so the popover can say which entry it was ("icis 2024" -> the ICIS entry).
-  let coreAliasKey = null;
-  const coreAlias = (key) => { const r = qIndex.core.get(key); if (r) coreAliasKey = key; return r; };
-  if ((v.startsWith("icis ") || v === "icis") && !companionTrack) {
-    core = coreAlias("international conference on information systems");
-  }
-  if (!core) core = exact(qIndex.core);
-  // "42nd International Conference on Information Systems (ICIS), 1-8" → ICIS (avoid matching ISD/other "International Conference on Information Systems *")
-  if (!core && v.startsWith("international conference on information systems") && (v === "international conference on information systems" || v.includes(" icis"))) {
-    core = coreAlias("international conference on information systems");
-  }
-  if (!core && v.startsWith("americas") && v.includes("conference on information systems") && !companionTrack) {
-    core = coreAlias("americas conference on information systems");
-  }
-  if (!core && v.startsWith("hawaii international conference on system sciences") && !companionTrack) {
-    core = coreAlias("hawaii international conference on system sciences");
-  }
-  if (!core) {
-    core = fuzzy("core", qIndex.core);
-  }
-  let ccf = exact(qIndex.ccf) || (qIndex.ccf ? fuzzy("ccf", qIndex.ccf) : null);
-  const exactQuartile = exact(qIndex.quartiles);
-  // Known journal (exact quartile match): don't show CORE/CCF. CORE/CCF are for conferences; a journal can falsely match when a conference name starts with the journal name (e.g. "Information Systems Research" matching "Information Systems Research Seminar in Scandinavia").
-  if (exactQuartile) {
-    core = null;
-    ccf = null;
-  }
-  const isConference = !!(core || ccf);
+  // CORE and CCF rank conferences: matched on the conference's own rules, never by the start of a name. A workshop, a
+  // companion volume, a TREO or a doctoral consortium has a word more than the conference, and so is not it.
+  // A journal in SJR shows neither.
+  const isJournal = venueIsKnownTitle && !isConferenceName;
+  const coreEntry = isJournal ? null : findConference("core", qIndex.core, qIndex.conferenceRows?.core);
+  let ccfEntry = isJournal ? null : findConference("ccf", qIndex.ccf, qIndex.conferenceRows?.ccf);
+  // CCF also ranks 100 or so journals ("ACM Transactions on Information Systems"): those by their exact name.
+  if (isJournal && qIndex.ccf?.has?.(v)) ccfEntry = { rank: qIndex.ccf.get(v), title: v };
+  const core = coreEntry?.rank;
+  const ccf = ccfEntry?.rank;
+  const isConference = !isJournal && !!(coreEntry || ccfEntry);
 
-  // Quartiles (SJR) are for journals. Skip quartiles when venue is a known conference to avoid false Q1.
-  // Don't apply quartile prefix match when venue looks like a workshop (e.g. "IEEE Security and Privacy Workshops" must not match journal "IEEE Security and Privacy").
-  const looksLikeWorkshop = /\bworkshops?\b/.test(v);
-  if (exactQuartile || !isConference) {
-    const q = exactQuartile || (looksLikeWorkshop ? null : fuzzy("quartile", qIndex.quartiles));
+  // SJR also has some proceedings, under exactly their own name.
+  {
+    const q = isConference && !venueIsKnownTitle ? null : find("quartile", qIndex.quartiles);
     if (q && VALID_QUARTILE.test(String(q))) badges.push({ kind: "quartile", text: String(q).toUpperCase(), metadata: { quartile: q, system: `${qIndex.quartileListName || listWithEdition("quartile")}, best quartile across the journal's subject categories` } });
   }
 
-  // For sets (ft50, utd24), check exact match and prefix matches
-  // FT50 and UTD24: exact match, or a list entry that starts with the venue (a truncated Scholar venue line such as
-  // "Production and Operations" for "Production and Operations Management"). Never the reverse: "Journal of Marketing
-  // Analytics" is not "Journal of Marketing". A full SCImago title is a journal of its own, so it matches only exactly
-  // ("Information Systems", Elsevier, is not "Information Systems Research"), and a forward match needs a venue
-  // specific enough to be a truncation, as in findBestMatchEntry ("management" alone is not "Management Science").
-  const topListMatch = (set) => {
-    if (headCut) return null;
-    if (!truncated && set.has(v)) return v;
-    if (venueIsKnownTitle) return null;
-    if (!v.includes(" ")) return null;
-    for (const entry of set) if (entry.startsWith(v + " ")) return entry;
-    return null;
+  const topList = (kind, set) => {
+    if (!set?.size || !full) return false;
+    const entry = names.find((n) => set.has(n));
+    if (entry && entry !== v) nearMatch[kind] = { key: entry, count: 1, vetted: !truncated };
+    return !!entry;
   };
-  const ft50Entry = topListMatch(qIndex.ft50);
-  if (ft50Entry) {
-    if (ft50Entry !== v) nearMatch.ft50 = { key: ft50Entry, count: 1 };
-    badges.push({ kind: "ft50", text: "FT50", metadata: { system: "Financial Times 50 Top Research Journals" } });
-  }
-  const utd24Entry = topListMatch(qIndex.utd24);
-  if (utd24Entry) {
-    if (utd24Entry !== v) nearMatch.utd24 = { key: utd24Entry, count: 1 };
-    badges.push({ kind: "utd24", text: "UTD24", metadata: { system: "UT Dallas Top 100 Business School Research Rankings" } });
-  }
+  if (topList("ft50", qIndex.ft50)) badges.push({ kind: "ft50", text: "FT50", metadata: { system: "Financial Times 50 Top Research Journals" } });
+  if (topList("utd24", qIndex.utd24)) badges.push({ kind: "utd24", text: "UTD24", metadata: { system: "UT Dallas Top 100 Business School Research Rankings" } });
 
   const VALID_CORE = /^A\*?$|^[ABC]$/i;
   const VALID_CCF = /^[ABC]$/i;
@@ -1103,16 +1141,17 @@ export function qualityBadgesForVenue(venue, qIndex) {
 
   // ERA's ~26,000 titles include many short generic ones ("Findings", "Analysis"); findBestMatchEntry's guards keep
   // "Findings of the Conference on Empirical Methods..." (ACL's Findings track) off the unrelated journal "Findings".
-  if ((!truncated && qIndex.era?.has?.(v)) || (qIndex.eraMap && fuzzy("era", qIndex.eraMap))) {
+  if (find("era", qIndex.eraMap)) {
     badges.push({ kind: "era", text: "ERA 2023", metadata: { system: listWithEdition("era") } });
   }
 
-  let norLevel = exact(qIndex.norwegian);
-  if (norLevel == null && qIndex.norwegian) norLevel = fuzzy("norwegian", qIndex.norwegian);
+  const conferenceAcronyms = isConferenceName ? conferenceIndex(qIndex.core, qIndex.conferenceRows?.core)?.byAcronym : null;
+  const inList = (kind, map) => find(kind, map) ?? (isConferenceName ? findConference(kind, map, null, conferenceAcronyms)?.rank : null);
+  const norLevel = inList("norwegian", qIndex.norwegian);
   if (norLevel === "1" || norLevel === "2") badges.push({ kind: "norwegian", text: `Level ${norLevel}`, metadata: { level: norLevel, system: "Norwegian Register for Scientific Journals" } });
 
-  let h5Val = exact(qIndex.h5);
-  if (h5Val == null && qIndex.h5) h5Val = fuzzy("h5", qIndex.h5);
+  // The conference first: some of its names in this list carry another count (see the smaller number in conference-match.js).
+  const h5Val = (isConferenceName ? findConference("h5", qIndex.h5, null, conferenceAcronyms)?.rank : null) || find("h5", qIndex.h5);
   if (typeof h5Val === "number" && h5Val > 0) {
     badges.push({ kind: "h5", text: `h5: ${h5Val}`, metadata: { h5: h5Val, system: `Google Scholar Metrics ${editionText("h5")}, 5-year h-index` } });
   }
@@ -1123,18 +1162,17 @@ export function qualityBadgesForVenue(venue, qIndex) {
     // What Scholar showed and which list entry it matched, for the popover's "Scholar shows" / "Matched in the list".
     if (b.metadata && BADGE_SOURCE_BY_KIND[b.kind]) {
       b.metadata.venueShown = venueShown;
-      b.metadata.venueMatched = nearMatch[b.kind]?.key || (b.kind === "core" && coreAliasKey) || v;
+      b.metadata.venueMatched = nearMatch[b.kind]?.key || v;
       const listed = b.kind === "quartile" && qIndex.quartileOverrides?.get(b.metadata.venueMatched);
       if (listed) {
         // The value is the reader's: do not credit SCImago with it.
         Object.assign(b.metadata, { userCorrected: true, listQuartile: listed, system: `Your correction: ${b.text}. SCImago Journal Rank lists ${listed}` });
       }
-      if (b.kind === "core") b.metadata.listTitle = qIndex.coreTitles?.get(b.metadata.venueMatched) || "";
+      if (b.kind === "core") b.metadata.listTitle = coreEntry?.title || "";
     }
     if (nearMatch[b.kind] && b.metadata) {
-      // Vetted: the venue is a full SCImago title, so findBestMatchEntry has already ruled out every other known
-      // journal; what is left is the same title with a subtitle or acronym ("journal of social issues jsi").
-      Object.assign(b.metadata, { nearMatch: nearMatch[b.kind].key, nearMatchCount: nearMatch[b.kind].count, venueRead: v, nearMatchVetted: venueIsKnownTitle });
+      // Vetted: the whole name was read and is this entry's, under another spelling. Not vetted: Scholar cut the name.
+      Object.assign(b.metadata, { nearMatch: nearMatch[b.kind].key, nearMatchCount: nearMatch[b.kind].count, venueRead: v, nearMatchVetted: nearMatch[b.kind].vetted });
     }
   }
   return badges;
@@ -1161,10 +1199,10 @@ export const LIST_EDITIONS = {
   // The bundled CCF file has no year or edition in it, and scripts/parse_ccf_mhtml.py does not record one.
   ccf: { label: "China Computer Federation (CCF) recommended venues", edition: null, source: "CCF recommended conference list, parsed from saved CCF pages (scripts/parse_ccf_mhtml.py)" },
   era: { label: "Excellence in Research for Australia (ERA) journal list", edition: "2023", source: "ERA 2023 journal list workbook (scripts/convert_era_xlsx_to_txt.py)" },
-  // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.js does not record one.
+  // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.mjs does not record one.
   // data.go.kr file 3049043, dated 25 August 2025 (scripts/build_kci.py).
   kci: { label: "KCI journal list (National Research Foundation of Korea)", edition: "25 August 2025", source: "National Research Foundation of Korea, KCI journal information (data.go.kr)", sourceUrl: "https://www.data.go.kr/data/3049043/fileData.do" },
-  norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.js)", sourceUrl: "https://kanalregister.hkdir.no/" },
+  norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.mjs)", sourceUrl: "https://kanalregister.hkdir.no/" },
   h5: { label: "Google Scholar Metrics, 5-year h-index", edition: "2025", source: "Google Scholar Metrics pages (scripts/scrape_scholar_h5.py)" },
   if: { label: "Journal Impact Factor", edition: "2024", source: "JIF 2024 column of the bundled journal_impact_2024.csv.gz" },
 };

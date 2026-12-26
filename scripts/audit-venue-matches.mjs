@@ -22,7 +22,8 @@ const absIndex = new Map(D("abs2024.csv").split(/\r?\n/).map((l) => {
   return [l.slice(0, i).replace(/^"|"$/g, ""), l.slice(i + 1).trim()];
 }).filter(([n, r]) => n && r));
 const eraSet = new Set(D("era2023.txt").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map(q.normalizeVenueName).filter(Boolean));
-const norwegianMap = new Map(Object.entries(JSON.parse(D("norwegian_compact.json"))).filter(([, lv]) => lv === "1" || lv === "2"));
+const norwegian = JSON.parse(D("norwegian_compact.json"));
+const norwegianMap = new Map(Object.entries(norwegian).filter(([, lv]) => lv === "1" || lv === "2"));
 // Parsed as data-loader.js loadImpactIndex does: the value is after the last comma, names may be quoted.
 const impactIndex = new Map(D("journal_impact_2024.csv").split(/\r?\n/).slice(1).map((l) => {
   const i = l.lastIndexOf(",");
@@ -33,7 +34,7 @@ const idx = q.compileQualityIndex({
   qualityFt50List: D("ft50.txt"), qualityUtd24List: D("utd24.txt"), qualityCcfRanks: D("ccf_ranks.csv"),
   // sw.js loads both CORE files into one setting.
   qualityCoreRanks: D("core_portal_ranks.csv") + "\n" + D("core_icore2026.csv"),
-}, { h5Index, absIndex, quartilesIndex: sjr, eraSet, norwegianMap, impactIndex });
+}, { h5Index, absIndex, quartilesIndex: sjr, eraSet, norwegianMap, subtitleNames: norwegian["#names"], impactIndex });
 const titles = new Set(Object.keys(sjr));
 const wrong = [];
 const close = {};

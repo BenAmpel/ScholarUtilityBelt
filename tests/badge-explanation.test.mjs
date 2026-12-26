@@ -75,13 +75,13 @@ describe("badge popover: list, edition, subject category, venue shown vs matched
     assert.equal(byField.venueShown, SCHOLAR_VENUE);
   });
 
-  it("a prefix match shows the different list entry it landed on", () => {
-    const ft = qualityBadgesForVenue("MIS Quarterly", compileQualityIndex({ qualityFt50List: "MIS Quarterly Executive\n" }))
+  it("a cut name shows the list entry it stands for", () => {
+    const ft = qualityBadgesForVenue("Production and Operations …", compileQualityIndex({ qualityFt50List: "Production and Operations Management\n" }))
       .find((b) => b.kind === "ft50");
     assert.ok(ft);
     const info = explainBadge(ft);
-    assert.equal(info.venueShown, "MIS Quarterly");
-    assert.equal(info.venueMatched, "mis quarterly executive");
+    assert.equal(info.venueShown, "Production and Operations …");
+    assert.equal(info.venueMatched, "production and operations management");
     assert.equal(info.category.startsWith("Not applicable"), true);
   });
 

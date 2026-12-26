@@ -195,6 +195,7 @@
         "dist/common/badge-prefs.js",
         "dist/common/bibtex.js",
         "dist/common/claim-signals.js",
+        "dist/common/conference-match.js",
         "dist/common/coverage-check.js",
         "dist/common/custom-venues.js",
         "dist/common/entitlement.js",

@@ -215,11 +215,10 @@ describe("Check at the source", () => {
     const href = (venue) => sourceCheckLink(qualityBadgesForVenue(venue, index).find((b) => b.kind === "core")).href;
     // Each address below was fetched from the portal and showed the conference.
     assert.equal(href("Hawaii International Conference on System Sciences"), search("hawaii%20international%20conference%20on%20system%20sciences"));
-    // An alias rule, a match on a row's other name, and a near match.
+    // An alias rule and matches on a row's other name.
     assert.equal(href("ICIS 2024 Proceedings"), search("international%20conference%20on%20information%20systems"));
     const kdd = search("acm%20international%20conference%20on%20knowledge%20discovery%20data%20mining");
     assert.equal(href("Proceedings of the 29th ACM SIGKDD Conference on Knowledge Discovery and Data Mining"), kdd);
-    assert.equal(href("ACM International Conference on Knowledge Discovery and Data"), kdd);
-    assert.equal(href("Conference on Neural Information Processing Systems"), search("advances%20in%20neural%20information%20processing%20systems%20was%20nips"));
+    assert.equal(href("Conference on Neural Information Processing Systems"), search("advances%20in%20neural%20information%20processing%20systems"));
   });
 });

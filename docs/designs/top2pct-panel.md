@@ -292,8 +292,8 @@ installed Chrome and Firefox extension. The store zip barely changes, because zi
     asserts them. The dead `norwegian_register.csv` fallback (the file never ships) is removed.
 *   **Tests, scripts, docs**: `tests/sw-quartiles-refresh.test.mjs` gunzips the bundled quartiles;
     `scripts/audit-venue-matches.mjs` reads `<name>.gz` when it exists; the four writer scripts
-    (`convert_era_xlsx_to_txt.py`, `build_scimago_quartiles.py`, `build_norwegian_compact.js`,
-    `build_venue_h5_from_orderer.js`) write `.gz` directly with a fixed mtime; `README.md` names the new files.
+    (`convert_era_xlsx_to_txt.py`, `build_scimago_quartiles.py`, `build_norwegian_compact.mjs`,
+    `build_venue_h5_from_orderer.mjs`) write `.gz` directly with a fixed mtime; `README.md` names the new files.
 *   **Module wiring**: `dist/common/gzip-fetch.js` has a build entry, an ESLint module entry and a
     `web_accessible_resources` entry (the import-graph test requires it).
 *   **Size budget**: `scripts/size-budget.json` holds `{chrome, firefox, edge: {maxBytes}}`; the end of

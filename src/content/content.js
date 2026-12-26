@@ -56,6 +56,7 @@
   let extractVenueFromAuthorsVenue;
   let isPreprintVenue;
   let normalizeVenueName;
+  let legacyVenueKey;
   let normalizeVhbRank;
   let qualityBadgesForVenue;
   let customBadgeForVenue;
@@ -253,6 +254,7 @@
       extractVenueFromAuthorsVenue,
       isPreprintVenue,
       normalizeVenueName,
+      legacyVenueKey,
       normalizeVhbRank,
       qualityBadgesForVenue,
       makeBadgePopoverAccessible,
@@ -3732,7 +3734,8 @@
     if (authorsRe && authorsRe.test(paper.authorsVenue || "")) return true;
     if (state?.hiddenPapers?.has(paper.key)) return true;
     const venueNorm = normalizeVenueName(paper.venue);
-    if (venueNorm && state?.hiddenVenues?.has(venueNorm)) return true;
+    // A venue hidden before accents were folded is stored under its older key.
+    if (venueNorm && state?.hiddenVenues?.size && (state.hiddenVenues.has(venueNorm) || state.hiddenVenues.has(legacyVenueKey(paper.venue)))) return true;
     const authorsPart = (paper.authorsVenue || "").split(/\s*[-–—]\s*/)[0] || "";
     const authors = authorsPart.split(/\s*,\s*|\s+and\s+/i).map((a) => a.trim()).filter(Boolean);
     for (const a of authors) {
@@ -4709,7 +4712,7 @@
       }
       const kciBadge = kciBadgeForVenue(venueKey, state.kciIndex);
       if (kciBadge) rawBadges = [...rawBadges, kciBadge];
-      const customBadge = customBadgeForVenue(venueKey, state.customVenue);
+      const customBadge = customBadgeForVenue(venueKey, state.customVenue, state.qIndex);
       if (customBadge) rawBadges = [customBadge, ...rawBadges];
     }
     const allowedKinds = state.settings.qualityBadgeKinds;
@@ -6127,6 +6130,7 @@
         eraSet: eraNorwegian.eraSet,
         absIndex: eraNorwegian.absIndex,
         norwegianMap: eraNorwegian.norwegianMap,
+        subtitleNames: eraNorwegian.subtitleNames,
         h5Index
       });
       // Do not keep an index built while a bundled list failed to load: the next render rebuilds it with the list.
