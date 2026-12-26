@@ -1,6 +1,6 @@
 // Venue quality index helpers.
 // Everything here is local-only; no network calls.
-import { buildConferenceIndex, cleanListName, foldLatin, looksLikeConference, matchAcronym, matchConference, MAX_VENUE, SEPARATE_VOLUME } from "./conference-match.js";
+import { buildConferenceIndex, cleanListName, foldLatin, looksLikeConference, matchAcronym, matchConference, sharedAcronyms, MAX_VENUE, SEPARATE_VOLUME } from "./conference-match.js";
 
 // Big annual CS/ML conferences (NeurIPS, ICML-style "Nth Annual Conference on X")
 // spell the ordinal out in their official proceedings title instead of using a
@@ -922,6 +922,15 @@ export function customBadgeForVenue(venue, custom, qIndex = null) {
 // Conference entries of a list, indexed on first use (see conference-match.js). A list without its own rows (h5, the
 // Norwegian register) gives those of its names that read like a conference.
 const CONFERENCE_INDEX = new WeakMap();
+const SHARED_ACRONYMS = new WeakMap();
+function acronymsShared(qIndex) {
+  let hit = SHARED_ACRONYMS.get(qIndex);
+  if (!hit) {
+    hit = sharedAcronyms(conferenceIndex(qIndex.core, qIndex.conferenceRows?.core), conferenceIndex(qIndex.ccf, qIndex.conferenceRows?.ccf));
+    SHARED_ACRONYMS.set(qIndex, hit);
+  }
+  return hit;
+}
 function conferenceIndex(map, rows, acronyms) {
   if (!map) return null;
   let hit = CONFERENCE_INDEX.get(map);
@@ -1029,7 +1038,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const findConference = (kind, map, rows, acronyms) => {
     if (!map || truncated) return null;
     const index = conferenceIndex(map, rows, acronyms);
-    const entry = matchConference(venue, index) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index) : null);
+    const entry = matchConference(venue, index) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index, acronymsShared(qIndex)) : null);
     if (!entry) return null;
     const key = normalizeVenueName(entry.title);
     if (key !== v) nearMatch[kind] = { key, count: 1, vetted: !entry.assumed };

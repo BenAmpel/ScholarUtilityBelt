@@ -41,7 +41,7 @@ const ORDINAL_UNIT = new Set(["first", "second", "third", "fourth", "fifth", "si
   "twentieth", "thirtieth", "fortieth", "fiftieth", "sixtieth", "seventieth", "eightieth", "ninetieth", "hundredth"]);
 const ORDINAL_TENS = new Set(["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]);
 const ROMAN = /^(?=[ivxl]+$)(?:xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/;
-const EVENT_WORD = /\b(?:conference|conf|symposium|symp|workshop|congress|meeting|colloquium|convention|interspeech|proceedings|proc)\b/;
+const EVENT_WORD = /\b(?:conferences?|conf|symposium|symposia|symp|workshop|congress|meeting|colloquium|convention|interspeech|proceedings|proc)\b/;
 export const looksLikeConference = (s) => EVENT_WORD.test(foldLatin(s));
 
 // Labels of the main volumes, which do not make a volume something else. "Volume 5: Industry Track" keeps its words.
@@ -357,11 +357,29 @@ const BARE_ACRONYM_OWNER = {
 };
 
 /**
+ * Acronyms that one list alone cannot tell are unsure. CORE has two conferences called FSE and CCF only one of them; TMI is a
+ * conference in CORE and a journal in CCF. "venue": no list may use it. "journal": the journal of the same name may not, so
+ * "AAMAS 2024" is the conference and never the journal Autonomous Agents and Multi-Agent Systems.
+ */
+export function sharedAcronyms(core, ccf) {
+  const shared = new Map();
+  for (const index of [core, ccf]) for (const [a, list] of index?.byAcronym || []) if (list.length > 1) shared.set(a, "venue");
+  for (const [a, [entry]] of ccf?.byAcronym || []) {
+    const conference = core?.byAcronym.get(a)?.[0];
+    if (!conference || shared.has(a) || isEvent(entry)) continue;
+    const subject = (e) => (subjectOf(e.keys[0]) || e.keys[0]).replace(/ /g, "");
+    shared.set(a, subject(conference) === subject(entry) ? "journal" : "venue");
+  }
+  return shared;
+}
+const isEvent = (e) => looksLikeConference(e.title) || /special interest group/i.test(e.title);
+
+/**
  * The entry a bare acronym stands for ("CVPR", "NeurIPS 2023", "AMCIS 2024 Proceedings"), or null when the text is more than
  * an acronym or when the acronym belongs to more than one conference in the list (FSE: Foundations of Software
  * Engineering, Fast Software Encryption).
  */
-export function matchAcronym(venue, index) {
+export function matchAcronym(venue, index, shared = null) {
   const s = String(venue || "").replace(/,\s*[a-z]?\d[\d\s,–-]*$/i, "").replace(/^\s*(?:proceedings of (?:the )?|proc\.? (?:of (?:the )?)?)/i, "")
     .replace(/^\s*(?:19|20)\d{2}\s+/, "").replace(/[\s,]+proceedings\s*$/i, "").trim();
   if (!s || s.length > 40) return null;
@@ -372,6 +390,7 @@ export function matchAcronym(venue, index) {
   const name = text.replace(/[\s'’:_-]*(?:(?:19|20)\d{2}|['’]\s?\d{2})\s*$/, "");
   if (!looksLikeAcronym(name)) return null;
   let a = acronymKey(name);
+  const allowed = (e) => shared?.get(a) !== "venue" && (shared?.get(a) !== "journal" || isEvent(e));
   // "ACM SIGMOD 2024", "IEEE INFOCOM 2018": the sponsor must be the entry's. "IEEE ICIS" is not the information systems ICIS.
   const sponsor = index?.byAcronym?.has(a) ? null : name.match(/^((?:ACM|IEEE|USENIX)(?:\/[A-Z]{3,6})*)\s+/);
   if (sponsor) {
@@ -379,16 +398,17 @@ export function matchAcronym(venue, index) {
     const all = index?.byAcronym?.get(a) || [];
     const own = all.filter((e) => sponsor[1].toLowerCase().split("/").some((s) => e.sponsors.has(s)));
     if (own.length) return own.length === 1 ? own[0] : null;
-    return all.length === 1 && !all[0].sponsors.size ? all[0] : null;
+    return all.length === 1 && !all[0].sponsors.size && allowed(all[0]) ? all[0] : null;
   }
   const list = index?.byAcronym?.get(a) || [];
   // "ICIS 2024-Summer I" is IEEE/ACIS's: the information systems conference meets once a year.
-  if (list.length > 1 && SEASON.test(text)) return null;
+  const unsure = list.length > 1 || shared?.get(a) === "venue";
+  if (unsure && SEASON.test(text)) return null;
   const owner = Object.hasOwn(BARE_ACRONYM_OWNER, a) && BARE_ACRONYM_OWNER[a];
   const owned = owner && index?.entries?.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === owner);
   // "ICIS 2024 Proceedings" is how AISeL prints it; "ICIS 2024" alone is only most likely this one, and is shown as a close match.
-  if (owned) return list.length > 1 && !/\bproceedings\b/i.test(venue) ? { ...owned, assumed: true } : owned;
-  if (list.length === 1) return list[0];
+  if (owned) return unsure && !/\bproceedings\b/i.test(venue) ? { ...owned, assumed: true } : owned;
+  if (!unsure) return list[0] && allowed(list[0]) ? list[0] : null;
   // Others stay undecided: DAC is Design Automation and also Digital Arts and Culture.
   return list.find((e) => compact(e.title.replace(/\([^()]*\)/g, "")) === a) || null;
 }

@@ -221,6 +221,18 @@ describe("round two of the outside review", () => {
     for (const v of ["ICIS 2024", "ACM CHI 2024", "Proc. of CHI 2024", "CHI 2024 (CHI '24)", "IEEE DSN 2020"]) assert.match(core(v), /^A/, v);
   });
 
+  it("an acronym is unsure when any list gives it to another venue", () => {
+    for (const v of ["FSE 2024", "DAC 2024", "SC 2024", "ACSAC 2020", "AI 2024", "TMI 2020", "DSS 2019", "VLSI 2021", "ACM FSE 2024"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
+    for (const v of ["CRYPTO 2023", "RAID 2019", "EuroSys 2024", "NETWORKING 2019"]) assert.ok(texts(v).some((t) => t.startsWith("CCF")), v);
+    assert.equal(core("ACM FSE 2024"), "A*");
+    // The conference keeps its letter; the journal of the same name does not lend it one.
+    assert.equal(core("AAMAS 2024"), "A");
+    assert.ok(!texts("AAMAS 2024").some((t) => t.startsWith("CCF")));
+    for (const v of ["CRYPTO 2023", "CVPR 2024"]) assert.equal(core(v), "A*", v);
+    assert.equal(core("SIGSPATIAL 2023"), "A");
+    assert.equal(core("TMI 2020"), "");
+  });
+
   it("a shared acronym given to its usual owner is marked as not certain", () => {
     const vetted = (v) => badges(v).find((b) => b.kind === "core")?.metadata.nearMatchVetted;
     assert.equal(vetted("ICIS 2024"), false);
