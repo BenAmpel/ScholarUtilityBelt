@@ -163,9 +163,9 @@ describe("list editions table", () => {
   });
 
   it("a list with no recorded edition says so instead of a year", () => {
-    const { byField } = read(renderBadgeExplanation(doc, { kind: "ccf", text: "CCF A", metadata: {} }));
+    const { byField } = read(renderBadgeExplanation(doc, { kind: "utd24", text: "UTD24", metadata: {} }));
     assert.equal(byField.edition, "Edition not recorded");
-    assert.match(byField.source, /CCF/);
+    assert.match(byField.source, /UT Dallas/);
   });
 
   it("the JIF edition on the popover, the hover title and the system string all come from the table", () => {

@@ -272,6 +272,8 @@ export function matchConference(rawVenue, index, shared = null) {
   if (!index?.entries?.length || /…|\.\.\./.test(rawVenue)) return null;
   let venue = String(rawVenue || "").replace(/\s+/g, " ");
   if (venue.length > MAX_VENUE) return null;
+  // USENIX prints the year bare: "(OSDI 20)", "(USENIX Security 21)".
+  venue = venue.replace(/\(([A-Z][\w+&/-]*(?: [A-Z][\w+&/-]*){0,2}) (\d{2})\)/g, "($1 '$2)");
   // Volumes 1 and 2 of ACL, NAACL and the like are the long and short papers; demos, student workshop and tutorials follow.
   // ASPLOS and others split the main papers over more volumes, so the number says nothing there.
   if (/computational linguistics/i.test(venue) && /\bvol(?:ume|\.)?\s*(?:[3-9]|\d{2})\b/i.test(venue)) return null;
@@ -366,15 +368,21 @@ const BARE_ACRONYM_OWNER = {
  * conference in CORE and a journal in CCF. "venue": no list may use it. "journal": the journal of the same name may not, so
  * "AAMAS 2024" is the conference and never the journal Autonomous Agents and Multi-Agent Systems.
  */
-export function sharedAcronyms(core, ccf) {
+export function sharedAcronyms(core, ccf, journalRows = []) {
   const shared = new Map();
   for (const index of [core, ccf]) for (const [a, list] of index?.byAcronym || []) if (list.length > 1) shared.set(a, "venue");
-  for (const [a, [entry]] of ccf?.byAcronym || []) {
+  const subject = (key) => (subjectOf(key) || key).replace(/ /g, "");
+  const compare = (a, key) => {
     const conference = core?.byAcronym.get(a)?.[0];
-    if (!conference || shared.has(a) || isEvent(entry)) continue;
-    const subject = (e) => (subjectOf(e.keys[0]) || e.keys[0]).replace(/ /g, "");
-    shared.set(a, subject(conference) === subject(entry) ? "journal" : "venue");
-  }
+    if (conference && !shared.has(a)) shared.set(a, subject(conference.keys[0]) === subject(key) ? "journal" : "venue");
+  };
+  // A list that keeps its journals apart says which they are; in another, a title without "conference" is taken for one.
+  if (journalRows.length) {
+    for (const [name] of journalRows) {
+      const [title, ...others] = String(name).split("|").map(cleanListName);
+      for (const o of others) if (!/\s/.test(o) && !ccf?.byAcronym.has(acronymKey(o))) compare(acronymKey(o), strictKey(readName(title).kept));
+    }
+  } else for (const [a, [entry]] of ccf?.byAcronym || []) if (!isEvent(entry)) compare(a, entry.keys[0]);
   return shared;
 }
 const isEvent = (e) => looksLikeConference(e.title) || /special interest group/i.test(e.title);

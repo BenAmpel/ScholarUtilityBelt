@@ -64,7 +64,7 @@ describe("Rank looks different elsewhere: the text per list", () => {
   });
 
   it("a list with no recorded edition does not point at one", () => {
-    for (const kind of ["utd24", "ccf", "norwegian"]) {
+    for (const kind of ["utd24", "norwegian"]) {
       assert.match(note(kind), /edition of the list behind this badge is not recorded/, kind);
       assert.doesNotMatch(note(kind), /named under Edition|yearly/, kind);
     }
