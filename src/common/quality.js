@@ -34,7 +34,46 @@ function endsWithDigit(t) {
   const c = t.charCodeAt(t.length - 1);
   return c >= 48 && c <= 57;
 }
+// Korean, Chinese and Japanese venue names. The ASCII rules below would reduce them to "", so they have their own form.
+const CJK_SCRIPT = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+export function hasCjk(s) {
+  return CJK_SCRIPT.test(String(s || ""));
+}
+// Latin words that describe a volume or page range, not a title.
+const LOCATOR_WORDS = new Set(["vol", "volume", "issue", "iss", "number", "page", "pages"]);
+// A trailing run of volume, issue, page and year numbers, with their markers ("48 3 635 660", "제48권 제3호", "vol 48").
+const CJK_TRAILING_LOCATORS = /(?:\s+(?:(?:vol|volume|no|number|issue|iss|pp?)\s+)?(?:[제第]\s*)?\d+(?:\s*[권호집卷号號巻期])?)+$/;
+
+/**
+ * The rule for a name that holds any Hangul, Han or Kana (after NFKC, so macOS NFD Hangul and full-width forms agree):
+ *  1. If one unbroken stretch of Latin text in it has two or more words of three letters or more, it carries an English
+ *     title ("경영학연구 (Korean Management Review)"): the name normalises exactly as an ASCII name always has.
+ *  2. Otherwise the CJK letters are kept, with a-z and digits ("KBS 경영연구" stays whole, not "kbs"). Trailing
+ *     volume, issue, page and year numbers go, then all spaces (Korean word spacing varies from source to source).
+ * Keys from rule 2 are only ever matched exactly (see findBestMatchEntry).
+ */
+function normalizeCjkVenueName(s) {
+  const n = String(s).normalize("NFKC");
+  const hasEnglishTitle = n.split(/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/u)
+    .some((run) => (run.match(/[A-Za-z]{3,}/g) || []).filter((w) => !LOCATOR_WORDS.has(w.toLowerCase())).length >= 2);
+  if (hasEnglishTitle) return normalizeLatinVenueName(n);
+  let t = n
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9ー\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu, " ")
+    .trim()
+    .replace(/^(19|20)\d{2}\s+/, "")
+    .replace(CJK_TRAILING_LOCATORS, "");
+  const sp = t.lastIndexOf(" ");
+  if (sp > 0 && TRAILING_ABBREVS.has(t.slice(sp + 1))) t = t.slice(0, sp);
+  return t.replace(/\s+/g, "");
+}
+
 function normalizeVenueNameUncached(s) {
+  return CJK_SCRIPT.test(s) ? normalizeCjkVenueName(s) : normalizeLatinVenueName(s);
+}
+
+function normalizeLatinVenueName(s) {
   // After the character-class replace the string holds only a-z, 0-9 and single spaces.
   let t = String(s || "")
     .toLowerCase()
@@ -772,6 +811,8 @@ function keysSharingFirstWord(map, venue) {
 function findBestMatchEntry(normalizedVenue, map, known = null, { truncated = false, noReverse = false } = {}) {
   // A venue Scholar cut short ("Information Systems …") is not that exact title; only longer entries can be it.
   if (!truncated && map.has(normalizedVenue)) return [normalizedVenue, map.get(normalizedVenue)];
+  // A Korean, Chinese or Japanese name matches exactly or not at all.
+  if (CJK_SCRIPT.test(normalizedVenue)) return null;
   const venueIsKnownJournal = !truncated && !!known?.has?.(normalizedVenue);
   // A forward match needs at least two words: one word ("sustainability", "communications") is a whole title of its
   // own far more often than the cut-off start of a longer one.

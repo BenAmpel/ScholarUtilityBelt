@@ -6081,7 +6081,7 @@
     // Hash uses only in-memory data so cache can be checked before any file I/O.
     // VHB/Impact index sizes are omitted; settings changes (rank filters) act as
     // a sufficient proxy for detecting when those files' effective contents change.
-    const QUALITY_INDEX_VERSION = 3;
+    const QUALITY_INDEX_VERSION = 4;
     const settingsHash = JSON.stringify({
       qualityFt50List: settings.qualityFt50List || "",
       qualityUtd24List: settings.qualityUtd24List || "",
