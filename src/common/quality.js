@@ -34,7 +34,46 @@ function endsWithDigit(t) {
   const c = t.charCodeAt(t.length - 1);
   return c >= 48 && c <= 57;
 }
+// Korean, Chinese and Japanese venue names. The ASCII rules below would reduce them to "", so they have their own form.
+const CJK_SCRIPT = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+export function hasCjk(s) {
+  return CJK_SCRIPT.test(String(s || ""));
+}
+// Latin words that describe a volume or page range, not a title.
+const LOCATOR_WORDS = new Set(["vol", "volume", "issue", "iss", "number", "page", "pages"]);
+// A trailing run of volume, issue, page and year numbers, with their markers ("48 3 635 660", "제48권 제3호", "vol 48").
+const CJK_TRAILING_LOCATORS = /(?:\s+(?:(?:vol|volume|no|number|issue|iss|pp?)\s+)?(?:[제第]\s*)?\d+(?:\s*[권호집卷号號巻期])?)+$/;
+
+/**
+ * The rule for a name that holds any Hangul, Han or Kana (after NFKC, so macOS NFD Hangul and full-width forms agree):
+ *  1. If one unbroken stretch of Latin text in it has two or more words of three letters or more, it carries an English
+ *     title ("경영학연구 (Korean Management Review)"): the name normalises exactly as an ASCII name always has.
+ *  2. Otherwise the CJK letters are kept, with a-z and digits ("KBS 경영연구" stays whole, not "kbs"). Trailing
+ *     volume, issue, page and year numbers go, then all spaces (Korean word spacing varies from source to source).
+ * Keys from rule 2 are only ever matched exactly (see findBestMatchEntry).
+ */
+function normalizeCjkVenueName(s) {
+  const n = String(s).normalize("NFKC");
+  const hasEnglishTitle = n.split(/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/u)
+    .some((run) => (run.match(/[A-Za-z]{3,}/g) || []).filter((w) => !LOCATOR_WORDS.has(w.toLowerCase())).length >= 2);
+  if (hasEnglishTitle) return normalizeLatinVenueName(n);
+  let t = n
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9ー\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu, " ")
+    .trim()
+    .replace(/^(19|20)\d{2}\s+/, "")
+    .replace(CJK_TRAILING_LOCATORS, "");
+  const sp = t.lastIndexOf(" ");
+  if (sp > 0 && TRAILING_ABBREVS.has(t.slice(sp + 1))) t = t.slice(0, sp);
+  return t.replace(/\s+/g, "");
+}
+
 function normalizeVenueNameUncached(s) {
+  return CJK_SCRIPT.test(s) ? normalizeCjkVenueName(s) : normalizeLatinVenueName(s);
+}
+
+function normalizeLatinVenueName(s) {
   // After the character-class replace the string holds only a-z, 0-9 and single spaces.
   let t = String(s || "")
     .toLowerCase()
@@ -772,6 +811,8 @@ function keysSharingFirstWord(map, venue) {
 function findBestMatchEntry(normalizedVenue, map, known = null, { truncated = false, noReverse = false } = {}) {
   // A venue Scholar cut short ("Information Systems …") is not that exact title; only longer entries can be it.
   if (!truncated && map.has(normalizedVenue)) return [normalizedVenue, map.get(normalizedVenue)];
+  // A Korean, Chinese or Japanese name matches exactly or not at all.
+  if (CJK_SCRIPT.test(normalizedVenue)) return null;
   const venueIsKnownJournal = !truncated && !!known?.has?.(normalizedVenue);
   // A forward match needs at least two words: one word ("sustainability", "communications") is a whole title of its
   // own far more often than the cut-off start of a longer one.
@@ -1113,14 +1154,16 @@ export const LIST_EDITIONS = {
   abs: { label: "Chartered ABS Academic Journal Guide", edition: "2024", source: "Chartered ABS Academic Journal Guide 2024 (journalranking.org)", sourceUrl: "https://journalranking.org/" },
   vhb: { label: "VHB JOURQUAL", edition: "2024", source: "VHB JOURQUAL 2024, official VHB area-rating PDFs", sourceUrl: "https://www.vhbonline.org/en/services/vhb-rating-2024/rating-structure" },
   fnege: { label: "FNEGE journal ranking", edition: "2025, as given in the Harzing Journal Quality List, 72nd edition", source: "FNEGE 2025 column of the Harzing Journal Quality List, 72nd edition (JQL journal set only)", sourceUrl: "https://harzing.com/resources/journal-quality-list" },
-  // FT50 and UTD24 are the publishers' current lists; the bundled files carry no edition year.
-  ft50: { label: "Financial Times 50 research journals", edition: null, source: "Financial Times 50 list (ft.com)", sourceUrl: "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0" },
+  // FT50: the list as the FT changed it on 29 April 2026. UTD24 is the publisher's current list; its file carries no year.
+  ft50: { label: "Financial Times 50 research journals", edition: "April 2026", source: "Financial Times 50 list (ft.com)", sourceUrl: "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0" },
   utd24: { label: "UT Dallas 24 journals", edition: null, source: "UT Dallas Top 100 Business School Research Rankings journal list", sourceUrl: "https://jsom.utdallas.edu/the-utd-top-100-business-school-research-rankings/list-of-journals" },
   core: { label: "CORE conference ranking", edition: "ICORE2026, or the older CORE portal rank where ICORE2026 has none", source: "CORE portal conference rankings (ICORE2026 plus the older portal list)", sourceUrl: "https://portal.core.edu.au/conf-ranks/" },
   // The bundled CCF file has no year or edition in it, and scripts/parse_ccf_mhtml.py does not record one.
   ccf: { label: "China Computer Federation (CCF) recommended venues", edition: null, source: "CCF recommended conference list, parsed from saved CCF pages (scripts/parse_ccf_mhtml.py)" },
   era: { label: "Excellence in Research for Australia (ERA) journal list", edition: "2023", source: "ERA 2023 journal list workbook (scripts/convert_era_xlsx_to_txt.py)" },
   // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.js does not record one.
+  // data.go.kr file 3049043, dated 25 August 2025 (scripts/build_kci.py).
+  kci: { label: "KCI journal list (National Research Foundation of Korea)", edition: "25 August 2025", source: "National Research Foundation of Korea, KCI journal information (data.go.kr)", sourceUrl: "https://www.data.go.kr/data/3049043/fileData.do" },
   norwegian: { label: "Norwegian Register for Scientific Journals", edition: null, source: "Norwegian Register for Scientific Journals CSV (scripts/build_norwegian_compact.js)", sourceUrl: "https://kanalregister.hkdir.no/" },
   h5: { label: "Google Scholar Metrics, 5-year h-index", edition: "2025", source: "Google Scholar Metrics pages (scripts/scrape_scholar_h5.py)" },
   if: { label: "Journal Impact Factor", edition: "2024", source: "JIF 2024 column of the bundled journal_impact_2024.csv.gz" },
@@ -1152,6 +1195,7 @@ const BADGE_SOURCE_ROWS = [
   { kind: "core", badge: "CORE", name: "CORE/ICORE 2026 conference ranking", list: "CORE conference ranking", file: "src/data/core_icore2026.csv", key: "core_icore2026" },
   { kind: "ccf", badge: "CCF", name: "China Computer Federation recommended venues", list: "China Computer Federation (CCF) recommended venues", file: "src/data/ccf_ranks.csv" },
   { kind: "era", badge: "ERA 2023", name: "Excellence in Research for Australia 2023 journal list", list: "Excellence in Research for Australia (ERA) journal list", file: "src/data/era2023.txt.gz" },
+  { kind: "kci", badge: "KCI", name: "KCI journal list", list: "KCI journal list (National Research Foundation of Korea)", file: "src/data/kci2025.txt.gz", key: "kci" },
   { kind: "norwegian", badge: "Level 1/2", name: "Norwegian Register for Scientific Journals", list: "Norwegian Register for Scientific Journals", file: "src/data/norwegian_compact.json.gz" },
   { kind: "h5", badge: "h5", name: "Google Scholar Metrics 5-year h-index", list: "Google Scholar Metrics, 5-year h-index", file: "src/data/venue_h5_index.json.gz" },
   { kind: "if", badge: "IF", name: "Journal Impact Factor 2024", list: "Journal Impact Factor", file: "src/data/journal_impact_2024.csv.gz" },
@@ -1191,6 +1235,8 @@ export function explainBadge(badge, meta = {}) {
     edition = jm?.year ? String(jm.year) : "Not recorded in your imported file";
     const cat = m.jcrData?.category;
     category = cat ? String(cat) : "Not recorded in your imported file";
+  } else if (badge.kind === "kci") {
+    category = "Not applicable. KCI says whether a journal is indexed (Excellent, Listed or Candidate), not how it ranks.";
   } else if (badge.kind === "custom") {
     list = `Your list: ${m.listName || String(m.system || "").replace(/^Your list:\s*/, "") || "My list"}`;
     edition = "Your own list, imported in Options";
@@ -1348,6 +1394,7 @@ export function rankDiffersText(badge) {
     out.push(`To use a newer copy, replace the text in the ${PASTE_BOXES[kind]} box in Options, under Quality Badges, then save.`);
   } else {
     out.push("Options cannot load a newer copy of this list, so the badge follows the bundled edition. Your own journal list in Options can add your label beside it.");
+    if (kind === "kci") out.push("KCI says whether a journal is indexed, not how it ranks.");
     if (kind === "if") out.push("Importing JCR CSVs adds separate JCR badges. It does not change this one.");
   }
   return out;
@@ -1362,6 +1409,7 @@ const SOURCE_SITE_NAMES = {
   fnege: "Harzing",
   ft50: "Financial Times",
   utd24: "UT Dallas",
+  kci: "data.go.kr",
   core: "CORE",
   norwegian: "Norwegian Register",
 };

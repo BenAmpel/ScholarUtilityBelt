@@ -4,7 +4,7 @@
  * control on a result; no network. The list lives in chrome.storage.local only, and the
  * caller passes in the storage functions.
  */
-import { isPreprintVenue, normalizeVenueName } from "./quality.js";
+import { hasCjk, isPreprintVenue, normalizeVenueName } from "./quality.js";
 
 export const MAX_ROWS = 5000;
 export const MAX_LABEL_LENGTH = 16;
@@ -219,10 +219,10 @@ const HOST_ONLY = /^[^\s]+\.[a-z]{2,}$/i;
  */
 export function isAddableVenue(venue) {
   const raw = String(venue ?? "").replace(/\s+/g, " ").trim();
-  if (raw.length < 3 || raw.length > MAX_VENUE_LENGTH) return false;
+  if (raw.length < (hasCjk(raw) ? 2 : 3) || raw.length > MAX_VENUE_LENGTH) return false;
   if (ELLIPSIS.test(raw) || HOST_ONLY.test(raw) || isPreprintVenue(raw)) return false;
   const norm = normalizeVenueName(raw);
-  return /[a-z]{2}/.test(norm);
+  return /[a-z]{2}/.test(norm) || (hasCjk(norm) && norm.length >= 2);
 }
 
 /**

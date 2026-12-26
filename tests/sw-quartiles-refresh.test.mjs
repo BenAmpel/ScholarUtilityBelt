@@ -82,3 +82,19 @@ describe("service worker: bundled SJR quartiles on update", () => {
     assert.equal(isBundledQuartiles(bundled.meta), true);
   });
 });
+
+describe("service worker: bundled FT50 on update", () => {
+  const bundledFt50 = readData("src/data/ft50.txt");
+  const old = "Human Relations\nJournal of Business Ethics\nOrganization Studies\n";
+
+  it("replaces the old list for a reader who never edited it", async () => {
+    for (const settings of [{ qualityFt50List: old }, { qualityFt50List: old, qualityFt50ListCustom: false }]) {
+      const out = await runUpdate({ settings });
+      assert.equal(out.settings.qualityFt50List.trim(), bundledFt50.trim());
+    }
+  });
+  it("keeps a list the reader edited", async () => {
+    const out = await runUpdate({ settings: { qualityFt50List: old, qualityFt50ListCustom: true } });
+    assert.equal(out.settings.qualityFt50List, old);
+  });
+});

@@ -155,6 +155,10 @@ const TARGETS = [
     args: ['src/common/rating-prompt.js', '--bundle=false', '--minify', '--outfile=dist/common/rating-prompt.js', '--log-level=warning'],
   },
   {
+    label: 'common/kci.js',
+    args: ['src/common/kci.js', '--bundle=false', '--minify', '--outfile=dist/common/kci.js', '--log-level=warning'],
+  },
+  {
     label: 'common/quality.js',
     args: ['src/common/quality.js', '--bundle=false', '--minify', '--outfile=dist/common/quality.js', '--log-level=warning'],
   },

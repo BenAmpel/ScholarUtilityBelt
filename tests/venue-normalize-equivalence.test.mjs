@@ -38,6 +38,9 @@ function corpus() {
   const out = names.slice();
   names.forEach((n, i) => out.push(pre[i % pre.length] + n + post[(i * 7) % post.length]));
   out.push("", " ", "&", "123", "the", "1st", "x 1 2 3 4", "a tois", "tois", "ÉCOLE Économie 3", "x e12345 7 8", "x\u00a0tois");
+  // Without Hangul, Han or Kana nothing is NFKC-normalised: full-width letters, ligatures and decomposed accents
+  // must still come out as they always have.
+  out.push("ＡＢＣ journal", "\uFB01nance research", "Revue d'e\u0301conomie", "Ⅳ Conference ① 2", "Ｊｏｕｒｎａｌ 4８");
   return out;
 }
 
@@ -45,8 +48,11 @@ describe("normalizeVenueName fast path", () => {
   it("matches the original regex chain on every shipped venue name and its decorated forms", () => {
     const all = corpus();
     assert.ok(all.length > 50000, `corpus ${all.length}`);
+    // Names with Hangul, Han or Kana have their own rule (tests/venue-normalize-cjk.test.mjs); all others are unchanged.
+    const other = all.filter((s) => !/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s));
+    assert.ok(all.length - other.length < 100, `CJK names in the corpus: ${all.length - other.length}`);
     let diff = 0;
-    for (const s of all) if (normalizeVenueName(s) !== reference(s)) { if (diff++ < 3) assert.equal(normalizeVenueName(s), reference(s), JSON.stringify(s)); }
+    for (const s of other) if (normalizeVenueName(s) !== reference(s)) { if (diff++ < 3) assert.equal(normalizeVenueName(s), reference(s), JSON.stringify(s)); }
     assert.equal(diff, 0);
   });
 });

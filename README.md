@@ -36,7 +36,7 @@ The extension layers paper triage, venue quality signals, lightweight bibliometr
 ## Key features
 
 - [x] Search-result action grid for save/remove, PDF, abstract, and citation utilities
-- [x] Venue-quality badges from FT50, UTD24, ABDC, VHB, ABS/AJG, CORE/ICORE, CCF, SCImago, ERA, Norwegian register, and related sources
+- [x] Venue-quality badges from FT50, UTD24, ABDC, VHB, ABS/AJG, CORE/ICORE, CCF, SCImago, ERA, Norwegian register, KCI (Korea), and related sources
 - [x] Local-first `Emerging` and citation-velocity signals, retraction-watch and tortured-phrase (paper-mill) screening badges, to reduce scan time on dense result pages
 - [x] Query Trend Tracker: year-distribution chart, OpenAlex rising-concept chips, and method-keyword pills for the current search
 - [x] Search coverage check (free): paste papers you already know are relevant (DOIs, titles, BibTeX or RIS) and the Scholar result pages you open are compared with them, with a "Known" badge on matching results, a Found / Possible match / Not found yet table by query, page and rank, a view comparing two queries, and CSV and Markdown export. It only knows about the pages you open and makes no request of any kind
@@ -77,7 +77,7 @@ Scholar Utility Belt addresses those gaps in-place. Instead of replacing Scholar
 
 ### Search-result augmentation
 
-- Quality badges from local journal and conference lists, including FT50, UTD24, ABDC, VHB, CORE/ICORE, CCF, SCImago quartiles, ABS/AJG, ERA, Norwegian register, and venue h5 where available. See [when a rank looks different elsewhere](#when-a-rank-looks-different-elsewhere).
+- Quality badges from local journal and conference lists, including FT50, UTD24, ABDC, VHB, CORE/ICORE, CCF, SCImago quartiles, ABS/AJG, ERA, Norwegian register, KCI status, and venue h5 where available. See [when a rank looks different elsewhere](#when-a-rank-looks-different-elsewhere).
 - Result-level action grid for common tasks such as save/remove, copy citation snippets, open PDFs, abstract toggles, and lineage exploration.
 - Local-first “Emerging” scoring that compares a paper against venue/year cohorts, with bounded fallback to external sources when local evidence is sparse.
 - Citation-velocity and skimmability cues intended to lower scan cost on dense result pages.
@@ -96,14 +96,16 @@ Three common reasons a badge disagrees with another source:
 - **SJR subject categories.** SJR ranks a journal in each of its subject categories. The badge shows the best of those quartiles.
 - **Wrong journal.** The venue on the result may have been matched to another entry in the list.
 
-To check, point at a ranking badge on a search result or author profile (or focus it and press Enter). The popover names the list and edition, and sets "Scholar shows" beside "Matched in the list". "Rank looks different elsewhere" opens a short note for that list without sending anything. For most lists the note has a "Check at the source" link, which opens a page only when you choose it: it searches CORE for the venue; for SCImago, ABDC, ABS, VHB, FNEGE, FT50, UTD24 and the Norwegian register it opens a page for the list. CCF, ERA, venue h5, impact factor, imported JCR data and your own list have no link. On rows behind "+N", the same choices are under "Wrong or different?".
+**KCI badges (Korea).** "KCI Excellent", "KCI" and "KCI Candidate" say that a journal is in the Korea Citation Index and with which status. They are not ranks. They are on by default when the browser language is Korean, on scholar.google.co.kr or with Scholar in Korean; the KCI box in Options turns them on or off for anyone. Only a whole name matches, in Korean or in English. English names that another country's journal may share are left out, so some Korean journals get no badge from their English name.
+
+To check, point at a ranking badge on a search result or author profile (or focus it and press Enter). The popover names the list and edition, and sets "Scholar shows" beside "Matched in the list". "Rank looks different elsewhere" opens a short note for that list without sending anything. For most lists the note has a "Check at the source" link, which opens a page only when you choose it: it searches CORE for the venue; for SCImago, ABDC, ABS, VHB, FNEGE, FT50, UTD24, KCI and the Norwegian register it opens a page for the list. CCF, ERA, venue h5, impact factor, imported JCR data and your own list have no link. On rows behind "+N", the same choices are under "Wrong or different?".
 
 What you can do depends on the badge:
 
 - **Newer SJR data.** In Options, under Quality Badges, use "Import SJR Export". The file replaces the built-in list, and Options shows the year in use ("year not recorded" if neither the file's header nor its name gives one) and how many journals have a different quartile from the built-in 2024 list. After "Clear Imported Quartiles", the built-in list returns at the next extension or browser update.
 - **Your own SJR quartile.** In the note on an SJR badge, pick Q1 to Q4 for that journal. The badge then shows "(yours)" after the rank, the note shows both values ("Your correction: Q2. SJR 2024 lists Q3. Saved in this browser only."), and "Undo: use SJR's Q3" removes it. It is saved as a `journal,Q2` row in the "Quartiles CSV" box, takes priority over an imported file, and is not in the library backup. Library badges, the bibliography check and the CSV exports that list badges add "(your correction)". The control is not offered when the venue cannot be tied to one SJR journal.
-- **FT50, UTD24, ABDC, VHB, FNEGE, CORE and CCF.** Edit that list's box under Quality Badges and press "Save changes". An edited box no longer updates with the extension. To return to the bundled list, empty the box, press "Load Built-In Lists" and save again. The bundled VHB list is also read directly, so deleting a row from the VHB box does not remove that rank.
-- **ABS, ERA, Norwegian register, venue h5 and impact factor.** These have no box, so the badge follows the bundled edition. [Your own journal list](#use-your-institutions-jcr-export-as-a-custom-list) can add your label beside it.
+- **FT50, UTD24, ABDC, VHB, FNEGE, CORE and CCF.** The bundled FT50 list is the April 2026 one. Edit that list's box under Quality Badges and press "Save changes". An edited box no longer updates with the extension. To return to the bundled list, empty the box, press "Load Built-In Lists" and save again. The bundled VHB list is also read directly, so deleting a row from the VHB box does not remove that rank.
+- **ABS, ERA, Norwegian register, KCI, venue h5 and impact factor.** These have no box, so the badge follows the bundled edition. [Your own journal list](#use-your-institutions-jcr-export-as-a-custom-list) can add your label beside it.
 - **Imported JCR data or your own list.** Load a newer JCR export with "Import JCR CSVs", or a newer list of your own under "Your own journal list".
 - **Wrong journal.** "Wrong journal matched? Report it on GitHub" opens an issue on this public repository, filled in with the venue text, list, edition, rank and extension version. You review it and choose whether to submit. It carries the list's rank, not your correction.
 
@@ -227,6 +229,7 @@ The repository includes local snapshots under [`src/data/`](src/data):
 
 - `ft50.txt`
 - `utd24.txt`
+- `kci2025.txt.gz` (KCI journals, 25 August 2025; rebuild with `python3 -I scripts/build_kci.py <csv>`)
 - `abdc2025.csv`
 - `vhb2024.csv`
 - `abs2024.csv`

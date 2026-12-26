@@ -64,7 +64,7 @@ describe("Rank looks different elsewhere: the text per list", () => {
   });
 
   it("a list with no recorded edition does not point at one", () => {
-    for (const kind of ["ft50", "utd24", "ccf", "norwegian"]) {
+    for (const kind of ["utd24", "ccf", "norwegian"]) {
       assert.match(note(kind), /edition of the list behind this badge is not recorded/, kind);
       assert.doesNotMatch(note(kind), /named under Edition|yearly/, kind);
     }
@@ -146,6 +146,7 @@ describe("Check at the source", () => {
     ft50: "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0",
     utd24: "https://jsom.utdallas.edu/the-utd-top-100-business-school-research-rankings/list-of-journals",
     norwegian: "https://kanalregister.hkdir.no/",
+    kci: "https://www.data.go.kr/data/3049043/fileData.do",
   };
   const NONE = ["ccf", "era", "h5", "if", "jcr", "custom"];
   const CORE = "https://portal.core.edu.au/conf-ranks/";

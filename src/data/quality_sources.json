@@ -22,8 +22,22 @@
       "source": "Harzing Journal Quality List 72nd edition (title PDF, FNEGE 2025 column)",
       "url": "https://harzing.com/download/JQL-72_journal.pdf"
     },
+    "kci2025": {
+      "rows": 2625,
+      "url": "https://www.data.go.kr/data/3049043/fileData.do",
+      "source": "National Research Foundation of Korea, KCI journal information, file dated 25 August 2025 (2,888 journals)",
+      "licence": "No limit on use (data.go.kr)",
+      "builtBy": "scripts/build_kci.py"
+    },
     "ft50": {
       "count": 50,
+      "edition": "April 2026",
+      "changed": "2026-04-29",
+      "checkedAt": "2026-12-25",
+      "checkedAgainst": [
+        "https://library.smu.edu.sg/topics-insights/updating-your-ft50-search-strategies-verified-issns-literature-search-scopus-and",
+        "https://libguides.mcmaster.ca/ft-top50"
+      ],
       "url": "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0"
     },
     "jql72": {

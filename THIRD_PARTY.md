@@ -21,6 +21,12 @@ compact form. Each list belongs to its publisher; they are included for lookup o
 lineage data combines public genealogy sources (Academic Family Tree, Mathematics Genealogy Project and
 others); see `CITATION.cff` and `paper.md` for the sources, and ask before redistributing any of these files.
 
+### KCI journal list (`src/data/kci2025.txt.gz`)
+
+National Research Foundation of Korea, KCI journal information file dated 25 August 2025, from
+https://www.data.go.kr/data/3049043/fileData.do (listed there as free of use restrictions). Only journal names and
+status are kept, and ambiguous English names are left out (`scripts/build_kci.py`).
+
 ### Career citation ranks (`src/data/top2pct.json.gz`)
 
 Ioannidis, John P.A. (2025). "Updated science-wide author databases of standardized citation indicators",

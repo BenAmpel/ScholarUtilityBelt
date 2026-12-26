@@ -40,7 +40,7 @@ describe("rankingSystems", () => {
   const systems = rankingSystems();
   const byId = Object.fromEntries(systems.map((s) => [s.id, s]));
   it("has one entry per badged system with the documented shape", () => {
-    for (const id of ["quartile", "abs", "abdc", "vhb", "fnege", "ft50", "utd24", "core", "ccf", "era", "norwegian", "h5", "if", "jcr", "custom", "top2pct"]) {
+    for (const id of ["quartile", "abs", "abdc", "vhb", "fnege", "ft50", "utd24", "core", "ccf", "era", "norwegian", "kci", "h5", "if", "jcr", "custom", "top2pct"]) {
       assert.ok(byId[id], id);
       assert.equal(typeof byId[id].label, "string");
       assert.ok(byId[id].label.length > 0);
