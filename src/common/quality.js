@@ -142,9 +142,10 @@ function stripPages(text) {
  * Text left out of the venue (after a year, a middle dot or a later dash) may still say that the paper is in a separate
  * volume: a word for one, "Industry Track", or another acronym in brackets, "(ICSE-SEIP)". Kept for the conference rules.
  */
-const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b|\([^()]*[A-Z][^()]*[A-Z][^()]*\)/gi;
+const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b/gi;
 const withVolume = (venue, leftOut) => {
-  const said = [...String(leftOut || "").matchAll(LEFT_OUT)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
+  const text = String(leftOut || "");
+  const said = [...text.matchAll(LEFT_OUT), ...text.matchAll(/\([^()]*[A-Z][^()]*[A-Z][^()]*\)/g)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
   return said.length ? `${venue} ${said.map((t) => `(${t})`).join(" ")}` : venue;
 };
 function stripLocators(text) {
@@ -186,7 +187,14 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
     // Up to the part that ends in the year; without a year, only the part after the authors.
     let end = 1;
     for (let i = 1; i < parts.length; i++) if (/(?:^|,\s*)(?:19|20)\d{2}$/.test(parts[i])) { end = i; break; }
-    venue = withVolume(parts.slice(1, end + 1).join(" - "), parts.slice(end + 1).filter((p) => !/^\S+\.[a-z]{2,}$/i.test(p)).join(" "));
+    venue = parts.slice(1, end + 1).join(" - ");
+    // Scholar puts only the publisher or host behind the venue. Anything between the two belongs to a conference volume:
+    // "..., 2023 - ICSE-SEIP - ieeexplore.ieee.org".
+    const conference = looksLikeConference(venue);
+    venue = withVolume(venue, parts.slice(end + 1).map((p, i, rest) => {
+      if (/^\S+\.[a-z]{2,}$/i.test(p)) return "";
+      return conference && i < rest.length - 1 ? `(${p.replace(/[()]/g, " ").trim()})` : p;
+    }).join(" "));
   }
   // The year at the end, or before what a line without a separator adds after it.
   const dated = venue.match(/^(.+),\s*(?:19|20)\d{2}\s*$/) || venue.match(/^(.+?),\s*(?:19|20)\d{2}\b/);
