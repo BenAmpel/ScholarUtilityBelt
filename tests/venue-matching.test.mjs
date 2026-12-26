@@ -225,6 +225,12 @@ describe("round two of the outside review", () => {
     for (const v of ["ICIS 2024", "ACM CHI 2024", "Proc. of CHI 2024", "CHI 2024 (CHI '24)", "IEEE DSN 2020"]) assert.match(core(v), /^A/, v);
   });
 
+  it("ACL's volumes from the third on are not the main papers", () => {
+    const acl = "Annual Meeting of the Association for Computational Linguistics";
+    assert.equal(core(q.extractVenueFromAuthorsVenue(`A Smith - ${acl}, 2024 - Volume 4 - aclanthology.org`)), "");
+    for (const v of ["(Volume 1: Long Papers)", "(Volume 2: Short Papers)"]) assert.equal(core(`Proceedings of the 62nd ${acl} ${v}`), "A*", v);
+  });
+
   it("an acronym is unsure when any list gives it to another venue", () => {
     for (const v of ["FSE 2024", "DAC 2024", "SC 2024", "ACSAC 2020", "AI 2024", "TMI 2020", "DSS 2019", "VLSI 2021", "ACM FSE 2024"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
     for (const v of ["CRYPTO 2023", "RAID 2019", "EuroSys 2024", "NETWORKING 2019"]) assert.ok(texts(v).some((t) => t.startsWith("CCF")), v);

@@ -272,6 +272,9 @@ export function matchConference(rawVenue, index, shared = null) {
   if (!index?.entries?.length || /…|\.\.\./.test(rawVenue)) return null;
   let venue = String(rawVenue || "").replace(/\s+/g, " ");
   if (venue.length > MAX_VENUE) return null;
+  // Volumes 1 and 2 of ACL, NAACL and the like are the long and short papers; demos, student workshop and tutorials follow.
+  // ASPLOS and others split the main papers over more volumes, so the number says nothing there.
+  if (/computational linguistics/i.test(venue) && /\bvol(?:ume|\.)?\s*(?:[3-9]|\d{2})\b/i.test(venue)) return null;
   if (/neural information processing/i.test(venue)) venue = venue.replace(MAIN_TRACK, "");
   const printed = printedAcronyms(venue);
   // Take the acronym back out of the name before reading its words: brackets, "CHI '21:" in front, "- WWW '18" at the end.
