@@ -209,7 +209,11 @@ describe("round two of the outside review", () => {
     }
     assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - CHI Conference 2024 - dl.acm.org")), "A*");
     assert.equal(q.extractVenueFromAuthorsVenue("A Smith - Nature, 2024 - Workshops.com"), "Nature");
-    for (const between of ["ICSE-SEIP", "Software Engineering in Practice"]) assert.equal(core(q.extractVenueFromAuthorsVenue(`A Smith - International Conference on Software Engineering, 2023 - ${between} - ieeexplore.ieee.org`)), "", between);
+    assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - International Conference on Software Engineering, 2023 SEIP - dl.acm.org")), "");
+    assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - International Conference on Software Engineering, 2023, 1-12 - dl.acm.org")), "A*");
+    for (const between of ["SEIP", "ICSE-SEIP", "Software engineering in practice"]) assert.equal(core(q.extractVenueFromAuthorsVenue(`A Smith - ICSE 2023 - ${between} - ieeexplore.ieee.org`)), "", between);
+    assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - ICSE 2023 - ieeexplore.ieee.org")), "A*");
+    for (const between of ["ICSE-SEIP", "Software Engineering in Practice", "Software engineering in practice"]) assert.equal(core(q.extractVenueFromAuthorsVenue(`A Smith - International Conference on Software Engineering, 2023 - ${between} - ieeexplore.ieee.org`)), "", between);
     assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - International Conference on Software Engineering, 2023 - IEEE")), "A*");
     assert.equal(q.extractVenueFromAuthorsVenue("A Smith - Management Science, 2024 - INFORMS"), "Management Science");
     assert.equal(q.extractVenueFromAuthorsVenue("Nature, 2024 (online)"), "Nature");
@@ -227,6 +231,8 @@ describe("round two of the outside review", () => {
     assert.equal(core("ACM FSE 2024"), "A*");
     // The conference keeps its letter; the journal of the same name does not lend it one.
     assert.equal(core("AAMAS 2024"), "A");
+    assert.equal(core("AAMAS Conference"), "A");
+    for (const v of ["AAMAS Conference", "DAC Conference", "TMI Conference", "CC Conference"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
     assert.ok(!texts("AAMAS 2024").some((t) => t.startsWith("CCF")));
     for (const v of ["CRYPTO 2023", "CVPR 2024"]) assert.equal(core(v), "A*", v);
     assert.equal(core("SIGSPATIAL 2023"), "A");

@@ -143,9 +143,10 @@ function stripPages(text) {
  * volume: a word for one, "Industry Track", or another acronym in brackets, "(ICSE-SEIP)". Kept for the conference rules.
  */
 const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b/gi;
-const withVolume = (venue, leftOut) => {
+const isConferenceLine = (venue) => looksLikeConference(venue) || /^(?:\S+ )?\S*[A-Z]\S*[A-Z]\S*\s*['’]?\d{2,4}$/.test(venue);
+const withVolume = (venue, leftOut, between = []) => {
   const text = String(leftOut || "");
-  const said = [...text.matchAll(LEFT_OUT), ...text.matchAll(/\([^()]*[A-Z][^()]*[A-Z][^()]*\)/g)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
+  const said = [...between.map((p) => [p.replace(/[()]/g, " ").trim()]), ...text.matchAll(LEFT_OUT), ...text.matchAll(/\([^()]*[A-Z][^()]*[A-Z][^()]*\)/g)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
   return said.length ? `${venue} ${said.map((t) => `(${t})`).join(" ")}` : venue;
 };
 function stripLocators(text) {
@@ -177,6 +178,8 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
   if (!line) return "";
   const parts = line.split(" - ").map((p) => p.trim()).filter(Boolean);
   let venue = parts[0] || "";
+  let leftOut = "";
+  let between = [];
   // "..., 9128 - 9143, 2020" is one profile line, not authors and a venue.
   if (parts.length === 2 && /^[A-Za-z]?\d+(?:,\s*(?:19|20)\d{2})?$/.test(parts[1]) && !/^(?:19|20)\d{2}$/.test(parts[1])) venue = parts.join("-");
   // "Revista Direito e Sociedade - REDES 9 (2), 139, 2021" is a profile line too: no initials in front, no publisher after.
@@ -190,18 +193,25 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
     venue = parts.slice(1, end + 1).join(" - ");
     // Scholar puts only the publisher or host behind the venue. Anything between the two belongs to a conference volume:
     // "..., 2023 - ICSE-SEIP - ieeexplore.ieee.org".
-    const conference = looksLikeConference(venue);
-    venue = withVolume(venue, parts.slice(end + 1).map((p, i, rest) => {
-      if (/^\S+\.[a-z]{2,}$/i.test(p)) return "";
-      return conference && i < rest.length - 1 ? `(${p.replace(/[()]/g, " ").trim()})` : p;
-    }).join(" "));
+    const behind = parts.slice(end + 1);
+    const publisher = behind.pop() || "";
+    const isHost = (p) => /^\S+\.[a-z]{2,}$/i.test(p);
+    if (isConferenceLine(venue)) between = behind.filter((p) => !isHost(p));
+    leftOut = [...behind, publisher].filter((p) => !isHost(p)).join(" ");
   }
   // The year at the end, or before what a line without a separator adds after it.
   const dated = venue.match(/^(.+),\s*(?:19|20)\d{2}\s*$/) || venue.match(/^(.+?),\s*(?:19|20)\d{2}\b/);
-  if (dated) venue = withVolume(dated[1], venue.slice(dated[1].length));
+  if (dated) {
+    const tail = venue.slice(dated[1].length);
+    venue = dated[1];
+    leftOut = `${tail} ${leftOut}`;
+    // "..., 2023 SEIP"
+    const said = stripPages(tail.replace(/^,\s*\d{4}[\s,:;]*/, ""));
+    if (isConferenceLine(venue) && /\p{L}{2}/u.test(said)) between = [said, ...between];
+  }
   // Only a year or a web host: this line names no venue.
   if (/^(?:19|20)\d{2}$/.test(venue) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(venue)) return "";
-  return stripLocators(venue);
+  return withVolume(stripLocators(venue), leftOut, between);
 }
 
 function parseLines(s) {
@@ -1038,7 +1048,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const findConference = (kind, map, rows, acronyms) => {
     if (!map || truncated) return null;
     const index = conferenceIndex(map, rows, acronyms);
-    const entry = matchConference(venue, index) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index, acronymsShared(qIndex)) : null);
+    const entry = matchConference(venue, index, acronymsShared(qIndex)) || (rows && !venueIsKnownTitle ? matchAcronym(venue, index, acronymsShared(qIndex)) : null);
     if (!entry) return null;
     const key = normalizeVenueName(entry.title);
     if (key !== v) nearMatch[kind] = { key, count: 1, vetted: !entry.assumed };

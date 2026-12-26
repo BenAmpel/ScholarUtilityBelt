@@ -268,7 +268,7 @@ function namedSponsor(entries, sponsors) {
  * The list entry for a conference as Scholar prints it, or null. Only complete names: a name Scholar cut short can hide
  * "Workshops" in the part that is missing, so it gets none.
  */
-export function matchConference(rawVenue, index) {
+export function matchConference(rawVenue, index, shared = null) {
   if (!index?.entries?.length || /…|\.\.\./.test(rawVenue)) return null;
   let venue = String(rawVenue || "").replace(/\s+/g, " ");
   if (venue.length > MAX_VENUE) return null;
@@ -325,7 +325,9 @@ export function matchConference(rawVenue, index) {
       const rest = words.filter((w) => w !== a && !isSponsor(w) && !GENERIC.has(w)).join(" ");
       // Nothing but the acronym and "conference": "Proceedings of the ACM SIGCOMM 2019 Conference".
       if (!sameSponsor(e)) continue;
-      if (!rest && words.includes(a) && words.includes("conference") && venue.split(/[^A-Za-z0-9+&/]+/).some((t) => looksLikeAcronym(t) && acronymKey(t) === a) && agrees(e)) confirmed.add(e);
+      // "AAMAS Conference" says as little as "AAMAS 2024": the same acronyms are unsure, unless a sponsor decides.
+      const unsure = shared?.has(a) && !(shared.get(a) === "journal" ? isEvent(e) : [...sponsors].some((s) => e.sponsors.has(s)));
+      if (!rest && !unsure && words.includes(a) && words.includes("conference") && venue.split(/[^A-Za-z0-9+&/]+/).some((t) => looksLikeAcronym(t) && acronymKey(t) === a) && agrees(e)) confirmed.add(e);
       if (rest && agrees(e) && e.keys.some((k) => subjectOf(k).split(" ").filter((w) => w !== a).join(" ") === rest)) confirmed.add(e);
     }
   }
