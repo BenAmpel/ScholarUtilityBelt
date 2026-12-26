@@ -3,6 +3,7 @@
 // using the extension's own name normaliser:
 //  - the name is on the bundled SCImago, ABDC, ABS or impact factor list and does not say Korea, or
 //  - it does not say Korea and has fewer than two words that name a subject ("Journal of Education").
+// Names in Han characters without any Hangul are blanked for the same reason.
 // None of the bundled lists carries an ISSN, so a shared name is kept only when scripts/kci-issn-confirmed.txt has it.
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -37,12 +38,18 @@ const FILLER = new Set(("journal journals review reviews studies study research 
   "sciences academic papers").split(" "));
 const counts = { rows: 0, englishNames: 0, onInternationalList: 0, keptAsKorean: 0, droppedShared: 0, droppedGeneric: 0, issnConfirmed: 0 };
 const seen = new Set();
+const hanOnly = new Set();
 
-/** True when the name may be used. CJK keys are Korean names; only Latin keys can collide. */
+/** True when the name may be used: Hangul names are Korean, Latin and Han ones can be another country's. */
 function usable(name) {
   const key = normalizeVenueName(name);
   if (!key) return false;
-  if (hasCjk(key)) return true;
+  if (hasCjk(key)) {
+    // Han characters alone can be a Taiwanese, Chinese or Japanese journal too: 歷史學報 is one in Seoul and one in Taipei.
+    const hangul = /\p{Script=Hangul}/u.test(key);
+    if (!hangul) hanOnly.add(key);
+    return hangul;
+  }
   const korean = /korea|hanguk/.test(key);
   const byIssn = confirmed.has(key);
   const shared = international.has(key);
@@ -72,4 +79,5 @@ for (const [code, korean, foreign] of JSON.parse(fs.readFileSync(0, "utf8"))) {
   if (ko || en) rows.push([code, ko, en]);
 }
 counts.rows = rows.length;
+counts.droppedHanOnly = hanOnly.size;
 process.stdout.write(JSON.stringify({ rows, counts }));
