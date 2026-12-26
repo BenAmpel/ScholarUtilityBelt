@@ -45,8 +45,8 @@ function usable(name) {
   const key = normalizeVenueName(name);
   if (!key) return false;
   if (hasCjk(key)) {
-    // Han characters alone can be a Taiwanese, Chinese or Japanese journal too: 歷史學報 is one in Seoul and one in Taipei.
-    const hangul = /\p{Script=Hangul}/u.test(key);
+    // "韓國" is Korea. Other names in Han characters alone can be a Taiwanese, Chinese or Japanese journal too: 歷史學報 is one in Seoul and one in Taipei.
+    const hangul = /\p{Script=Hangul}|韓國/u.test(key);
     if (!hangul) hanOnly.add(key);
     return hangul;
   }
@@ -69,11 +69,13 @@ function usable(name) {
 
 const rows = [];
 for (const [code, korean, foreign] of JSON.parse(fs.readFileSync(0, "utf8"))) {
-  let ko = korean;
+  // "禪學(선학)": the reading in Hangul is the Korean journal's; the characters in front can be another country's.
+  const reading = String(korean || "").match(/^([^(（]+?)\s*[(（]([^()（）]*\p{Script=Hangul}[^()（）]*)[)）]\s*$/u);
+  let ko = reading && !usable(reading[1]) ? reading[2] : korean;
   if (ko && !usable(ko)) {
     // "마케팅논집(Journal of Marketing Studies)" reads as the English name: keep the Korean part.
     const outer = ko.replace(/\s*[(（][^()（）]*[)）]\s*$/, "");
-    ko = hasCjk(outer) && hasCjk(normalizeVenueName(outer)) ? outer : "";
+    ko = hasCjk(outer) && hasCjk(normalizeVenueName(outer)) && usable(outer) ? outer : "";
   }
   const en = foreign && usable(foreign) ? foreign : "";
   if (ko || en) rows.push([code, ko, en]);
