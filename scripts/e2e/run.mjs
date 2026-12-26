@@ -779,13 +779,13 @@ try {
   check("Options saves both Scholar-request switches and shows them after reload", stored.a === true && stored.e === true && shown[0] && shown[1], `stored ${JSON.stringify(stored)}, shown ${JSON.stringify(shown)}`);
   // Options says where each built-in badge comes from, with entry counts read from the bundled files.
   await o.evaluate(() => { const d = document.getElementById("badgeSources"); d.open = true; });
-  await o.waitForFunction(() => [...document.querySelectorAll("#badgeSourcesTable td.num")].length >= 13 && ![...document.querySelectorAll("#badgeSourcesTable td.num")].some((td) => td.textContent === "…"), null, { timeout: 15000 }).catch(() => {});
+  await o.waitForFunction(() => [...document.querySelectorAll("#badgeSourcesTable td.num")].length >= 14 && ![...document.querySelectorAll("#badgeSourcesTable td.num")].some((td) => td.textContent === "…"), null, { timeout: 15000 }).catch(() => {});
   const sources = await o.evaluate(() => [...document.querySelectorAll("#badgeSourcesTable tbody tr")].map((tr) => [...tr.cells].map((c) => c.textContent.trim())));
   // Columns: Badge, List, Edition, Source, Entries.
   const entries = (r) => r[4];
   const badCounts = sources.filter((r) => r.length !== 5 || !(Number(String(entries(r)).replace(/\D/g, "")) > 0));
   const missingEdSrc = sources.filter((r) => !r[2] || !r[3]);
-  check("Options lists where each badge comes from, with edition, source and entry counts", sources.length === 13 && badCounts.length === 0 && missingEdSrc.length === 0, sources.map((r) => `${r[0]} ${entries(r)}`).join("; "));
+  check("Options lists where each badge comes from, with edition, source and entry counts", sources.length === 14 && badCounts.length === 0 && missingEdSrc.length === 0, sources.map((r) => `${r[0]} ${entries(r)}`).join("; "));
   await o.close();
 
   // Importing an SJR export says which year is in use and how it differs from the built-in list, also after a reload.
