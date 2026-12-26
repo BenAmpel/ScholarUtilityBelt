@@ -17,7 +17,7 @@ More than 1,400 researchers use it every week. It is open source.
 FREE FOR EVERYONE
 
 JOURNAL QUALITY BADGES
-See journal quality as color-coded badges, taken from established ranking lists for business, computing and other fields, plus quartile rankings, on every search result and author profile page. Instantly identify top-tier publications without leaving Scholar. Impact factors and SCImago quartiles come from lists published once a year. This version carries the 2024 editions. Point at a badge, or open the +N list, to see its year. Newer editions arrive with an extension update.
+See journal quality as color-coded badges, taken from established ranking lists for business, computing and other fields, including CORE, the 2026 CCF list, FT50 and the Korea Citation Index, plus quartile rankings, on every search result and author profile page. Instantly identify top-tier publications without leaving Scholar. Impact factors and SCImago quartiles come from lists published once a year. This version carries the 2024 editions. Point at a badge, or open the +N list, to see its year. Newer editions arrive with an extension update.
 
 SEARCH COVERAGE CHECK
 Before a literature review, test whether your Google Scholar search finds the papers you already know are relevant. Paste DOIs, titles or BibTeX, then open your result pages: the extension marks known papers, lists which are found, possible or not found yet by query, page and rank, compares two queries, and exports the table as CSV or Markdown. It only knows about the pages you open, makes no network request, and keeps your list on your device.
@@ -73,7 +73,7 @@ OPTIONAL AI FEATURES (PRO, OFF BY DEFAULT)
 Triage cards show study design, sample and setting under a result, read from the snippet by Chrome's built-in on-device model where your Chrome offers one; a value appears only if it is in the snippet. Ask my shortlist lets you ask one question about papers you saved, using your own API key from an AI provider you choose in Options. If you use it, the titles and saved abstract or snippet text of the papers you select, plus your question, are sent to the provider you chose, only after you review the cost estimate and confirm. Each quoted sentence in the answer is checked against the saved text.
 
 RANKING SOURCES
-The badges come from ranking lists bundled with the extension, plus Google Scholar's own venue h5-index. The full list of sources and how each is used is in the README on GitHub.
+The badges come from ranking lists bundled with the extension, plus Google Scholar's own venue h5-index. The full list of sources and how each is used is in the README on GitHub. The CCF list is the 7th edition (March 2026). KCI is an index status, not a rank.
 
 Works on Google Scholar at scholar.google.com and 39 country domains, including .de, .co.uk, .fr, .co.jp and .com.br.
 
@@ -161,6 +161,16 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 - **Privacy policy URL.** It must describe the flows above, including the AI provider flow; the README's "A note on the Pro tier" section has the wording.
 
 ---
+
+## Release notes for 1.7.0 (paste into the dashboard's "What's new")
+
+Better conference and journal matching. Conferences such as CVPR, CHI, ICASSP and ACM Multimedia now show their rank however Google Scholar writes the name. A badge appears only when the list entry is that venue; when it is unclear, nothing is shown.
+
+Updated lists: CCF is now the complete 7th edition (March 2026, 386 conferences and 291 journals), and FT50 is the April 2026 list. New: KCI badges for journals in the Korea Citation Index, on by default when your browser or Scholar is in Korean and available to everyone in Options. Journal names in Korean, Chinese and Japanese are read correctly.
+
+When a rank looks different elsewhere, the badge now explains why, links to the source, and lets you set your own SJR quartile for that journal. Author profiles can mark papers among the 10% most cited of their field, year and type (off by default).
+
+Fixes: authors with surnames such as Ma, Do, Ba, Peng and Meng are no longer cut short. The popup backup now includes collections, saved searches and watched folders. "Clear opened history" also clears remembered searches.
 
 ## Release notes for 1.6.0 (paste into the dashboard's "What's new")
 
