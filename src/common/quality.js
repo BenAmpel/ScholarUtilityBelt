@@ -138,11 +138,14 @@ function stripPages(text) {
   const rest = text.replace(TRAILING_PAGES, "");
   return rest === text ? text : rest.replace(/(?<!\b(?:volume|vol|v|part|series|section|type|no|number|issue|iss)\.?)\s+(?!(?:19|20)\d{2}\b)\d{1,4}$/i, "");
 }
-/** Text left out of the venue may still say that the paper is in a separate volume; the conference rules must see it. */
-const LEFT_OUT = /\b(?:workshops?|companion|adjunct|extended abstracts?|posters?|demos?|demonstrations?|tutorials?|treos?|doctoral consortium|late[- ]breaking|findings|satellite)\b/i;
+/**
+ * Text left out of the venue (after a year, a middle dot or a later dash) may still say that the paper is in a separate
+ * volume: a word for one, "Industry Track", or another acronym in brackets, "(ICSE-SEIP)". Kept for the conference rules.
+ */
+const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b|\([^()]*[A-Z][^()]*[A-Z][^()]*\)/gi;
 const withVolume = (venue, leftOut) => {
-  const m = String(leftOut || "").match(LEFT_OUT);
-  return m && !LEFT_OUT.test(venue) ? `${venue} (${m[0]})` : venue;
+  const said = [...String(leftOut || "").matchAll(LEFT_OUT)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
+  return said.length ? `${venue} ${said.map((t) => `(${t})`).join(" ")}` : venue;
 };
 function stripLocators(text) {
   const dot = text.search(/\s*·/);

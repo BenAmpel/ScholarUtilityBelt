@@ -202,11 +202,15 @@ describe("round two of the outside review", () => {
   });
 
   it("what the line says about a separate volume reaches the matcher, wherever it stands", () => {
-    for (const line of ["CHI Conference, 2024 (Workshops)", "CHI Conference 2024 · Extended Abstracts", "A Smith - CHI Conference 2024 - Extended Abstracts - dl.acm.org", "A Smith - CHI Conference 2024, 2024 - Companion - dl.acm.org"]) {
+    for (const line of ["CHI Conference, 2024 (Workshops)", "CHI Conference 2024 · Extended Abstracts", "A Smith - CHI Conference 2024 - Extended Abstracts - dl.acm.org", "A Smith - CHI Conference 2024, 2024 - Companion - dl.acm.org",
+      "A Smith - International Conference on Software Engineering, 2023 (ICSE-SEIP) - ieeexplore.ieee.org", "CHI Conference, 2024 Industry Track", "CHI Conference 2024 · Student Research Competition",
+      "A Smith - CHI Conference 2024, 2024 - Industry Track - dl.acm.org", "A Smith - CHI Conference 2024 - Student Research Competition - dl.acm.org"]) {
       assert.equal(core(q.extractVenueFromAuthorsVenue(line)), "", line);
     }
     assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - CHI Conference 2024 - dl.acm.org")), "A*");
     assert.equal(q.extractVenueFromAuthorsVenue("A Smith - Nature, 2024 - Workshops.com"), "Nature");
+    assert.equal(q.extractVenueFromAuthorsVenue("A Smith - Management Science, 2024 - INFORMS"), "Management Science");
+    assert.equal(core(q.extractVenueFromAuthorsVenue("A Smith - International Conference on Software Engineering, 2023 (ICSE) - ieeexplore.ieee.org")), "A*");
   });
 
   it("a sponsor or a season says which conference an acronym is", () => {
