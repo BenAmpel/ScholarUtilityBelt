@@ -138,13 +138,12 @@ function stripPages(text) {
   const rest = text.replace(TRAILING_PAGES, "");
   return rest === text ? text : rest.replace(/(?<!\b(?:volume|vol|v|part|series|section|type|no|number|issue|iss)\.?)\s+(?!(?:19|20)\d{2}\b)\d{1,4}$/i, "");
 }
+const isHost = (p) => /^\S+\.[a-z]{2,}$/i.test(p);
 /**
  * Text left out of the venue (after a year, a middle dot or a later dash) may still say that the paper is in a separate
  * volume: a word for one, "Industry Track", or another acronym in brackets, "(ICSE-SEIP)". Kept for the conference rules.
  */
 const LEFT_OUT = /\b(?:workshops?|wkshps?|companion|adjunct|extended abstracts?|abstracts|posters?|demos?|demonstrations?|tutorials?|treos?|consortium|late[- ]breaking|findings|satellite|challenges?|expo|student|industry|industrial|[a-z]+ (?:track|papers))\b/gi;
-// An acronym anywhere can make the line a conference's: "2023 IEEE/ACM ICSE", "Human Factors in Computing Systems (CHI)".
-const isConferenceLine = (venue) => looksLikeConference(venue) || /[A-Z][A-Za-z]*[A-Z]/.test(venue);
 const withVolume = (venue, leftOut, between = []) => {
   const text = String(leftOut || "");
   const said = [...between.map((p) => [p.replace(/[()]/g, " ").trim()]), ...text.matchAll(LEFT_OUT), ...text.matchAll(/\([^()]*[A-Z][^()]*[A-Z][^()]*\)/g)].map((m) => m[0].replace(/^\(|\)$/g, "")).filter((t) => t && !venue.toLowerCase().includes(t.toLowerCase()));
@@ -192,12 +191,11 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
     let end = 1;
     for (let i = 1; i < parts.length; i++) if (/(?:^|,\s*)(?:19|20)\d{2}$/.test(parts[i])) { end = i; break; }
     venue = parts.slice(1, end + 1).join(" - ");
-    // Scholar puts only the publisher or host behind the venue. Anything between the two belongs to a conference volume:
+    // Scholar puts only the publisher or host behind the venue. Anything between the two names a volume:
     // "..., 2023 - ICSE-SEIP - ieeexplore.ieee.org".
     const behind = parts.slice(end + 1);
     const publisher = behind.pop() || "";
-    const isHost = (p) => /^\S+\.[a-z]{2,}$/i.test(p);
-    if (isConferenceLine(venue)) between = behind.filter((p) => !isHost(p) && /\p{L}{2}/u.test(p));
+    between = behind.filter((p) => !isHost(p) && /\p{L}{2}/u.test(p));
     leftOut = [...behind, publisher].filter((p) => !isHost(p)).join(" ");
   }
   // The year at the end, or before what a line without a separator adds after it.
@@ -208,7 +206,7 @@ export function extractVenueFromAuthorsVenue(authorsVenue) {
     leftOut = `${tail} ${leftOut}`;
     // "..., 2023 SEIP"
     const said = stripPages(tail.replace(/^,\s*\d{4}[\s,:;]*/, ""));
-    if (isConferenceLine(venue) && /\p{L}{2}/u.test(said)) between = [said, ...between];
+    if (/\p{L}{2}/u.test(said) && !/^\W*(?:online|print|in press|early access|forthcoming)\W*$/i.test(said) && !isHost(said)) between = [said, ...between];
   }
   // Only a year or a web host: this line names no venue.
   if (/^(?:19|20)\d{2}$/.test(venue) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(venue)) return "";
