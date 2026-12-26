@@ -686,7 +686,8 @@ export function compileQualityIndex(settings, extra = {}) {
   // carries, so the "Check at the source" search asks for this one.
   const coreTitles = new Map();
   // Every row as the list prints it, those without a letter rank too: they still share an acronym with others.
-  const conferenceRows = { core: [], ccf: [] };
+  const conferenceRows = { core: [], ccf: [], ccfJournals: [] };
+  const ccfJournals = new Map(); // the journals of the CCF list, by exact name
   // The setting holds the old CORE portal's list and then ICORE2026; the header line repeated in the middle tells them apart.
   let coreEdition = 0;
   for (const line of parseLines(settings.qualityCoreRanks || "")) {
@@ -707,14 +708,22 @@ export function compileQualityIndex(settings, extra = {}) {
     }
   }
 
-  for (const line of parseLines(settings.qualityCcfRanks || "")) {
+  // CCF ranks journals and conferences, some under one name (World Wide Web, Computer Supported Cooperative Work). The bundled
+  // list puts them under "# Conferences" and "# Journals", journals last, so that a name both have ends at the journal.
+  let underJournals = false;
+  for (const raw of String(settings.qualityCcfRanks || "").split(/\r?\n/)) {
+    const heading = raw.match(/^\s*#\s*(conferences|journals)\s*$/i);
+    if (heading) underJournals = /^j/i.test(heading[1]);
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
     const idx = line.lastIndexOf(",");
     if (idx <= 0 || idx >= line.length - 1) continue;
     const name = line.slice(0, idx).trim();
     const rank = line.slice(idx + 1).trim();
-    if (name && rank && name !== "Venue") conferenceRows.ccf.push([name, rank]);
+    if (name && rank && name !== "Venue") conferenceRows[underJournals ? "ccfJournals" : "ccf"].push([name, rank]);
     if (!name || !rank || !VALID_CCF.test(rank)) continue;
     addSynonymsToMap(ccf, name, rank);
+    if (underJournals) addSynonymsToMap(ccfJournals, name, rank);
     noteAlias(ccf, name, rank);
   }
 
@@ -775,7 +784,7 @@ export function compileQualityIndex(settings, extra = {}) {
       if (own && own.toUpperCase() !== value.toUpperCase()) quartileOverrides.set(key, value.toUpperCase());
     }
   }
-  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, conferenceRows, subtitles, subtitleHeads, listQuartiles, quartileOverrides, quartileListName: quartileListName(extra.quartilesMeta) };
+  return { ft50, utd24, abdc, vhb, fnege, quartiles, core, ccf, ccfJournals, jcr, impact, era, eraMap, norwegian, abs, h5, ambiguousTitles, coreTitles, conferenceRows, subtitles, subtitleHeads, listQuartiles, quartileOverrides, quartileListName: quartileListName(extra.quartilesMeta) };
 }
 
 
@@ -935,7 +944,7 @@ const SHARED_ACRONYMS = new WeakMap();
 function acronymsShared(qIndex) {
   let hit = SHARED_ACRONYMS.get(qIndex);
   if (!hit) {
-    hit = sharedAcronyms(conferenceIndex(qIndex.core, qIndex.conferenceRows?.core), conferenceIndex(qIndex.ccf, qIndex.conferenceRows?.ccf));
+    hit = sharedAcronyms(conferenceIndex(qIndex.core, qIndex.conferenceRows?.core), conferenceIndex(qIndex.ccf, qIndex.conferenceRows?.ccf), qIndex.conferenceRows?.ccfJournals);
     SHARED_ACRONYMS.set(qIndex, hit);
   }
   return hit;
@@ -1113,11 +1122,15 @@ export function qualityBadgesForVenue(venue, qIndex) {
   const isJournal = venueIsKnownTitle && !isConferenceName;
   const coreEntry = isJournal ? null : findConference("core", qIndex.core, qIndex.conferenceRows?.core);
   let ccfEntry = isJournal ? null : findConference("ccf", qIndex.ccf, qIndex.conferenceRows?.ccf);
-  // CCF also ranks 100 or so journals ("ACM Transactions on Information Systems"): those by their exact name.
-  if (isJournal && qIndex.ccf?.has?.(v)) ccfEntry = { rank: qIndex.ccf.get(v), title: v };
+  // CCF counts full papers only, not the short papers, demos and workshops of the same meeting.
+  if (ccfEntry && /\bshort papers?\b/i.test(venue)) ccfEntry = null;
+  // CCF also ranks close to 300 journals ("ACM Transactions on Information Systems"): those by their exact name, and never
+  // by an abbreviation alone.
+  const ccfJournal = !ccfEntry && (isJournal ? qIndex.ccf?.get?.(v) : !truncated && v.includes(" ") ? qIndex.ccfJournals?.get(v) : null);
+  if (ccfJournal) ccfEntry = { rank: ccfJournal, title: v, journal: true };
   const core = coreEntry?.rank;
   const ccf = ccfEntry?.rank;
-  const isConference = !isJournal && !!(coreEntry || ccfEntry);
+  const isConference = !isJournal && !!(coreEntry || (ccfEntry && !ccfEntry.journal));
 
   // SJR also has some proceedings, under exactly their own name.
   {
@@ -1196,8 +1209,7 @@ export const LIST_EDITIONS = {
   ft50: { label: "Financial Times 50 research journals", edition: "April 2026", source: "Financial Times 50 list (ft.com)", sourceUrl: "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0" },
   utd24: { label: "UT Dallas 24 journals", edition: null, source: "UT Dallas Top 100 Business School Research Rankings journal list", sourceUrl: "https://jsom.utdallas.edu/the-utd-top-100-business-school-research-rankings/list-of-journals" },
   core: { label: "CORE conference ranking", edition: "ICORE2026, or the older CORE portal rank where ICORE2026 has none", source: "CORE portal conference rankings (ICORE2026 plus the older portal list)", sourceUrl: "https://portal.core.edu.au/conf-ranks/" },
-  // The bundled CCF file has no year or edition in it, and scripts/parse_ccf_mhtml.py does not record one.
-  ccf: { label: "China Computer Federation (CCF) recommended venues", edition: null, source: "CCF recommended conference list, parsed from saved CCF pages (scripts/parse_ccf_mhtml.py)" },
+  ccf: { label: "China Computer Federation (CCF) recommended venues", edition: "7th edition, March 2026", source: "CCF recommended journals and conferences, 7th edition: published March 31, 2026, corrected April 9, 2026 (scripts/build_ccf.py)" },
   era: { label: "Excellence in Research for Australia (ERA) journal list", edition: "2023", source: "ERA 2023 journal list workbook (scripts/convert_era_xlsx_to_txt.py)" },
   // The compacted Norwegian register file carries no year; scripts/build_norwegian_compact.mjs does not record one.
   // data.go.kr file 3049043, dated 25 August 2025 (scripts/build_kci.py).

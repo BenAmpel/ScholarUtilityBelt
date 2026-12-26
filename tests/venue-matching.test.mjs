@@ -232,14 +232,15 @@ describe("round two of the outside review", () => {
   });
 
   it("an acronym is unsure when any list gives it to another venue", () => {
-    for (const v of ["FSE 2024", "DAC 2024", "SC 2024", "ACSAC 2020", "AI 2024", "TMI 2020", "DSS 2019", "VLSI 2021", "ACM FSE 2024"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
+    for (const v of ["FSE 2024", "DAC 2024", "SC 2024", "ACSAC 2020", "AI 2024", "TMI 2020", "DSS 2019", "VLSI 2021", "SEC 2024"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
     for (const v of ["CRYPTO 2023", "RAID 2019", "EuroSys 2024", "NETWORKING 2019"]) assert.ok(texts(v).some((t) => t.startsWith("CCF")), v);
     assert.equal(core("ACM FSE 2024"), "A*");
+    assert.ok(texts("ACM FSE 2024").includes("CCF A")); // the sponsor tells it from Fast Software Encryption
     // The conference keeps its letter; the journal of the same name does not lend it one.
     assert.equal(core("AAMAS 2024"), "A");
     assert.equal(core("AAMAS Conference"), "A");
-    for (const v of ["AAMAS Conference", "DAC Conference", "TMI Conference", "CC Conference"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
-    assert.ok(!texts("AAMAS 2024").some((t) => t.startsWith("CCF")));
+    for (const v of ["DAC Conference", "TMI Conference", "CC Conference"]) assert.ok(!texts(v).some((t) => t.startsWith("CCF")), v);
+    for (const v of ["AAMAS 2024", "AAMAS Conference"]) assert.ok(texts(v).includes("CCF B"), v);
     for (const v of ["CRYPTO 2023", "CVPR 2024"]) assert.equal(core(v), "A*", v);
     assert.equal(core("SIGSPATIAL 2023"), "A");
     assert.equal(core("TMI 2020"), "");
@@ -278,5 +279,58 @@ describe("round two of the outside review", () => {
     const names = ["Revue française de gestion", "The Journal of Finance", "Research & Policy (Online)", "경영학연구", "A\u2013B Straße"];
     const out = execFileSync("node", ["scripts/venue-keys.mjs"], { input: names.map((n) => JSON.stringify(n)).join("\n"), encoding: "utf8" });
     assert.deepEqual(out.trim().split("\n").map((l) => JSON.parse(l)), names.map(q.normalizeVenueName));
+  });
+});
+
+describe("CCF's 7th edition (2026)", () => {
+  const ccf = (v) => texts(v).filter((t) => t.startsWith("CCF")).join();
+  it("has the conferences the old file lacked", () => {
+    for (const [v, want] of [
+      ["2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)", "CCF A"],
+      ["Advances in Neural Information Processing Systems", "CCF A"],
+      ["Proceedings of the 2024 CHI Conference on Human Factors in Computing Systems", "CCF A"],
+      ["Proceedings of the 46th International Conference on Software Engineering", "CCF A"],
+      ["International Conference on Machine Learning", "CCF A"],
+      ["Proceedings of the AAAI Conference on Artificial Intelligence", "CCF A"],
+      ["Proceedings of the Thirty-Fourth International Joint Conference on Artificial Intelligence", "CCF B"], // an A until this edition
+      ["IEEE International Conference on Acoustics, Speech and Signal Processing", "CCF B"],
+    ]) assert.equal(ccf(v), want, v);
+  });
+  it("a conference never takes the letter of the journal with its name, nor the other way round", () => {
+    for (const v of ["Proceedings of the 22nd International Conference on World Wide Web", "Proceedings of the ACM Web Conference 2024", "WWW 2024"]) assert.equal(ccf(v), "CCF A", v);
+    assert.equal(ccf("World Wide Web"), "CCF B");
+    assert.equal(ccf("Proceedings of the ACM 2008 conference on Computer Supported Cooperative Work"), "CCF A");
+    assert.equal(ccf("Computational Visual Media"), "CCF B");
+  });
+  it("counts full papers only, as CCF does", () => {
+    const acl = "Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics";
+    assert.equal(ccf(`${acl} (Volume 1: Long Papers)`), "CCF A");
+    assert.equal(ccf(`${acl} (Volume 2: Short Papers)`), "");
+  });
+  it("still knows a venue by the name it had before", () => {
+    for (const v of ["IEEE/ACM Transactions on Networking", "IEEE Transactions on Networking", "2023 USENIX Annual Technical Conference"]) assert.equal(ccf(v), "CCF A", v);
+    assert.equal(ccf("Information Retrieval Journal"), "CCF C");
+  });
+  it("a conference CORE and CCF word differently has both letters, whichever name is cited", () => {
+    for (const [v, want] of [
+      ["Medical Image Computing and Computer-Assisted Intervention", "CCF B"],
+      ["Conference on Learning Theory", "CCF B"],
+      ["Proceedings of the 45th International Conference on Very Large Databases", "CCF A"],
+      ["Proceedings of the 45th International Conference on Very Large Data Bases", "CCF A"],
+    ]) assert.equal(ccf(v), want, v);
+    // One abbreviation, two conferences: Information Security Applications is not CCF's Web Information Systems.
+    assert.equal(ccf("International Workshop on Information Security Applications"), "");
+    for (const v of ["Advances in Cryptology - ASIACRYPT 2020", "Advances in Cryptology - EUROCRYPT 2020"]) assert.notEqual(ccf(v), v.includes("ASIA") ? "CCF A" : "CCF B", v);
+  });
+  it("reads a bare two-digit year in brackets, as USENIX prints it", () => {
+    for (const v of ["14th USENIX symposium on operating systems design and implementation (OSDI 20)", "30th USENIX Security Symposium (USENIX Security 21)"]) {
+      assert.equal(ccf(v), "CCF A", v);
+      assert.ok(texts(v).includes("CORE A*"), v);
+    }
+    assert.deepEqual(texts("14th USENIX Workshop on Offensive Technologies (WOOT 20)").filter((t) => /A/.test(t)), []);
+  });
+  it("a list of the reader's own, without headings, works as before", () => {
+    const own = q.compileQualityIndex({ qualityCcfRanks: "Venue,Rank\nMy Conference on Things|MCT,A\nJournal of Things,B" }, {});
+    assert.ok(q.qualityBadgesForVenue("Proceedings of the 3rd My Conference on Things", own).some((b) => b.text === "CCF A"));
   });
 });

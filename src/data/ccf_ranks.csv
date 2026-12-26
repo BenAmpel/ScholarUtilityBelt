@@ -1,363 +1,680 @@
 Venue,Rank
-ACM Conference on Computer and Communications Security|CCS,A
+# Conferences
+ACM SIGOPS Annual Technical Conference|ACM SIGOPS ATC|USENIX Annual Technical Conference|USENIX ATC,A
+ACM SIGPLAN Symposium on Principles & Practice of Parallel Programming|PPoPP|Principles and Practice of Parallel Programming,A
+Design Automation Conference|DAC,A
+European Conference on Computer Systems|EuroSys|Eurosys Conference,A
+IEEE International Symposium on High Performance Computer Architecture|HPCA,A
+IEEE/ACM International Symposium on Microarchitecture|MICRO,A
+"International Conference for High Performance Computing, Networking, Storage, and Analysis|SC",A
+International Conference on Architectural Support for Programming Languages and Operating Systems|ASPLOS|Architectural Support for Programming Languages and Operating Systems,A
+International Symposium on Computer Architecture|ISCA,A
+The International ACM Symposium on High-Performance Parallel and Distributed Computing|HPDC|ACM International Symposium on High Performance Distributed Computing,A
+USENIX Conference on File and Storage Technologies|FAST,A
 "ACM International Conference on Applications, Technologies, Architectures, and Protocols for Computer Communication|SIGCOMM",A
 ACM International Conference on Mobile Computing and Networking|MobiCom,A
-ACM SIGPLAN Symposium on Principles & Practice of Parallel Programming|PPoPP,A
-ACM Symposium on Theory of Computing|STOC,A
-ACM Transactions on Architecture and Code Optimization|TACO,A
-ACM Transactions on Computer Systems|TOCS,A
-ACM Transactions on Database Systems|TODS,A
-ACM Transactions on Information Systems|TOIS,A
-ACM Transactions on Storage|TOS,A
+IEEE International Conference on Computer Communications|INFOCOM,A
+"Symposium on Network System Design and Implementation|NSDI|Symposium on Networked Systems, Design and Implementation",A
+ACM Conference on Computer and Communications Security|CCS,A
+IEEE Symposium on Security and Privacy|S&P,A
+International Conference on the Theory and Applications of Cryptographic Techniques|EUROCRYPT|International Conference on the Theory and Application of Cryptographic Techniques,A
+International Cryptology Conference|CRYPTO,A
+Network and Distributed System Security Symposium|NDSS,A
+USENIX Security Symposium|USENIX Security,A
+ACM International Conference on the Foundations of Software Engineering|FSE,A
+ACM SIGPLAN Conference on Programming Language Design and Implementation|PLDI,A
+ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages|POPL,A
+ACM Symposium on Operating Systems Principles|SOSP,A
+"Conference on Object-Oriented Programming Systems, Languages, and Applications|OOPSLA",A
+International Conference on Automated Software Engineering|ASE|Automated Software Engineering Conference,A
+International Conference on Software Engineering|ICSE,A
+International Symposium on Formal Methods|FM,A
+International Symposium on Software Testing and Analysis|ISSTA,A
+USENIX Symposium on Operating Systems Design and Implementation|OSDI,A
+ACM SIGKDD Conference on Knowledge Discovery and Data Mining|SIGKDD,A
+ACM SIGMOD Conference|SIGMOD|ACM Special Interest Group on Management of Data Conference,A
+IEEE International Conference on Data Engineering|ICDE,A
+International ACM SIGIR Conference on Research and Development in Information Retrieval|SIGIR,A
+International Conference on Very Large Data Bases|VLDB|International Conference on Very Large Databases,A
+ACM Symposium on the Theory of Computing|STOC,A
 ACM-SIAM Symposium on Discrete Algorithms|SODA,A
 ACM/IEEE Symposium on Logic in Computer Science|LICS,A
-Artificial Intelligence|AI,A
-Conference on Web and Internet Economics|WINE,A
-Design Automation Conference|DAC,A
-European Conference on Computer Systems|EuroSys,A
 IEEE Annual Symposium on Foundations of Computer Science|FOCS,A
-IEEE International Conference on Computer Communications|INFOCOM,A
-IEEE International Symposium on High Performance Computer Architecture|HPCA,A
-IEEE Journal on Selected Areas in Communications|JSAC,A
+International Conference on Computer Aided Verification|CAV|Computer Aided Verification,A
+ACM International Conference on Multimedia|ACM MM,A
+ACM Special Interest Group on Computer Graphics|SIGGRAPH|ACM SIG International Conference on Computer Graphics and Interactive Techniques,A
+IEEE Conference on Virtual Reality and 3D User Interfaces|VR|IEEE Virtual Reality,A
+IEEE Visualization Conference|IEEE VIS,A
+AAAI Conference on Artificial Intelligence|AAAI|National Conference of the American Association for Artificial Intelligence,A
+Annual Meeting of the Association for Computational Linguistics|ACL|Association for Computational Linguistics,A
+Conference on Neural Information Processing Systems|NeurIPS|Advances in Neural Information Processing Systems,A
+IEEE/CVF Computer Vision and Pattern Recognition Conference|CVPR,A
+International Conference on Computer Vision|ICCV,A
+International Conference on Learning Representations|ICLR,A
+International Conference on Machine Learning|ICML,A
+ACM Conference on Computer Supported Cooperative Work and Social Computing|CSCW|ACM Conference on Computer Supported Cooperative Work,A
+ACM Conference on Human Factors in Computing Systems|CHI|International Conference on Human Factors in Computing Systems,A
+ACM International Joint Conference on Pervasive and Ubiquitous Computing|UbiComp,A
+ACM Symposium on User Interface Software and Technology|UIST,A
 IEEE Real-Time Systems Symposium|RTSS,A
-IEEE Symposium on Security and Privacy|S&P,A
-IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems|TCAD,A
-IEEE Transactions on Computers|TC,A
-IEEE Transactions on Dependable and Secure Computing|TDSC,A
-IEEE Transactions on Information Forensics and Security|TIFS,A
-IEEE Transactions on Information Theory|TIT,A
-IEEE Transactions on Knowledge and Data Engineering|TKDE,A
-IEEE Transactions on Mobile Computing|TMC,A
-IEEE Transactions on Parallel and Distributed Systems|TPDS,A
-IEEE Transactions on Pattern Analysis and Machine Intelligence|TPAMI,A
-IEEE/ACM International Symposium on Microarchitecture|MICRO,A
-IEEE/ACM Transactions on Networking|TON,A
-Information and Computation|IANDC,A
-"International Conference for High Performance Computing, Networking, Storage, and Analysis|SC",A
-International Conference on Architectural Support for Programming Languages ​​and Operating Systems|ASPLOS,A
-International Conference on Computer Aided Verification|CAV,A
-International Conference on the Theory and Applications of Cryptographic Techniques|EUROCRYPT,A
-International Cryptology Conference|CRYPTO,A
-International Journal of Computer Vision|IJCV,A
-International Symposium on Computer Architecture|ISCA,A
-International World Wide Web Conference|WWW,A
-Journal of Cryptology,A
-Journal of Machine Learning Research|JMLR,A
-Journal of the ACM|JACM,A
-Network and Distributed System Security Symposium|NDSS,A
-Proceedings of the IEEE|Proc. IEEE,A
-Science China Information Sciences|SCIS,A
-SIAM Journal on Computing|SICOMP,A
-Symposium on Network System Design and Implementation|NSDI,A
-The VLDB Journal|VLDBJ,A
-USENIX Annual Technical Conference|USENIX ATC,A
-USENIX Conference on File and Storage Technologies|FAST,A
-USENIX Security Symposium|USENIX Security,A
+The Web Conference|WWW|International World Wide Web Conference,A
+ACM Symposium on Cloud Computing|SoCC,B
+ACM Symposium on Parallelism in Algorithms and Architectures|SPAA,B
+ACM Symposium on Principles of Distributed Computing|PODC,B
+ACM/SIGDA International Symposium on Field-Programmable Gate Arrays|FPGA,B
+"Design, Automation & Test in Europe|DATE",B
+European Conference on Parallel and Distributed Computing|Euro-Par|International European Conference on Parallel and Distributed Computing,B
+Hot Chips: A Symposium on High Performance Chips|HOT CHIPS,B
+IEEE International Conference on Cluster Computing|CLUSTER,B
+IEEE International Conference on Distributed Computing Systems|ICDCS,B
+IEEE International Parallel & Distributed Processing Symposium|IPDPS,B
+IEEE International Symposium on Circuits and Systems|ISCAS,B
+IEEE Real-Time and Embedded Technology and Applications Symposium|RTAS,B
+International Conference on Computer Design|ICCD,B
+International Conference on Computer-Aided Design|ICCAD,B
+International Conference on Hardware/Software Co-design and System Synthesis|CODES+ISSS,B
+International Conference on High Performance and Embedded Architectures and Compilers|HiPEAC,B
+International Conference on Measurement and Modeling of Computer Systems|SIGMETRICS|Measurement and Modeling of Computer Systems,B
+International Conference on Parallel Architectures and Compilation Techniques|PACT|International Conference on Parallel Architecture and Compilation Techniques,B
+International Conference on Parallel Processing|ICPP,B
+International Conference on Supercomputing|ICS,B
+International Conference on Virtual Execution Environments|VEE,B
+"International Symposium on Computer Performance, Modeling, Measurements and Evaluation|Performance|IFIP International Symposium on Computing Performance, Modelling, Measurement and Evaluation",B
+International Test Conference|ITC,B
+Large Installation System Administration Conference|LISA,B
+Mass Storage Systems and Technologies|MSST,B
+The International Symposium on Code Generation and Optimization|CGO,B
 ACM Conference on Embedded Networked Sensor Systems|SenSys,B
 ACM International Conference on emerging Networking EXperiments and Technologies|CoNEXT,B
 "ACM International Conference on Mobile Systems, Applications, and Services|MobiSys",B
 ACM Internet Measurement Conference|IMC,B
-ACM Symposium on Cloud Computing|SOCC,B
-ACM Symposium on Parallelism in Algorithms and Architectures|SPAA,B
-ACM Symposium on Principles of Distributed Computing|PODC,B
-ACM Transactions on Algorithms|TALG,B
-ACM Transactions on Applied Perception|TAP,B
-ACM Transactions on Autonomous and Adaptive Systems|TAAS,B
-ACM Transactions on Computational Logic|TOCL,B
-ACM Transactions on Design Automation of Electronic Systems|TODAES,B
-ACM Transactions on Embedded Computing Systems|TECS,B
-ACM Transactions on Internet Technology|TOIT,B
-ACM Transactions on Knowledge Discovery from Data|TKDD,B
-ACM Transactions on Mathematical Software|TOMS,B
-"ACM Transactions on Multimedia Computing, Communications and Applications|TOMM",B
-ACM Transactions on Privacy and Security|TOPS,B
-ACM Transactions on Reconfigurable Technology and Systems|TRETS,B
-ACM Transactions on Sensor Networks|TOSN,B
-ACM Transactions on the Web|TWEB,B
-ACM/SIGDA International Symposium on Field-Programmable Gate Arrays|FPGA,B
-Advanced Engineering Informatics|AEI,B
-Algorithmica,B
-Annual Computer Security Applications Conference|ACSAC,B
-Annual International Conference on Research in Computational Molecular Biology|RECOMB,B
-Annual International Conference on the Theory and Application of Cryptology and Information Security|ASIACRYPT,B
-Annual Meeting of the Cognitive Science Society|CogSci,B
-Autonomous Agents and Multi-Agent Systems|AAMAS,B
-Bioinformatics,B
-Briefings in Bioinformatics,B
-Cognition,B
-Computational complexity|CC,B
-Computational Linguistics,B
-Computer Networks|CN,B
-Computer Vision and Image Understanding|CVIU,B
-Computers & Security,B
-Conference on Computational Complexity|CCC,B
-Data & Knowledge Engineering|DKE,B
-Data Mining and Knowledge Discovery|DMKD,B
-"Design, Automation & Test in Europe|DATE",B
-"Designs, Codes and Cryptography",B
-European Conference on Parallel and Distributed Computing|Euro-Par,B
-European Journal of Information Systems|EJIS,B
-European Symposium on Algorithms|ESA,B
-European Symposium on Research in Computer Security|ESORICS,B
-Evolutionary Computation,B
-Fast Software Encryption|FSE,B
-Formal Aspects of Computing|FAC,B
-Formal Methods in System Design|FMSD,B
-Frontiers of Computer Science|FCS,B
-GeoInformatica,B
-Hot Chips: A Symposium on High Performance Chips|HOT CHIPS,B
-IEEE Computer Security Foundations Workshop|CSFW,B
-IEEE International Conference on Bioinformatics and Biomedicine|BIBM,B
-IEEE International Conference on Cluster Computing|CLUSTER,B
-IEEE International Conference on Distributed Computing Systems|ICDCS,B
 IEEE International Conference on Network Protocols|ICNP,B
 "IEEE International Conference on Sensing, Communication, and Networking|SECON",B
-IEEE International Parallel & Distributed Processing Symposium|IPDPS,B
-IEEE International Symposium on Reliable Distributed Systems|SRDS,B
-IEEE Real-Time and Embedded Technology and ApplicationsSymposium|RTAS,B
-IEEE Transactions on Affective Computing|TAC,B
-IEEE Transactions on Automation Science and Engineering|TASAE,B
-IEEE Transactions on Communications|TCOM,B
-IEEE Transactions on Cybernetics,B
-IEEE Transactions on Evolutionary Computation|TEC,B
-IEEE Transactions on Fuzzy Systems|TFS,B
-IEEE Transactions on Geoscience and Remote Sensing|TGARS,B
-IEEE Transactions on Intelligent Transportation Systems|TITS,B
-IEEE Transactions on Medical Imaging|TMI,B
-IEEE Transactions on Neural Networks and learning systems|TNNLS,B
-IEEE Transactions on Robotics|TR,B
-IEEE Transactions on Very Large Scale Integration (VLSI) Systems|TVLSI,B
-IEEE Transactions on Wireless Communications|TWC,B
-IEEE-ACM Transactions on Computational Biology and Bioinformatics|TCBB,B
 IEEE/ACM International Workshop on Quality of Service|IWQoS,B
-"IEEE/ACM Transactions on Audio, Speech and Language Processing|TASLP",B
+International Conference on Information Processing in Sensor Networks|IPSN|Information Processing in Sensor Networks,B
+"International Symposium on Theory, Algorithmic Foundations, and Protocol Design for Mobile Networks and Mobile Computing|MobiHoc|ACM Symposium on Mobile Ad Hoc Networking and Computing",B
+International Workshop on Network and Operating System Support for Digital Audio and Video|NOSSDAV|Network and Operating System Support for Digital Audio and Video,B
+Annual Computer Security Applications Conference|ACSAC,B
+Annual International Conference on the Theory and Application of Cryptology and Information Security|ASIACRYPT,B
+European Symposium on Research in Computer Security|ESORICS,B
+Fast Software Encryption|FSE,B
+IEEE Computer Security Foundations Workshop|CSFW,B
+IEEE International Symposium on Reliable Distributed Systems|SRDS|Symposium on Reliable Distributed Systems,B
+International Conference on Cryptographic Hardware and Embedded Systems|CHES|Workshop on Cryptographic Hardware and Embedded Systems,B
+International Conference on Dependable Systems and Networks|DSN,B
+"International Symposium on Recent Advances in Intrusion Detection|RAID|The International Symposium on Research in Attacks, Intrusions and Defenses",B
+International Workshop on Practice and Theory in Public Key Cryptography|PKC|International Conference on Practice and Theory in Public Key Cryptography,B
+Theory of Cryptography Conference|TCC,B
+ACM SIGPLAN International Conference on Function Programming|ICFP|International Conference on Functional Programming,B
+"ACM SIGPLAN/SIGBED International Conference on Languages, Compilers and Tools for Embedded Systems|LCTES",B
+ACM/IEEE International Conference on Model Driven Engineering Languages and Systems|MoDELS,B
+European Conference on Object-Oriented Programming|ECOOP,B
+European Joint Conferences on Theory and Practice of Software|ETAPS,B
+IEEE International Conference on Program Comprehension|ICPC,B
+"IEEE International Conference on Software Analysis, Evolution, and Reengineering|SANER",B
+IEEE International Conference on Web Services|ICWS,B
+IEEE International Requirements Engineering Conference|RE,B
+IEEE International Symposium on Software Reliability Engineering|ISSRE,B
+International Conference on Advanced Information Systems Engineering|CAiSE,B
+International Conference on Compiler Construction|CC,B
+International Conference on Principles and Practice of Constraint Programming|CP,B
+International Conference on Service Oriented Computing|ICSOC,B
+International Conference on Software Maintenance and Evolution|ICSME,B
+"International Conference on Verification, Model Checking and Abstract Interpretation|VMCAI|Verification, Model Checking and Abstract Interpretation",B
+International Middleware Conference|Middleware,B
+International Static Analysis Symposium|SAS|Static Analysis Symposium,B
+International Symposium on Empirical Software Engineering and Measurement|ESEM,B
+USENIX Workshop on Hot Topics in Operating Systems|HotOS,B
+ACM Conference on Recommender Systems|RecSys,B
+ACM International Conference on Information and Knowledge Management|CIKM,B
+ACM International Conference on Web Search and Data Mining|WSDM,B
+ACM SIGMOD-SIGACT-SIGAI Symposium on Principles of Database Systems|PODS|ACM SIGMOD-SIGACT-SIGART Conference on Principles of Database Systems,B
+Conference on Innovative Data Systems Research|CIDR,B
+European Conference on Machine Learning and Principles and Practice of Knowledge Discovery in Databases|ECML-PKDD|European Conference on Machine Learning and Principles and Practice of Knowledge Discovery in Database,B
+IEEE International Conference on Data Mining|ICDM,B
+IEEE International Semantic Web Conference|ISWC,B
+International Conference on Database Systems for Advanced Applications|DASFAA,B
+International Conference on Database Theory|ICDT,B
+International Conference on Extending Database Technology|EDBT|Extending Database Technology,B
+SIAM International Conference on Data Mining|SDM,B
+Web Information Systems Engineering Conference|WISE|International Conference on Web Information Systems Engineering,B
+Conference on Automated Deduction|CADE|International Conference on Automated Deduction,B
+Conference on Computational Complexity|CCC,B
+European Symposium on Algorithms|ESA,B
+Formal Methods in Computer-Aided Design|FMCAD,B
+"International Colloquium on Automata, Languages and Programming|ICALP",B
+International Computing and Combinatorics Conference|COCOON|International Conference on Computing and Combinatorics,B
+International Conference on Concurrency Theory|CONCUR,B
+International Conference on Hybrid Systems: Computation and Control|HSCC,B
+International Conference on Theory and Applications of Satisfiability Testing|SAT,B
+International Symposium on Computational Geometry|SoCG,B
+ACM SIGGRAPH Symposium on Interactive 3D Graphics and Games|I3D,B
+ACM SIGGRAPH/Eurographics Symposium on Computer Animation|SCA,B
+ACM SIGMM International Conference on Multimedia Retrieval|ICMR,B
+Annual Conference of the European Association for Computer Graphics|Eurographics,B
+Conference of the International Speech Communication Association|INTERSPEECH,B
+Data Compression Conference|DCC,B
+Eurographics Conference on Visualization|EuroVis|Eurographics/IEEE Symposium on Visualization,B
+Eurographics Symposium on Geometry Processing|SGP,B
+Eurographics Symposium on Rendering|EGSR,B
+"IEEE International Conference on Acoustics, Speech and Signal Processing|ICASSP",B
+IEEE International Conference on Multimedia & Expo|ICME,B
+International Symposium on Mixed and Augmented Reality|ISMAR,B
+Pacific Conference on Computer Graphics and Applications|PG,B
+Symposium on Solid and Physical Modeling|SPM|ACM Symposium on Solid and Physical Modelling,B
+Annual Conference on Computational Learning Theory|COLT|Conference on Learning Theory,B
+Conference on Empirical Methods in Natural Language Processing|EMNLP|Empirical Methods in Natural Language Processing,B
+Conference on Uncertainty in Artificial Intelligence|UAI|Conference in Uncertainty in Artificial Intelligence,B
+European Conference on Artificial Intelligence|ECAI,B
+European Conference on Computer Vision|ECCV,B
+IEEE International Conference on Robotics and Automation|ICRA,B
+International Conference on Automated Planning and Scheduling|ICAPS,B
+International Conference on Case-Based Reasoning|ICCBR,B
+International Conference on Computational Linguistics|COLING,B
+International Conference on Principles of Knowledge Representation and Reasoning|KR,B
+International Joint Conference on Artificial Intelligence|IJCAI,B
+International Joint Conference on Autonomous Agents and Multi-agent Systems|AAMAS|International Joint Conference on Autonomous Agents and Multiagent Systems,B
+North American Chapter of the Association for Computational Linguistics|NAACL|North American Association for Computational Linguistics,B
+Parallel Problem Solving from Nature|PPSN,B
+ACM International Conference on Intelligent User Interfaces|IUI,B
+ACM International Conference on Interactive Surfaces and Spaces|ISS,B
+ACM International Conference on Mobile Human-Computer Interaction|MobileHCI|International Conference on Human-Computer Interaction with Mobile Devices and Services,B
+ACM International Conference on Supporting Group Work|GROUP|ACM Special Interest Group on Supporting Group Work,B
+European Conference on Computer Supported Cooperative Work|ECSCW,B
+IEEE International Conference on Pervasive Computing and Communications|PERCOM,B
+The International AAAI Conference on Web and Social Media|ICWSM,B
+Annual International Conference on Research in Computational Molecular Biology|RECOMB|International Conference on Computational Molecular Biology,B
+Annual Meeting of the Cognitive Science Society|CogSci,B
+Conference on Web and Internet Economics|WINE,B
+IEEE International Conference on Bioinformatics and Biomedicine|BIBM,B
+International Conference on Embedded Software|EMSOFT,B
+International conference on Intelligent Systems for Molecular Biology|ISMB|Intelligent Systems in Molecular Biology,B
+International Conference on Medical Image Computing and Computer-Assisted Intervention|MICCAI|Medical Image Computing and Computer-Assisted Intervention,B
+ACM International Conference on Computing Frontiers|CF,C
+ACM International Systems and Storage Conference|SYSTOR|The ACM International System and Storage Conference,C
+ACM/IEEE International Symposium on Networks-on-Chip|NOCS,C
+ACM/IEEE Symposium on Edge Computing|SEC,C
+Asia and South Pacific Design Automation Conference|ASP-DAC,C
+Great Lakes Symposium on VLSI|GLSVLSI,C
+HotStorage|Workshop on Hot Topics in Storage and File Systems,C
+IEEE Asian Test Symposium|ATS,C
+IEEE European Test Symposium|ETS,C
+"IEEE International Conference on Application-Specific Systems, Architectures, and Processors|ASAP",C
+IEEE International Conference on High Performance Computing and Communications|HPCC,C
+"IEEE International Conference on High Performance Computing, Data and Analytics|HiPC|International Conference on High Performance Computing",C
+IEEE International Symposium on Parallel and Distributed Processing with Applications|ISPA,C
+IEEE Symposium on Field-Programmable Custom Computing Machines|FCCM,C
+IEEE Symposium on High-Performance Interconnects|HOTI,C
+IEEE VLSI Test Symposium|VTS,C
+"IEEE/ACM International Symposium on Cluster, Cloud and Grid Computing|CCGRID",C
+IFIP International Conference on Network and Parallel Computing|NPC,C
+International Conference on Algorithms and Architectures for Parallel Processing|ICA3PP,C
+"International Conference on Compilers, Architectures, and Synthesis for Embedded Systems|CASES|International Conference on Compilers, Architecture, and Synthesis for Embedded Systems",C
+International Conference on Field-Programmable Logic and Applications|FPL|Field Programmable Logic and Applications,C
+International Conference on Field-Programmable Technology|FPT,C
+International Conference on Joint Cloud Computing|JCC,C
+"International Conference on Networking, Architecture and Storages|NAS",C
+International Conference on Parallel and Distributed Systems|ICPADS,C
+International Symposium on Advanced Parallel Processing Technology|APPT,C
+International Symposium on Low Power Electronics and Design|ISLPED,C
+"International Symposium on Modeling, Analysis, and Simulation of Computer and Telecommunication Systems|MASCOTS|Symposium Model Analysis and Simulation of Computer and Telecommunications Systems",C
+International Symposium on Physical Design|ISPD,C
+International Test Conference in Asia|ITC-Asia,C
+ACM The Workshop on Hot Topics in Networks|HotNets,C
+ACM/IEEE Symposium on Architectures for Networking and Communication Systems|ANCS,C
+Asia-Pacific Network Operations and Management Symposium|APNOMS,C
+Asia-Pacific Workshop on Networking|APNet,C
+IEEE Conference on Local Computer Networks|LCN,C
+IEEE Global Communications Conference|GLOBECOM|IEEE Global Telecommunications Conference,C
+IEEE International Conference on Communications|ICC,C
+IEEE International Conference on Computer Communications and Networks|ICCCN|International Conference on Computer Communication and Networks,C
+IEEE International Conference on Mobile Ad-hoc and Sensor Systems|MASS,C
+IEEE International Conference on Peer-to-Peer Computing|P2P,C
+IEEE International Performance Computing and Communications Conference|IPCCC,C
+IEEE International Symposium on a World of Wireless Mobile and Multimedia Networks|WoWMoM,C
+IEEE Symposium on Computers and Communications|ISCC,C
+IEEE Wireless Communications and Networking Conference|WCNC,C
+IFIP International Conferences on Networking|Networking,C
+IFIP/IEEE International Symposium on Integrated Network Management|IM|IFIP/IEEE International Symposium on Integrated Management,C
+"International Conference on Formal Techniques for Distributed Objects, Components, and Systems|FORTE|IFIP Joint International Conference on Formal Description Techniques and Protocol Specification, Testing, And Verification",C
+"International Conference on Mobility, Sensing and Networking|MSN",C
+"International Conference on Modeling, Analysis and Simulation of Wireless and Mobile Systems|MSWiM|ACM/IEEE International Conference on Modelling, Analysis and Simulation of Wireless and Mobile Systems",C
+The International Conference on Wireless Artificial Intelligent Computing Systems and Applications|WASA,C
+"ACM Asia Conference on Computer and Communications Security|AsiaCCS|Asia Conference on Information, Computer and Communications Security",C
+ACM Conference on Security and Privacy in Wireless and Mobile Networks|WiSec,C
+ACM Symposium on Access Control Models and Technologies|SACMAT,C
+ACM Workshop on Digital Rights Management|DRM|ACM Digital Rights Management Workshop,C
+ACM Workshop on Information Hiding and Multimedia Security|IH&MMSec|Information Hiding and Multimedia Security Workshop,C
+Australasia Conference on Information Security and Privacy|ACISP|Australasian Conference on Information Security and Privacy,C
+Conference on Data and Application Security and Privacy|CODASPY,C
+"Conference on Detection of Intrusions and Malware & Vulnerability Assessment|DIMVA|GI International Conference on Detection of Intrusions and Malware, and Vulnerability Assessment",C
+Digital Forensic Research Workshop|DFRWS,C
+Financial Cryptography and Data Security|FC,C
+IEEE European Symposium on Security and Privacy|EuroS&P,C
+"IEEE International Conference on Trust, Security and Privacy in Computing and Communications|TrustCom",C
+IFIP International Information Security Conference|SEC,C
+IFIP Working Group 11.9 International Conference on Digital Forensics|IFIP WG 11.9,C
+Information Security Conference|ISC,C
+International Conference on Applied Cryptography and Network Security|ACNS,C
+"International Conference on Blockchain, Artificial Intelligence, and Trustworthy Systems|BlockSys",C
+International Conference on Cyber Security and Cloud Computing|CSCloud,C
+International Conference on Digital Forensics & Cyber Crime|ICDF2C,C
+International Conference on Information and Communications Security|ICICS,C
+International Conference on Information Security and Cryptology|Inscrypt|SKLOIS Conference on Information Security and Cryptology,C
+International Conference on Security and Privacy in Communication Networks|SecureComm|International Conference on Security and Privacy for Communication Networks,C
+New Security Paradigms Workshop|NSPW,C
+Passive and Active Measurement Conference|PAM,C
+Privacy Enhancing Technologies Symposium|PETS,C
+Selected Areas in Cryptography|SAC,C
+Symposium On Usable Privacy and Security|SOUPS,C
+The Cryptographer's Track at RSA Conference|CT-RSA|Cryptographers Track at RSA Conference,C
+USENIX Workshop on Hot Topics in Security|HotSec,C
+ACM SIGPLAN Workshop on Partial Evaluation and Program Manipulation|PEPM,C
+ACMSIGPLAN-SIGSOFT Workshop on Program Analysis for Software Tools and Engineering|PASTE|ACM SIGSOFT Workshop on Program Analysis for Software Tools and Engineering,C
+Asia-Pacific Software Engineering Conference|APSEC,C
+Asia-Pacific Symposium on Internetware|Internetware,C
+Asian Symposium on Programming Languages and Systems|APLAS,C
+IEEE International Conference on Software Services Engineering|SSE,C
+"IEEE International Conference on Software Testing, Verification and Validation|ICST",C
+IEEE International Symposium on Performance Analysis of Systems and Software|ISPASS,C
+IEEE International Working Conference on Source Code Analysis and Manipulation|SCAM,C
+International Computer Software and Applications Conference|COMPSAC,C
+International Conference on Engineering of Complex Computer Systems|ICECCS,C
+International Conference on Evaluation and Assessment in Software Engineering|EASE,C
+International Conference on Formal Engineering Methods|ICFEM,C
+International Conference on Formal Methods and Models for Co-Design|MEMOCODE,C
+International Conference on Runtime Verification|RV,C
+International Conference on Software and System Process|ICSSP|International Conference on Software and System Processes,C
+International Conference on Software Engineering and Knowledge Engineering|SEKE,C
+"International Conference on Software Quality, Reliability and Security|QRS|Software Quality, Reliability, and Security",C
+International Conference on Software Reuse|ICSR,C
+International Conference on Web Engineering|ICWE,C
+International Symposium on Automated Technology for Verification and Analysis|ATVA,C
+International Symposium on Logic-based Program Synthesis and Transformation|LOPSTR,C
+International Symposium on Model Checking of Software|SPIN,C
+Mining Software Repositories|MSR|IEEE International Working Conference on Mining Software Repositories,C
+Requirements Engineering: Foundation for Software Quality|REFSQ|International Workshop on Requirements Engineering: Foundation for Software Quality,C
+Theoretical Aspects of Software Engineering Conference|TASE|International Symposium on Theoretical Aspects of Software Engineering,C
+Working IEEE/IFIP Conference on Software Architecture|WICSA,C
+Asia Pacific Web Conference|APWeb,C
+European Conference on Information Retrieval|ECIR,C
+Extended Semantic Web Conference|ESWC,C
+International Conference on Advanced Data Mining and Applications|ADMA,C
+International Conference on Conceptual Modeling|ER|International Conference on Conceptual Modelling,C
+International Conference on Database and Expert System Applications|DEXA|International Conference on Database and Expert Systems Applications,C
+International Conference on Mobile Data Management|MDM,C
+International Conference on Scientific and Statistical Database Management|SSDBM|International Conference on Scientific and Statistical Data Base Management,C
+International Conference on Web Age Information Management|WAIM,C
+International Symposium on Spatial and Temporal Databases|SSTD,C
+International Workshop on Web and Databases|WebDB,C
+Pacific-Asia Conference on Knowledge Discovery and Data Mining|PAKDD,C
+Web Information Systems and Applications|WISA,C
+Computer Science Logic|CSL,C
+Foundations of Software Technology and Theoretical Computer Science|FSTTCS,C
+IEEE International Conference on Data Science and Advanced Analytics|DSAA,C
+International Colloquium on Theoretical Aspects of Computing|ICTAC,C
+International Conference on Formal Structures for Computation and Deduction|FSCD|International Conference on Rewriting Techniques and Applications|RTA,C
+International Conference on Integer Programming and Combinatorial Optimization|IPCO|Conference on Integer Programming and Combinatorial Optimization,C
+International Conference on Mathematical Foundations of Computer Science|MFCS|International Symposium on Mathematical Foundations of Computer Science,C
+International Symposium on Algorithms and Computation|ISAAC,C
+"International Symposium on Software Engineering: Theories, Tools, and Applications|SETTA",C
+Symposium on Theoretical Aspects of Computer Science|STACS|International Symposium on Theoretical Aspects of Computer Science,C
+ACM Multimedia Asia|MMAsia|ACM International Conference on Multimedia in Asia,C
+ACM Symposium on Virtual Reality Software and Technology|VRST|ACM Virtual Reality Software and Technology,C
+Automatic Speech Recognition and Understanding Workshop|ASRU,C
+Chinese Conference on Pattern Recognition and Computer Vision|PRCV,C
+International Conference on Computational Visual Media|CVM,C
+Computer Graphics International|CGI,C
+Geometric Modeling and Processing|GMP|Geometry Modeling and Processing,C
+IEEE International Conference on Image Processing|ICIP,C
+IEEE Pacific Visualization Symposium|PacificVis,C
+International Conference on 3D Vision|3DV,C
+"International Conference on Computer Animation, Social Agents, and Extended Reality|CASAXR|International Conference on Computer Animation and Social Agents|CASA",C
+International Conference on Computer-Aided Design and Computer Graphics|CAD/Graphics,C
+International Conference on Image and Graphics|ICIG,C
+International Conference on Multimedia Modeling|MMM|International Conference on Multimedia Modelling,C
+National Conference on Man-Machine Speech Communication|NCMMSC,C
+Shape Modeling International|SMI,C
+Spoken Language Technology|SLT,C
+Asian Conference on Computer Vision|ACCV,C
+Asian Conference on Machine Learning|ACML,C
+British Machine Vision Conference|BMVC,C
+CCF International Conference on Natural Language Processing and Chinese Computing|NLPCC,C
+Conference on Computational Natural Language Learning|CoNLL,C
+Congress on Evolutionary Computation|IEEE CEC,C
+Genetic and Evolutionary Computation Conference|GECCO|Genetic and Evolutionary Computations,C
+IEEE International Conference on Automatic Face and Gesture Recognition|FG,C
+IEEE International Conference on Tools with Artificial Intelligence|ICTAI,C
+IEEE/RSJ International Conference on Intelligent Robots and Systems|IROS,C
+International Conference on Algorithmic Learning Theory|ALT|Algorithmic Learning Theory,C
+International Conference on Artificial Intelligence and Statistics|AISTATS,C
+International Conference on Artificial Neural Networks|ICANN,C
+International Conference on Distributed Artificial Intelligence|DAI,C
+International Conference on Document Analysis and Recognition|ICDAR,C
+International Conference on Inductive Logic Programming|ILP|Inductive Logic Programming,C
+"International conference on Knowledge Science, Engineering and Management|KSEM",C
+International Conference on Neural Information Processing|ICONIP,C
+International Conference on Pattern Recognition|ICPR,C
+International Joint Conference on Biometrics|IJCB,C
+International Joint Conference on Neural Networks|IJCNN,C
+Pacific Rim International Conference on Artificial Intelligence|PRICAI,C
+ACM Interaction Design and Children|IDC,C
+ACM International Conference on Multimodal Interaction|ICMI,C
+ACM SIGCHI Conference on Designing Interactive Systems|DIS|Designing Interactive Systems,C
+CCF International Conference on Extended Reality|ICXR,C
+"Conference on Green, Pervasive and Cloud Computing|GPC|International Conference on Green, Pervasive and Cloud Computing",C
+Graphics Interface|GI,C
+IEEE International Conference on Ubiquitous Intelligence and Computing|UIC,C
+IEEE World Haptics Conference,C
+International ACM SIGACCESS Conference on Computers and Accessibility|ASSETS,C
+"International Conference on Collaborative Computing: Networking, Applications and Worksharing|CollaborateCom|International Conference on Collaborative Computing: Networks, Applications and Worksharing",C
+International Conference on Computer Supported Cooperative Work in Design|CSCWD,C
+International Conference on Cooperative Information Systems|CoopIS,C
+International Conference on Human- Computer Interaction of International Federation for Information Processing|INTERACT|IFIP TC13 Conference on Human-Computer Interaction,C
+"International Conference on Mobile and Ubiquitous Systems: Computing, Networking and Services|MobiQuitous|International Conference on Mobile and Ubiquitous Systems: Networks and Services",C
+International Working Conference on Advanced Visual Interfaces|AVI|Advanced Visual Interfaces,C
+ACM Special Interest Group on Spatial Information|SIGSPATIAL|ACM International Conference on Advances in Geographic Information Systems,C
+Advances in Financial Technologies|AFT,C
+American Medical Informatics Association Annual Symposium|AMIA|American Medical Informatics Annual Fall Symposium,C
+Asia Pacific Bioinformatics Conference|APBC,C
+IEEE International Conference on Big Data|IEEE BigData,C
+IEEE International Conference on Cloud Computing|IEEE CLOUD,C
+"IEEE International Conference on Systems, Man, and Cybernetics|SMC",C
+International Conference on Intelligent Computing|ICIC,C
+International Conference on Service Science|ICSS,C
+International Conference on Spatial Information Theory|COSIT|Conference on Spatial Information Theory,C
+International Joint Conference on Theoretical Computer Science-Frontier of Algorithmic Wisdom|IJTCS-FAW,C
+International Symposium on Algorithmic Game Theory|SAGT,C
+International Symposium on Bioinformatics Research and Applications|ISBRA,C
+# Journals
+ACM Transactions on Architecture and Code Optimization|TACO,A
+ACM Transactions on Computer Systems|TOCS,A
+ACM Transactions on Storage|TOS,A
+IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems|TCAD,A
+IEEE Transactions on Computers|TC,A
+IEEE Transactions on Parallel and Distributed Systems|TPDS,A
+IEEE Journal on Selected Areas in Communications|JSAC,A
+IEEE Transactions on Mobile Computing|TMC,A
+IEEE Transactions on Networking|TON|IEEE/ACM Transactions on Networking,A
+IEEE Transactions on Dependable and Secure Computing|TDSC,A
+IEEE Transactions on Information Forensics and Security|TIFS,A
+Journal of Cryptology,A
+ACM Transactions on Programming Languages and Systems|TOPLAS,A
+ACM Transactions on Software Engineering and Methodology|TOSEM,A
+IEEE Transactions on Services Computing|TSC,A
+IEEE Transactions on Software Engineering|TSE,A
+ACM Transactions on Database Systems|TODS,A
+ACM Transactions on Information Systems|TOIS,A
+IEEE Transactions on Knowledge and Data Engineering|TKDE,A
+The VLDB Journal|VLDBJ,A
+IEEE Transactions on Information Theory|TIT,A
+Information and Computation|IANDC,A
+SIAM Journal on Computing|SICOMP,A
+ACM Transactions on Graphics|TOG,A
+IEEE Transactions on Image Processing|TIP,A
+IEEE Transactions on Multimedia|TMM,A
+IEEE Transactions on Visualization and Computer Graphics|TVCG,A
+Artificial Intelligence|AI,A
+IEEE Transactions on Pattern Analysis and Machine Intelligence|TPAMI,A
+International Journal of Computer Vision|IJCV,A
+Journal of Machine Learning Research|JMLR,A
+ACM Transactions on Computer-Human Interaction|TOCHI,A
+International Journal of Human-Computer Studies|IJHCS,A
+Bioinformatics,A
+Journal of the ACM|JACM,A
+Proceedings of the IEEE|Proc. IEEE,A
+Science China Information Sciences|SCIS,A
+ACM Transactions on Autonomous and Adaptive Systems|TAAS,B
+ACM Transactions on Design Automation of Electronic Systems|TODAES,B
+ACM Transactions on Embedded Computing Systems|TECS,B
+ACM Transactions on Reconfigurable Technology and Systems|TRETS,B
+IEEE Transactions on Cloud Computing|TCC,B
+IEEE Transactions on Very Large Scale Integration (VLSI) Systems|TVLSI,B
+Journal of Parallel and Distributed Computing|JPDC,B
+Journal of Systems Architecture: Embedded Software Design|JSA,B
+Parallel Computing,B
+Performance Evaluation: An International Journal,B
+ACM Transactions on Internet Technology|TOIT,B
+"ACM Transactions on Multimedia Computing, Communications and Applications|TOMM",B
+ACM Transactions on Sensor Networks|TOSN,B
+Computer Networks|CN,B
+IEEE Transactions on Communications|TCOM,B
+IEEE Transactions on Wireless Communications|TWC,B
+ACM Transactions on Privacy and Security|TOPS,B
+Computers & Security,B
+Cybersecurity,B
+"Designs, Codes and Cryptography",B
+Journal of Computer Security|JCS,B
+Automated Software Engineering|ASE,B
+Empirical Software Engineering|ESE,B
+IET Software|IETS,B
+Information and Software Technology|IST,B
+Journal of Functional Programming|JFP,B
+Journal of Software: Evolution and Process,B
+Journal of Systems and Software|JSS,B
+Requirements Engineering|RE,B
+Science of Computer Programming|SCP,B
+Software and Systems Modeling|SoSyM,B
+"Software Testing, Verification and Reliability|STVR",B
+Software: Practice and Experience|SPE,B
+ACM Transactions on Knowledge Discovery from Data|TKDD,B
+ACM Transactions on the Web|TWEB,B
+Advanced Engineering Informatics|AEI,B
+Data & Knowledge Engineering|DKE,B
+Data Mining and Knowledge Discovery|DMKD,B
+Data Science and Engineering|DSE,B
+European Journal of Information Systems|EJIS,B
+GeoInformatica,B
 Information Processing and Management|IPM,B
 Information Sciences,B
 Information Systems|IS,B
-INFORMS Journal on Computing|INFORMS,B
-"International Colloquium on Automata, Languages ​​and Programming|ICALP",B
-International Computing and Combinatorics Conference|COCOON,B
-International Conference on Automated Deduction/International Joint Conference on Automated Reasoning,B
-International Conference on Computer Design|ICCD,B
-International Conference on Computer-Aided Design|ICCAD,B
-International Conference on Concurrency Theory|CONCUR,B
-International Conference on Cryptographic Hardware and Embedded Systems|CHES,B
-International Conference on Dependable Systems and Networks|DSN,B
-International Conference on Embedded Software|EMSOFT,B
-International Conference on Hardware/Software Co-design and System Synthesis|CODES+ISSS,B
-International Conference on High Performance and Embedded Architectures and Compilers|HiPEAC,B
-International Conference on Hybrid Systems: Computation and Control|HSCC,B
-International Conference on Information Processing in Sensor Networks|IPSN,B
-International conference on Intelligent Systems for Molecular Biology|ISMB,B
-International Conference on Measurement and Modeling of Computer Systems|SIGMETRICS,B
-International Conference on Medical Image Computing and Computer-Assisted Intervention|MICCAI,B
-International Conference on Parallel Architectures and Compilation Techniques|PACT,B
-International Conference on Parallel Processing|ICPP,B
-International Conference on Supercomputing|ICS,B
-International Conference on Theory and Applications of Satisfiability Testing|SAT,B
-International Conference on Virtual Execution Environments|VEE,B
-International Journal of Approximate Reasoning|IJAR,B
-International Symposium on Computational Geometry|SoCG,B
-"International Symposium on Computer Performance, Modeling, Measurements and Evaluation|Performance",B
-International Symposium on Recent Advances in Intrusion Detection|RAID,B
-"International Symposium on Theory, Algorithmic Foundations, and Protocol Design for Mobile Networks and Mobile Computing|MobiHoc",B
-International Workshop on Network and Operating System Support for Digital Audio and Video|NOSSDAV,B
-International Workshop on Practice and Theory in Public Key Cryptography|PKC,B
-Journal of Artificial Intelligence Research|JAIR,B
-Journal of Automated Reasoning,B
-Journal of Computer and System Sciences|JCSS,B
-Journal of Computer Science and Technology|JCST,B
-Journal of Computer Security|JCS,B
-Journal of Global Optimization|JGO,B
-Journal of Parallel and Distributed Computing|JPDC,B
-"Journal of Speech, Language, and Hearing Research|JSLHR",B
-Journal of Symbolic Computation|JSC,B
-Journal of Systems Architecture: Embedded Software Design|JSA,B
-Journal of the American Medical Informatics Association|JAMIA,B
 Journal of the Association for Information Science and Technology|JASIST,B
 Journal of Web Semantics|JWS,B
 Knowledge and Information Systems|KAIS,B
-Machine Learning,B
+ACM Transactions on Algorithms|TALG,B
+ACM Transactions on Computational Logic|TOCL,B
+ACM Transactions on Mathematical Software|TOMS,B
+Algorithmica,B
+Computational complexity|CC,B
+Formal Aspects of Computing|FAC,B
+Formal Methods in System Design|FMSD,B
+INFORMS Journal on Computing|INFORMS,B
+Journal of Computer and System Sciences|JCSS,B
+Journal of Global Optimization|JGO,B
+Journal of Symbolic Computation|JSC,B
 Mathematical Structures in Computer Science|MSCS,B
+Theoretical Computer Science|TCS,B
+Computational Visual Media|CVMJ,B
+Computer Aided Geometric Design|CAGD,B
+Computer Graphics Forum|CGF,B
+Computer-Aided Design|CAD,B
+IEEE Transactions on Circuits and Systems for Video Technology|TCSVT,B
+SIAM Journal on Imaging Sciences|SIIMS,B
+Speech Communication|SPECOM,B
+The Journal of the Acoustical Society of America|JASA,B
+ACM Transactions on Applied Perception|TAP,B
+Autonomous Agents and Multi-Agent Systems|AAMAS,B
+Computational Linguistics,B
+Computer Vision and Image Understanding|CVIU,B
+Evolutionary Computation,B
+IEEE Transactions on Affective Computing|TAC,B
+"IEEE Transactions on Audio, Speech and Language Processing|TASLP|IEEE/ACM Transactions on Audio, Speech and Language Processing",B
+IEEE Transactions on Cybernetics,B
+IEEE Transactions on Evolutionary Computation|TEC,B
+IEEE Transactions on Fuzzy Systems|TFS,B
+IEEE Transactions on Neural Networks and learning systems|TNNLS,B
+International Journal of Approximate Reasoning|IJAR,B
+Journal of Artificial Intelligence Research|JAIR,B
+Journal of Automated Reasoning,B
+"Journal of Speech, Language, and Hearing Research|JSLHR",B
+Machine Learning,B
 Neural Computation,B
 Neural Networks,B
-Parallel Computing,B
 Pattern Recognition|PR,B
-Performance Evaluation: An International Journal,B
+Transactions of the Association for Computational Linguistics|TACL,B
+CCF Transactions on Pervasive Computing and Interaction|CCF TPCI,B
+Computer Supported Cooperative Work|CSCW,B
+Human-Computer Interaction|HCI,B
+IEEE Transactions on Human-Machine Systems,B
+"IEEE Transactions on Systems, Man, and Cybernetics: Systems|TSMC",B
+Interacting with Computers|IWC,B
+International Journal of Human-Computer Interaction|IJHCI,B
+User Modeling and User-Adapted Interaction|UMUAI,B
+Blockchain: Research and Applications|BCRA,B
+Briefings in Bioinformatics,B
+Cognition,B
+Frontiers of Computer Science|FCS,B
+IEEE Transactions on Automation Science and Engineering|TASAE,B
+IEEE Transactions on Geoscience and Remote Sensing|TGARS,B
+IEEE Transactions on Intelligent Transportation Systems|TITS,B
+IEEE Transactions on Medical Imaging|TMI,B
+IEEE Transactions on Robotics|TR,B
+IEEE/ACM Transactions on Computational Biology and Bioinformatics|TCBB,B
+Journal of Computer Science and Technology|JCST,B
+Journal of the American Medical Informatics Association|JAMIA,B
 PLOS Computational Biology,B
 The Computer Journal,B
-The International Symposium on Code Generation and Optimization|CGO,B
-Theoretical Computer Science|TCS,B
-Theory of Cryptography Conference|TCC,B
 World Wide Web|WWW,B
-ACM International Conference on Computing Frontiers|CF,C
-ACM International Systems and Storage Conference|SYSTOR,C
 ACM Journal on Emerging Technologies in Computing Systems|JETC,C
-ACM Special Interest Group on Spatial Information|SIGSPATIAL,C
-ACM The Workshop on Hot Topics in Networks|HotNets,C
-ACM Transactions on Asian and Low-Resource Language Information Processing|TALLIP,C
-ACM Transactions on Computing Education|TOCE,C
-ACM Transactions on Cyber-Physical Systems|TCPS,C
-ACM Transactions on Interactive Intelligent Systems|TIIS,C
-ACM/IEEE International Symposium on Networks-on-Chip|NOCS,C
-ACM/IEEE Symposium on Architectures for Networking and Communication Systems|ANCS,C
-Acta Informatica|ACTA,C
+CCF Transactions on High Performance Computing|CCF-THPC,C
+Concurrency and Computation: Practice and Experience,C
+Distributed Computing|DC,C
+Future Generation Computer Systems|FGCS,C
+IEEE Transactions on Circuits and Systems I: Regular Papers|TCASI,C
+IEEE Transactions on Sustainable Computing|TSUSC,C
+"Integration, the VLSI Journal|Integration",C
+Journal of Electronic Testing-Theory and Applications|JETTA,C
+Journal of Grid Computing|JGC,C
+Real-Time Systems|RTS,C
+The Journal of Supercomputing|TJSC,C
+ACM Transactions on Internet of Things|TIOT,C
 Ad hoc Networks,C
-American Medical Informatics Association Annual Symposium|AMIA,C
+Computer Communications|CC,C
+IEEE Internet of Things Journal|IOT,C
+IEEE Transactions on Network and Service Management|TNSM,C
+IET Communications,C
+Journal of Network and Computer Applications|JNCA,C
+Mobile Networks and Applications|MONET,C
+Networks,C
+Peer-to-Peer Networking and Applications|PPNA,C
+Wireless Communications and Mobile Computing|WCMC,C
+Wireless Networks,C
+Computer Law & Security Review|CLSR,C
+EURASIP Journal on Information Security,C
+High-Confidence Computing|HCC,C
+IET Information Security,C
+Information and Computer Security|IMCS,C
+International Journal of Information and Computer Security|IJICS,C
+International Journal of Information Security and Privacy|IJISP,C
+Journal of Information Security and Applications|JISA,C
+Security and Communication Networks|SCN,C
+"Computer Languages, Systems and Structures|CL",C
+International Journal of Software Engineering and Knowledge Engineering|IJSEKE,C
+International Journal of Software Tools for Technology Transfer|STTT,C
+Journal of Logical and Algebraic Methods in Programming|JLAMP,C
+Journal of Web Engineering|JWE,C
+Proceedings of the ACM on Programming Languages|PACM PL,C
+Service Oriented Computing and Applications|SOCA,C
+Software Quality Journal|SQJ,C
+Theory and Practice of Logic Programming|TPLP,C
+ACM Transactions on Intelligent Systems and Technology|TIST,C
+ACM Transactions on Recommender Systems|TORS,C
+Discover Computing|Information Retrieval Journal,C
+Distributed and Parallel Databases|DPD,C
+Information & Management|I&M,C
+Information Processing Letters|IPL,C
+International Journal of Cooperative Information Systems|IJCIS,C
+International Journal of Geographical Information Science|IJGIS,C
+International Journal of Intelligent Systems|IJIS,C
+International Journal of Knowledge Management|IJKM,C
+International Journal on Semantic Web and Information Systems|IJSWIS,C
+Journal of Computer Information Systems|JCIS,C
+Journal of Database Management|JDM,C
+Journal of Global Information Technology Management|JGITM,C
+Journal of Intelligent Information Systems|JIIS,C
+The Journal of Strategic Information Systems|JSIS,C
+ACM Transactions in Quantum Computing|TQC,C
+Acta Informatica|ACTA,C
 Annals of Pure and Applied Logic|APAL,C
+Discrete Applied Mathematics|DAM,C
+Fundamenta Informaticae|FUIN,C
+Journal of Complexity|JCOMPLEXITY,C
+Journal of Logic and Computation|LOGCOM,C
+Logical Methods in Computer Science|LMCS,C
+SIAM Journal on Discrete Mathematics|SIDMA,C
+The Journal of Symbolic Logic|JSL,C
+Theory of Computing Systems,C
+Computational Geometry: Theory and Applications|CGTA,C
+computer animation & virtual worlds|CAVW,C
+Computers & Graphics|C&G,C
+Discrete & Computational Geometry|DCG,C
+Graphical Models|GMOD,C
+IEEE Signal Processing Letters|SPL,C
+IET Image Processing|IET-IPR,C
+Journal of Visual Communication and Image Representation|JVCIR,C
+Multimedia Systems|MS,C
+Multimedia Tools and Applications|MTA,C
+Signal Processing|SIGPRO,C
+Signal Processing: Image Communication|IMAGE,C
+The Visual Computer|TVC,C
+Virtual Reality & Intelligent Hardware|VRIH,C
+Visual Informatics|VI,C
+ACM Journal on Autonomous Transportation Systems|JATS,C
+ACM Transactions on Asian and Low-Resource Language Information Processing|TALLIP,C
+ACM Transactions on Evolutionary Learning and Optimization|TELO,C
+ACM Transactions on Interactive Intelligent Systems|TIIS,C
 Applied Intelligence,C
 Artificial Intelligence in Medicine|AIM,C
 Artificial Life,C
-Asia and South Pacific Design Automation Conference|ASP-DAC,C
-Asia Pacific Bioinformatics Conference|APBC,C
-Asia-Pacific Network Operations and Management Symposium|APNOMS,C
-Asia-Pacific Workshop on Networking|APNet,C
-BMC Bioinformatics,C
-CCF Transactions on High Performance Computing|CCF-THPC,C
 Computational Intelligence,C
-Computer Communications|CC,C
-Computer Law & Security Review|CLSR,C
-Computer Science Logic|CSL,C
 Computer Speech & Language,C
-Concurrency and Computation: Practice and Experience,C
 Connection Science,C
-Cybernetics and Systems,C
-Cybersecurity,C
-Data Science and Engineering|DSE,C
 Decision Support Systems|DSS,C
-Discrete Applied Mathematics|DAM,C
-Distributed and Parallel Databases|DPD,C
-Distributed Computing|DC,C
 Engineering Applications of Artificial Intelligence|EAAI,C
-EURASIP Journal on Information Security,C
 Expert Systems,C
 Expert Systems with Applications|ESWA,C
-Formal Method in Computer-Aided Design|FMCAD,C
-Foundations of Software Technology and Theoretical Computer Science|FSTTCS,C
-Frontiers of Information Technology & Electronic Engineering|FITEE,C
-Fundamenta Informaticae|FUIN,C
-Future Generation Computer Systems|FGCS,C
 Fuzzy Sets and Systems,C
-Great Lakes Symposium on VLSI|GLSVLSI,C
-IEEE Asian Test Symposium|ATS,C
-IEEE Conference on Local Computer Networks|LCN,C
-IEEE European Test Symposium|ETS,C
-IEEE Geoscience and Remote Sensing Letters,C
-IEEE Global Communications Conference|GLOBECOM,C
-"IEEE International Conference on Application-Specific Systems, Architectures, and Processors|ASAP",C
-IEEE International Conference on Big Data|IEEE BigData,C
-IEEE International Conference on Cloud Computing|IEEE CLOUD,C
-IEEE International Conference on Communications|ICC,C
-IEEE International Conference on Computer Communications and Networks|ICCCN,C
-IEEE International Conference on Data Science and Advanced Analytics|DSAA,C
-IEEE International Conference on High Performance Computing and Communications|HPCC,C
-"IEEE International Conference on High Performance Computing, Data and Analytics|HiPC",C
-IEEE International Conference on Mobile Ad-hoc and Sensor Systems|MASS,C
-IEEE International Conference on P2P Computing|P2P,C
-"IEEE International Conference on Systems, Man, and Cybernetics|SMC",C
-IEEE International Performance Computing and Communications Conference|IPCCC,C
-IEEE International Symposium on a World of Wireless Mobile and Multimedia Networks|WoWMoM,C
-IEEE International Symposium on Parallel and Distributed Processing with Applications|ISPA,C
-IEEE Internet of Things Journal|IoT,C
-IEEE Journal of Biomedical and Health Informatics|JBHI,C
-IEEE Symposium on Computers and Communications|ISCC,C
-IEEE Symposium on Field-Programmable Custom Computing Machines|FCCM,C
-IEEE Transactions on Big Data|TBD,C
-IEEE Transactions on Circuits and Systems I: Regular Papers|TCASI,C
-IEEE Transactions on Cloud Computing|TCC,C
-IEEE Transactions on Computational Social Systems|TCSS,C
 IEEE Transactions on Games|TG,C
-IEEE Transactions on Industrial Informatics|TII,C
-IEEE Transactions on Network and Service Management|TNSM,C
-IEEE Transactions on Reliability,C
-IEEE Transactions on Sustainable Computing|TSUSC,C
-IEEE VLSI Test Symposium|VTS,C
-IEEE Wireless Communications and Networking Conference|WCNC,C
-"IEEE/ACM International Symposium on Cluster, Cloud and Grid Computing|CCGRID",C
-IET Communications,C
 IET Computer Vision|IET-CVI,C
-IET Information Security,C
-IET Intelligent Transport Systems,C
 IET Signal Processing,C
-IFIP International Conference on Network and Parallel Computing|NPC,C
-IFIP International Conferences on Networking|Networking,C
-IFIP/IEEE International Symposium on Integrated Network Management|IM,C
 Image and Vision Computing|IVC,C
-Information & Management|I&M,C
-Information and Computer Security|IMCS,C
-Information Processing Letters|IPL,C
-Information Retrieval Journal|IR,C
-"Integration, the VLSI Journal|Integration",C
 Intelligent Data Analysis|IDA,C
-International Colloquium on Theoretical Aspects of Computing|ICTAC,C
-International Conference on Algorithms and Architectures for Parallel Processing|ICA3PP,C
-"International Conference on Compilers, Architectures, and Synthesis for Embedded Systems|CASES",C
-International Conference on Field-Programmable Logic and Applications|FPL,C
-International Conference on Field-Programmable Technology|FPT,C
-"International Conference on Formal Techniques for Distributed Objects, Components, and Systems|FORTE",C
-International Conference on Integer Programming and Combinatorial Optimization|IPCO,C
-International Conference on Intelligent Computing|ICIC,C
-International Conference on Mathematical Foundations of Computer Science|MFCS,C
-"International Conference on Mobility, Sensing and Networking|MSN",C
-"International Conference on Modeling, Analysis and Simulation of Wireless and Mobile Systems|MSWiM",C
-International Conference on Parallel and Distributed Systems|ICPADS,C
-International Conference on Rewriting Techniques and Applications|RTA,C
-International Conference on Spatial Information Theory|COSIT,C
 International Journal of Computational Intelligence and Applications|IJCIA,C
-International Journal of Cooperative Information Systems|IJCIS,C
-International Journal of Geographical Information Science|IJGIS,C
-International Journal of Information and Computer Security|IJICS,C
-International Journal of Information Security and Privacy|IJISP,C
-International Journal of Intelligent Systems|IJIS,C
-International Journal of Knowledge Management|IJKM,C
 International Journal of Neural Systems|IJNS,C
 International Journal of Pattern Recognition and Artificial Intelligence|IJPRAI,C
-"International Journal of Uncertainty,Fuzziness and Knowledge-Based Systems|IJUFKS",C
+"International Journal of Uncertainty, Fuzziness and Knowledge-Based Systems|IJUFKS",C
 International Journal on Document Analysis and Recognition|IJDAR,C
-International Journal on Semantic Web and Information Systems|IJSWIS,C
-International Symposium on Algorithmic Game Theory|SAGT,C
-International Symposium on Algorithms and Computation|ISAAC,C
-International Symposium on Bioinformatics Research and Applications|ISBRA,C
-"International Symposium on Dependable Software Engineering: Theories, Tools, and Applications|SETTA",C
-"International Symposium on Modeling, Analysis, andSimulation of Computer and Telecommunication Systems|MASCOTS",C
-International Test Conference in Asia|ITC-Asia,C
-Journal of Biomedical Informatics|JBI,C
-Journal of Complexity|JCOMPLEXITY,C
-Journal of Computer Information Systems|JCIS,C
-Journal of Database Management|JDM,C
-Journal of Electronic Testing-Theory and Applications|JETTA,C
 Journal of Experimental and Theoretical Artificial Intelligence|JETAI,C
-Journal of Global Information Technology Management|JGITM,C
-Journal of Information Security and Applications|JISA,C
-Journal of Intelligent Information Systems|JIIS,C
-Journal of Logic and Computation|LOGCOM,C
-Journal of Network and Computer Applications|JNCA,C
 Knowledge-Based Systems|KBS,C
-Logical Methods in Computer Science|LMCS,C
 Machine Translation,C
 Machine Vision and Applications,C
-Medical Image Analysis,C
-Mobile Networks and Applications|MONET,C
 Natural Computing,C
 Natural Language Engineering|NLE,C
-Networks,C
 Neural Computing and Applications|NCA,C
 Neural Processing Letters|NPL,C
 Neurocomputing,C
 Pattern Analysis and Applications|PAA,C
 Pattern Recognition Letters|PRL,C
-Peer-to-Peer Networking and Applications|PPNA,C
-Real-Time Systems|RTS,C
-Security and Communication Networks|SCN,C
-SIAM Journal on Discrete Mathematics|SIDMA,C
 Soft Computing,C
-Symposium on Theoretical Aspects of Computer Science|STACS,C
-The International Conference on Wireless Artificial Intelligent Computing Systems and Applications|WASA,C
-The Journal of Grid Computing|JGC,C
-The Journal of Strategic Information Systems|JSIS,C
-The Journal of Supercomputing|TJSC,C
-The Journal of Symbolic Logic|JSL,C
-Theory of Computing Systems,C
 Web Intelligence|WI,C
-Wireless Communications and Mobile Computing|WCMC,C
-Wireless Networks,C
+ACM Transactions on Human-Robot Interaction|THRI,C
+Behaviour & Information Technology|BIT,C
+Personal and Ubiquitous Computing|PUC,C
+Pervasive and Mobile Computing|PMC,C
+Proceedings of the ACM on Human-Computer Interaction|PACMHCI,C
+ACM Distributed Ledger Technologies: Research and Practice|ACM DLT,C
+ACM Transactions on Computing Education|TOCE,C
+ACM Transactions on Computing for Healthcare|HEALTH,C
+ACM Transactions on Cyber-Physical Systems|TCPS,C
+BMC Bioinformatics,C
+Cybernetics and Systems,C
+ENGINEERING Information Technology & Electronic Engineering|EITEE|Frontiers of Information Technology & Electronic Engineering|FITEE,C
+IEEE Geoscience and Remote Sensing Letters,C
+IEEE Journal of Biomedical and Health Informatics|JBHI,C
+IEEE Transactions on Big Data|TBD,C
+IEEE Transactions on Computational Social Systems|TCSS,C
+IEEE Transactions on Industrial Informatics|TII,C
+IEEE Transactions on Reliability,C
+IET Intelligent Transport Systems,C
+Journal of Biomedical Informatics|JBI,C
+Medical Image Analysis,C
