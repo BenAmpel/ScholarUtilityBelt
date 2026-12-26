@@ -1154,8 +1154,8 @@ export const LIST_EDITIONS = {
   abs: { label: "Chartered ABS Academic Journal Guide", edition: "2024", source: "Chartered ABS Academic Journal Guide 2024 (journalranking.org)", sourceUrl: "https://journalranking.org/" },
   vhb: { label: "VHB JOURQUAL", edition: "2024", source: "VHB JOURQUAL 2024, official VHB area-rating PDFs", sourceUrl: "https://www.vhbonline.org/en/services/vhb-rating-2024/rating-structure" },
   fnege: { label: "FNEGE journal ranking", edition: "2025, as given in the Harzing Journal Quality List, 72nd edition", source: "FNEGE 2025 column of the Harzing Journal Quality List, 72nd edition (JQL journal set only)", sourceUrl: "https://harzing.com/resources/journal-quality-list" },
-  // FT50 and UTD24 are the publishers' current lists; the bundled files carry no edition year.
-  ft50: { label: "Financial Times 50 research journals", edition: null, source: "Financial Times 50 list (ft.com)", sourceUrl: "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0" },
+  // FT50: the list as the FT changed it on 29 April 2026. UTD24 is the publisher's current list; its file carries no year.
+  ft50: { label: "Financial Times 50 research journals", edition: "April 2026", source: "Financial Times 50 list (ft.com)", sourceUrl: "https://www.ft.com/content/3405a512-5cbb-11e1-8f1f-00144feabdc0" },
   utd24: { label: "UT Dallas 24 journals", edition: null, source: "UT Dallas Top 100 Business School Research Rankings journal list", sourceUrl: "https://jsom.utdallas.edu/the-utd-top-100-business-school-research-rankings/list-of-journals" },
   core: { label: "CORE conference ranking", edition: "ICORE2026, or the older CORE portal rank where ICORE2026 has none", source: "CORE portal conference rankings (ICORE2026 plus the older portal list)", sourceUrl: "https://portal.core.edu.au/conf-ranks/" },
   // The bundled CCF file has no year or edition in it, and scripts/parse_ccf_mhtml.py does not record one.

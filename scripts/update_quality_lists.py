@@ -381,8 +381,12 @@ def main() -> int:
 
     print("[ft50] fetch+parse", flush=True)
     ft50 = build_ft50()
-    write_text(DATA_DIR / "ft50.txt", "\n".join(ft50) + "\n")
-    meta["sources"]["ft50"] = {"url": FT50_URL, "count": len(ft50)}
+    # FT50_URL may still carry the list from before the 29 April 2026 change. Never write that one back.
+    if "Psychological Science" in ft50:
+        write_text(DATA_DIR / "ft50.txt", "\n".join(ft50) + "\n")
+    else:
+        print("[ft50] the page still has the list from before April 2026; ft50.txt is left as it is", flush=True)
+    meta["sources"]["ft50"] = {"url": FT50_URL, "count": len(ft50), "edition": "April 2026"}
 
     print("[utd24] fetch+parse", flush=True)
     utd24 = build_utd24()
