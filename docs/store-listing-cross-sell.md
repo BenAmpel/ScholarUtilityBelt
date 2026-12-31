@@ -20,3 +20,7 @@ From the same studio: Purplelink runs free web tools for academic writing. BibTe
 ## LaTeX pack link line
 
 The library page's LaTeX citation pack dialog shows one plain line, "Check a .bib or write in LaTeX with ModernTex", linking to https://purplelink.llc/moderntex/?utm_source=sub&utm_medium=extension&utm_campaign=latex-pack (`initLatexLink` in `src/common/promo-card.js`). Same rules as the promo card: macOS only, never on Scholar pages, no request from the extension, dismissal stored as `promoLatexLinkDismissed` in chrome.storage.local (separate from the card's key). Measure: the `latex-pack` campaign under the `sub` row of the site dashboard's funnel. Tests: `tests/promo-card.test.mjs`.
+
+## Vitae card in the popup
+
+Below Quick Settings, the popup has a dismissible card for Vitae, linking to https://purplelink.llc/vitae/?utm_source=sub&utm_medium=extension&utm_campaign=popup-vitae&utm_content=sub-popup-vitae-card (`initVitaeCard` in `src/common/promo-card.js`). Same rules as the promo card: macOS only, never on Scholar pages, no request from the extension, dismissal stored as `promoVitaeDismissed` in chrome.storage.local. It stays hidden while a trial reminder or the rating card is showing. It is not on Scholar pages because the Chrome Web Store's single purpose policy does not allow ads injected into web pages alongside other features. Measure: the `popup-vitae` campaign under the `sub` row of the site dashboard's funnel. Tests: `tests/promo-card.test.mjs`.

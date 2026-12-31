@@ -216,6 +216,12 @@ hr {
 .rating-text-btn { background: none; border: 0; padding: 4px 2px; color: var(--muted); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .rating-link:focus-visible, .rating-text-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Vitae card (src/common/promo-card.js), below Quick Settings so it is on screen without scrolling. Hidden until the script decides to show it. */
+.vitae-card { margin: 8px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.vitae-card[hidden] { display: none; }
+.vitae-title { font-weight: 600; margin: 0 0 4px; }
+.vitae-sub { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
 /* Pro card and trial reminders (src/popup/pro-card.js). Filled from storage; hidden until there is something to say. */
 .pro-card { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .pro-card[hidden] { display: none; }
