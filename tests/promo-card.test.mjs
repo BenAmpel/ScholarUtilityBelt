@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PROMO_URL, DISMISS_KEY, LATEX_LINK_URL, LATEX_LINK_DISMISS_KEY, isMacPlatform, shouldShowPromo, initPromoCard, initLatexLink } from "../src/common/promo-card.js";
+import { readFileSync } from "node:fs";
+import { PROMO_URL, DISMISS_KEY, LATEX_LINK_URL, LATEX_LINK_DISMISS_KEY, isMacPlatform, shouldShowPromo, initPromoCard, initLatexLink, VITAE_URL, VITAE_DISMISS_KEY, initVitaeCard } from "../src/common/promo-card.js";
 
 function fakeDoc({ hasCard = true } = {}) {
   const listeners = {};
@@ -122,5 +123,45 @@ describe("initLatexLink (LaTeX pack dialog line)", () => {
   });
   it("does nothing when the elements are missing", async () => {
     assert.equal(await initLatexLink({ doc: { getElementById: () => null }, storage: fakeStorage(), nav: mac }), false);
+  });
+});
+
+describe("initVitaeCard (popup)", () => {
+  const mac = { platform: "MacIntel" };
+  const cardDoc = () => {
+    const listeners = {};
+    const card = { hidden: true };
+    const link = { href: "" };
+    const els = { vitaeCard: card, vitaeDismiss: { addEventListener: (t, fn) => { listeners[t] = fn; } }, vitaeLink: link };
+    return { doc: { getElementById: (id) => els[id] || null }, card, link, click: () => listeners.click() };
+  };
+  it("links to Vitae over https with its own campaign", () => {
+    const u = new URL(VITAE_URL);
+    assert.equal(u.origin + u.pathname, "https://purplelink.llc/vitae/");
+    assert.equal(u.searchParams.get("utm_source"), "sub");
+    assert.equal(u.searchParams.get("utm_content"), "sub-popup-vitae-card");
+  });
+  it("shows on a Mac, and once dismissed it stays away without touching the ModernTex card", async () => {
+    const d = cardDoc(); const s = fakeStorage();
+    assert.equal(await initVitaeCard({ doc: d.doc, storage: s, nav: mac }), true);
+    assert.equal(d.card.hidden, false);
+    assert.equal(d.link.href, VITAE_URL);
+    d.click(); await new Promise((r) => setTimeout(r, 0));
+    assert.equal(d.card.hidden, true);
+    assert.deepEqual(s.data, { [VITAE_DISMISS_KEY]: true });
+    assert.equal(await initVitaeCard({ doc: cardDoc().doc, storage: s, nav: mac }), false);
+  });
+  it("stays hidden off a Mac, while another card asks something, and when storage cannot be read", async () => {
+    for (const opts of [{ nav: { platform: "Win32" } }, { nav: mac, blocked: true }, { nav: mac, storage: fakeStorage({}, { failGet: true }) }]) {
+      const d = cardDoc();
+      assert.equal(await initVitaeCard({ doc: d.doc, storage: fakeStorage(), ...opts }), false);
+      assert.equal(d.card.hidden, true);
+    }
+  });
+  it("is in the popup only: no content script loads a promo card", () => {
+    assert.match(readFileSync("src/popup/popup.html", "utf8"), /id="vitaeCard" hidden/);
+    for (const f of ["content.js", "content-author.js", "content-early.js"]) {
+      assert.doesNotMatch(readFileSync(`src/content/${f}`, "utf8"), /promo-card|vitaeCard/);
+    }
   });
 });

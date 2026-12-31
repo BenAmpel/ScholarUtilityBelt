@@ -1,6 +1,7 @@
 import { getSavedPapers, getSettings, setSettings } from "../common/storage.js";
 import { buildLibraryExport, importLibraryPayload, LIBRARY_EXPORT_NOTE, parseLibraryFileText } from "../common/library-import.js";
 import { describeImportSummary } from "../common/library-merge.js";
+import { initVitaeCard } from "../common/promo-card.js";
 import { initRatingPrompt } from "../common/rating-prompt.js";
 import { normalizeThemeChoice, watchPageTheme } from "../common/theme.js";
 import { initProCard } from "./pro-card.js";
@@ -94,6 +95,10 @@ initToggles();
 
 // One ask at a time: a trial reminder, when there is one, keeps the rating card away. The rating card also waits for
 // a recent success (a paper saved, a BibTeX entry copied) here; Options and Library keep the plain rule.
+// The Vitae card (Macs only) waits until neither of them is showing.
 initProCard()
   .catch(() => false)
-  .then((noticeShown) => initRatingPrompt({ requireRecentWin: true, blocked: noticeShown }));
+  .then(async (noticeShown) => {
+    const ratingShown = await initRatingPrompt({ requireRecentWin: true, blocked: noticeShown }).catch(() => false);
+    await initVitaeCard({ blocked: noticeShown || ratingShown });
+  });

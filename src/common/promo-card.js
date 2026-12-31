@@ -1,7 +1,7 @@
-// A dismissible "From the same developer" card on the extension's own pages (settings and library), never on
-// Google Scholar pages. It is a plain link: the extension makes no request and records nothing about it. The only
-// thing stored is that the card was dismissed, in chrome.storage.local, so it does not come back.
-// ModernTex is a Mac app, so the card shows only on macOS. See docs/store-listing-cross-sell.md.
+// Dismissible "From the same developer" cards on the extension's own pages (settings, library and popup), never on
+// Google Scholar pages. Each is a plain link: the extension makes no request and records nothing about it. The only
+// thing stored is that a card was dismissed, in chrome.storage.local, so it does not come back.
+// ModernTex and Vitae are Mac apps, so the cards show only on macOS. See docs/store-listing-cross-sell.md.
 
 export const PROMO_URL = "https://purplelink.llc/moderntex/?utm_source=sub&utm_medium=extension&utm_campaign=promo-card";
 export const DISMISS_KEY = "promoModernTexDismissed";
@@ -19,29 +19,34 @@ export function shouldShowPromo({ isMac, dismissed }) {
 }
 
 /**
- * Shows #promoCard when it should be shown and wires #promoDismiss. Any failure leaves the card hidden,
+ * Shows one promo element when it should be shown and wires its dismiss button. Any failure leaves it hidden,
  * so a storage problem never shows a promo that cannot be dismissed.
  */
-export async function initPromoCard({ doc = document, storage = chrome.storage.local, nav = navigator } = {}) {
-  const card = doc.getElementById("promoCard");
-  const button = doc.getElementById("promoDismiss");
-  const link = doc.getElementById("promoLink");
-  if (!card || !button) return false;
+async function initPromo({ ids, url, key, doc, storage, nav }) {
+  const box = doc.getElementById(ids.box);
+  const button = doc.getElementById(ids.dismiss);
+  const link = doc.getElementById(ids.link);
+  if (!box || !button) return false;
   let dismissed;
   try {
-    const stored = await storage.get(DISMISS_KEY);
-    dismissed = Boolean(stored && stored[DISMISS_KEY]);
+    const stored = await storage.get(key);
+    dismissed = Boolean(stored && stored[key]);
   } catch (_) {
     return false;
   }
-  if (link) link.href = PROMO_URL;
+  if (link) link.href = url;
   if (!shouldShowPromo({ isMac: isMacPlatform(nav), dismissed })) return false;
   button.addEventListener("click", async () => {
-    card.hidden = true;
-    try { await storage.set({ [DISMISS_KEY]: true }); } catch (_) { /* hidden for this visit either way */ }
+    box.hidden = true;
+    try { await storage.set({ [key]: true }); } catch (_) { /* hidden for this visit either way */ }
   });
-  card.hidden = false;
+  box.hidden = false;
   return true;
+}
+
+/** The ModernTex card on the settings and library pages. */
+export function initPromoCard({ doc = document, storage = chrome.storage.local, nav = navigator } = {}) {
+  return initPromo({ ids: { box: "promoCard", dismiss: "promoDismiss", link: "promoLink" }, url: PROMO_URL, key: DISMISS_KEY, doc, storage, nav });
 }
 
 // One plain, dismissible link line inside the LaTeX citation pack dialog on the library page. Same rules as the
@@ -51,24 +56,16 @@ export async function initPromoCard({ doc = document, storage = chrome.storage.l
 export const LATEX_LINK_URL = "https://purplelink.llc/moderntex/?utm_source=sub&utm_medium=extension&utm_campaign=latex-pack";
 export const LATEX_LINK_DISMISS_KEY = "promoLatexLinkDismissed";
 
-export async function initLatexLink({ doc = document, storage = chrome.storage.local, nav = navigator } = {}) {
-  const line = doc.getElementById("latexPromo");
-  const button = doc.getElementById("latexPromoDismiss");
-  const link = doc.getElementById("latexPromoLink");
-  if (!line || !button) return false;
-  let dismissed;
-  try {
-    const stored = await storage.get(LATEX_LINK_DISMISS_KEY);
-    dismissed = Boolean(stored && stored[LATEX_LINK_DISMISS_KEY]);
-  } catch (_) {
-    return false;
-  }
-  if (link) link.href = LATEX_LINK_URL;
-  if (!shouldShowPromo({ isMac: isMacPlatform(nav), dismissed })) return false;
-  button.addEventListener("click", async () => {
-    line.hidden = true;
-    try { await storage.set({ [LATEX_LINK_DISMISS_KEY]: true }); } catch (_) { /* hidden for this visit either way */ }
-  });
-  line.hidden = false;
-  return true;
+export function initLatexLink({ doc = document, storage = chrome.storage.local, nav = navigator } = {}) {
+  return initPromo({ ids: { box: "latexPromo", dismiss: "latexPromoDismiss", link: "latexPromoLink" }, url: LATEX_LINK_URL, key: LATEX_LINK_DISMISS_KEY, doc, storage, nav });
+}
+
+// The Vitae card in the popup, below Quick Settings. Same rules, its own dismissal key. `blocked`: a trial reminder or the
+// rating card is showing, and the popup makes one request at a time.
+export const VITAE_URL = "https://purplelink.llc/vitae/?utm_source=sub&utm_medium=extension&utm_campaign=popup-vitae&utm_content=sub-popup-vitae-card";
+export const VITAE_DISMISS_KEY = "promoVitaeDismissed";
+
+export async function initVitaeCard({ doc = document, storage = chrome.storage.local, nav = navigator, blocked = false } = {}) {
+  if (blocked) return false;
+  return initPromo({ ids: { box: "vitaeCard", dismiss: "vitaeDismiss", link: "vitaeLink" }, url: VITAE_URL, key: VITAE_DISMISS_KEY, doc, storage, nav });
 }
