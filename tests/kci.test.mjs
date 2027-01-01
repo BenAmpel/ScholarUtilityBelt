@@ -73,7 +73,7 @@ describe("KCI default", () => {
 describe("the shipped KCI file", () => {
   it("holds the expected rows and keys", () => {
     assert.equal(shipped.trim().split("\n").length, 2804);
-    assert.equal(shippedIndex.size, 4729);
+    assert.equal(shippedIndex.size, 4728);
   });
   it("badges well-known Korean journals", () => {
     assert.equal(text("경영학연구"), "KCI Excellent");
@@ -84,7 +84,7 @@ describe("the shipped KCI file", () => {
     assert.equal(text("Public Law"), null);
   });
   it("has no English name that is on a bundled international list unless it says Korea or its ISSN was confirmed", () => {
-    const listed = Object.keys(JSON.parse(gunzipSync(data("scimago_2024_quartiles.json.gz"))).index);
+    const listed = Object.keys(JSON.parse(gunzipSync(data("scimago_2025_quartiles.json.gz"))).index);
     for (const file of ["abdc2025.csv", "abs2024.csv"]) {
       for (const line of data(file).toString("utf8").split(/\r?\n/).slice(1)) {
         const name = line.slice(0, line.lastIndexOf(",")).replace(/^"|"$/g, "");

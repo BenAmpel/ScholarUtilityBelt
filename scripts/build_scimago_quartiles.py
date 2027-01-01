@@ -74,6 +74,11 @@ def main() -> int:
     first_line = (text0.splitlines() or [""])[0]
     delim = sniff_delimiter(first_line)
 
+    short_names = {
+        line for line in Path(__file__).with_name("scimago-short-names.txt").read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    }
+    short: dict[str, str] = {}
     idx: dict[str, str] = {}
     row_count = 0
 
@@ -94,6 +99,10 @@ def main() -> int:
                 continue
             idx[k] = best_quartile(idx.get(k, ""), q)
             row_count += 1
+            if title in short_names:
+                short[normalize_venue_name(re.split(r"\s*[(:]", title)[0])] = q
+    for k, q in short.items():
+        idx.setdefault(k, q)  # a journal listed under the short name itself wins
 
     meta = {
         "source": "SCImago Journal Rank (CSV export)",

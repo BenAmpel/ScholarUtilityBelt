@@ -60,7 +60,7 @@ for (const k of [...levels.keys()].sort()) {
 
 // Names the bundled lists hold; a subtitle elsewhere is of no use.
 const listed = new Set(Object.keys(out));
-for (const k of Object.keys(JSON.parse(D("scimago_2024_quartiles.json")).index)) listed.add(k);
+for (const k of Object.keys(JSON.parse(D("scimago_2025_quartiles.json")).index)) listed.add(k);
 for (const k of Object.keys(JSON.parse(D("venue_h5_index.json")))) listed.add(k);
 const era = D("era2023.txt").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 for (const n of era) listed.add(key(n));

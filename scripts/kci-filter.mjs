@@ -22,7 +22,7 @@ const addName = (name) => {
     }
   }
 };
-for (const key of Object.keys(JSON.parse(read("scimago_2024_quartiles.json.gz")).index)) international.add(key);
+for (const key of Object.keys(JSON.parse(read("scimago_2025_quartiles.json.gz")).index)) international.add(key);
 for (const file of ["abdc2025.csv", "abs2024.csv", "journal_impact_2024.csv.gz"]) {
   for (const line of read(file).split(/\r?\n/).slice(1)) {
     const comma = line.lastIndexOf(",");

@@ -10,7 +10,7 @@ import { gunzipSync } from "node:zlib";
 import { BADGE_SOURCES } from "../src/common/quality.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const GZIPPED = ["scimago_2024_quartiles.json", "norwegian_compact.json", "era2023.txt", "journal_impact_2024.csv", "venue_h5_index.json"];
+const GZIPPED = ["scimago_2025_quartiles.json", "norwegian_compact.json", "era2023.txt", "journal_impact_2024.csv", "venue_h5_index.json"];
 
 function sourceFiles(dir) {
   const out = [];

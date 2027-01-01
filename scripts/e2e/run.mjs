@@ -483,7 +483,7 @@ try {
     const setText = await stored();
     check("your own quartile: set by keyboard, marked, note reopened with focus on Undo",
       set.text === otherQ && /yours/.test(set.mark) && set.open === "true" && set.inNote && set.shown && set.focus === `Undo: use SJR's ${listQ}`
-        && set.status === `Your correction: ${otherQ}. SJR 2024 lists ${listQ}. Saved in this browser only.` && setText.endsWith(`,${otherQ}`),
+        && set.status === `Your correction: ${otherQ}. SJR 2025 lists ${listQ}. Saved in this browser only.` && setText.endsWith(`,${otherQ}`),
       JSON.stringify({ ...set, report: undefined, setText }));
     check("the report link keeps the list's rank, and the venue's other badges are unchanged",
       set.report.includes(listQ) && !set.report.includes(otherQ) && await otherBadges() === badgesBefore, set.report.replace(/\n+/g, " | "));
@@ -800,7 +800,7 @@ try {
   };
   const sjrFile = (name, header) => ({ name, mimeType: "text/csv", buffer: Buffer.from(`Title;SJR Best Quartile${header}\nMIS Quarterly: Management Information Systems;Q4\nManagement Science;Q1\nInvented Journal Of Testing;Q1\n`) });
   // First with the built-in file unreadable: the import still succeeds and no count is stated.
-  await s.evaluate(() => { const real = window.fetch; window.fetch = (u, ...rest) => (/scimago_2024/.test(String(u)) ? Promise.reject(new Error("unreadable")) : real(u, ...rest)); });
+  await s.evaluate(() => { const real = window.fetch; window.fetch = (u, ...rest) => (/scimago_2025/.test(String(u)) ? Promise.reject(new Error("unreadable")) : real(u, ...rest)); });
   await s.setInputFiles("#importScimagoFile", sjrFile("journals.csv", ""));
   const unread = await summaryMatches(/year not recorded\. It could not be compared/);
   check("Options imports an SJR file and states no count when the built-in list cannot be read", unread && !/different quartile/.test(await summary()), await summary());

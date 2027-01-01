@@ -18,7 +18,7 @@ const idx = q.compileQualityIndex({
   qualityAbdcRanks: D("abdc2025.csv"), qualityVhbRanks: D("vhb2024.csv"), qualityFnegeRanks: D("fnege2025.csv"), qualityFt50List: D("ft50.txt"),
   qualityUtd24List: D("utd24.txt"), qualityCcfRanks: D("ccf_ranks.csv"), qualityCoreRanks: `${D("core_portal_ranks.csv")}\n${D("core_icore2026.csv")}`,
 }, {
-  h5Index: JSON.parse(D("venue_h5_index.json")), absIndex: pairs(D("abs2024.csv")), quartilesIndex: JSON.parse(D("scimago_2024_quartiles.json")).index,
+  h5Index: JSON.parse(D("venue_h5_index.json")), absIndex: pairs(D("abs2024.csv")), quartilesIndex: JSON.parse(D("scimago_2025_quartiles.json")).index,
   eraSet: new Set(D("era2023.txt").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map(q.normalizeVenueName).filter(Boolean)),
   norwegianMap: new Map(Object.entries(norwegian).filter(([k]) => k !== "#names")), subtitleNames: norwegian["#names"],
   impactIndex: pairs(D("journal_impact_2024.csv")),

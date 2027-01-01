@@ -14,7 +14,6 @@ describe("data year of the impact factor and quartile lists", () => {
     assert.ok(fs.existsSync(new URL(`../src/data/journal_impact_${impact.edition}.csv.gz`, import.meta.url)));
     assert.ok(fs.existsSync(new URL(`../src/data/scimago_${quartile.edition}_quartiles.json.gz`, import.meta.url)));
     const listing = fs.readFileSync(new URL("../store-assets/STORE_LISTING.md", import.meta.url), "utf8");
-    assert.equal(impact.edition, quartile.edition, "the store sentence gives one year for both lists");
-    assert.ok(listing.includes(`This version carries the ${impact.edition} editions`));
+    assert.ok(listing.includes(`This version carries the ${impact.edition} impact factors and the ${quartile.edition} SCImago quartiles`));
   });
 });

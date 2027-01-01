@@ -50,7 +50,7 @@ describe("rankingSystems", () => {
     assert.equal(new Set(systems.map((s) => s.id)).size, systems.length);
   });
   it("reads years from the edition table and never invents one", () => {
-    assert.equal(byId.quartile.year, 2024);
+    assert.equal(byId.quartile.year, 2025);
     assert.equal(byId.quartile.source, "SCImago Journal Rank");
     assert.equal(byId.abdc.year, 2025);
     assert.equal(byId.abs.year, 2024);
@@ -168,7 +168,7 @@ describe("badgeStrength", () => {
 
 describe("badgeTooltip", () => {
   it("names the list, year and grade", () => {
-    assert.equal(badgeTooltip(Q1()), "SCImago Journal Rank 2024: Q1, the best quartile across the journal's subject categories");
+    assert.equal(badgeTooltip(Q1()), "SCImago Journal Rank 2025: Q1, the best quartile across the journal's subject categories");
     assert.equal(badgeTooltip(ABDC_AS()), "ABDC Journal Quality List 2025: rank A*");
     assert.equal(badgeTooltip(FT50()), "Financial Times 50 research journals: listed");
     assert.equal(badgeTooltip(b("norwegian", "Level 2", { level: "2" })), "Norwegian Register for Scientific Journals: Level 2");
