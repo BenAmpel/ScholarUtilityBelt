@@ -745,7 +745,9 @@ try {
   }));
   check("article page: journal badges on the venue line", artInfo.venueBadges > 0, `${artInfo.venueBadges} badges`);
   check("article page: Save, Copy BibTeX and Copy RIS; no DOI button when the page shows no DOI", JSON.stringify(artInfo.buttons) === JSON.stringify(["Save to library", "Copy BibTeX", "Copy RIS"]), JSON.stringify(artInfo.buttons));
-  check("article page: numbers from the citation chart", /52 citations a year on average/.test(artInfo.cites) && /peak 73 in 2025/.test(artInfo.cites), artInfo.cites);
+  // The fixture has 313 citations since 2020, so the yearly average falls each New Year.
+  const perYear = Math.round(313 / (new Date().getFullYear() - 2020));
+  check("article page: numbers from the citation chart", artInfo.cites.includes(`${perYear} citations a year on average`) && /peak 73 in 2025/.test(artInfo.cites), artInfo.cites);
   check("article page: where the profile's owner sits among the authors", artInfo.pos === "Sagar Samtani is author 2 of 4.", artInfo.pos);
   await art.locator(".su-article-actions button", { hasText: "Copy BibTeX" }).click();
   await art.waitForTimeout(300);
@@ -806,7 +808,7 @@ try {
   check("Options imports an SJR file and states no count when the built-in list cannot be read", unread && !/different quartile/.test(await summary()), await summary());
   await s.reload();
   await s.setInputFiles("#importScimagoFile", sjrFile("journals.csv", ";Total Docs. (2023)"));
-  const expected = /your imported SCImago file, 2023\. Compared with the built-in 2024 list, 1 journal has a different quartile, 1 is new and [0-9,]+ built-in journals are not in this list\./;
+  const expected = /your imported SCImago file, 2023\. Compared with the built-in 2025 list, 1 journal has a different quartile, 1 is new and [0-9,]+ built-in journals are not in this list\./;
   check("Options says the year in use and how many journals differ from the built-in list", await summaryMatches(expected), await summary());
   await s.reload();
   check("Options still says it after a reload", await summaryMatches(expected), await summary());
