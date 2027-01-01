@@ -163,6 +163,16 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 
 ---
 
+## Release notes for the next version (paste into the dashboard's "What's new")
+
+New: point at the "Code" link under a result to preview its repository: description, language, stars, license, last push and the top-level files. Click to open it in a new tab. Works with GitHub, GitLab and Hugging Face.
+
+More papers get a "Code" link: the extension now reads repository links in a paper's arXiv abstract and comments.
+
+Fixed: "Code" links appeared on results that have no code.
+
+No permission changed.
+
 ## Release notes for 1.9.0 (paste into the dashboard's "What's new")
 
 Updated list: SJR quartiles now come from the 2025 edition of the SCImago Journal Rank. About 7,000 journals have a different quartile than in the 2024 edition, and about 1,500 names are new. A journal that SCImago lists as discontinued has no 2025 quartile, so it shows no SJR badge. Point at a badge to see its year.

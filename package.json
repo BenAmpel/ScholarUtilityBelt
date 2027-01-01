@@ -18,6 +18,7 @@
     "focus": "node scripts/e2e/focus.mjs",
     "idle": "node scripts/e2e/idle.mjs",
     "theme": "node scripts/e2e/theme.mjs",
+    "code": "node scripts/e2e/code.mjs",
     "audit:venues": "node --import ./tests/register-loader.mjs scripts/audit-venue-matches.mjs"
   },
   "keywords": [],

@@ -18,7 +18,7 @@ const WHY_CLASS = "su-ro-why";
 const MARK_CLASS = "su-ro-mark";
 const IDX_ATTR = "data-su-ro-idx";
 // Our own and other extension badges are not part of Scholar's row content.
-const OWN_UI_SELECTOR = `.${CLAIM_CLASS}, .${REPRO_CLASS}, .su-external, .su-code-badge, .su-btnbar, .su-artifact-badge`;
+const OWN_UI_SELECTOR = `.${CLAIM_CLASS}, .${REPRO_CLASS}, .su-external, .su-code-badge, .su-btnbar, .su-artifact-badge, .su-quality, .su-row-links`;
 
 export const SIGNAL_FEATURE_IDS = ["claimEvidenceChips", "reproSignals", "readingOrder"];
 

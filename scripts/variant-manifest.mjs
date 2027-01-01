@@ -8,7 +8,7 @@ export function variantManifest(manifest, target) {
     // sw.js loads with importScripts in Chrome, in the same order, then sw.js itself.
     m.background = { scripts: [
       "dist/common/extpay.js", "dist/common/entitlement.sw.js", "dist/common/url-policy.sw.js",
-      "dist/common/apppass.sw.js", "dist/common/install-pages.sw.js", "dist/common/ask-sw.js", "src/sw.js",
+      "dist/common/apppass.sw.js", "dist/common/install-pages.sw.js", "dist/common/ask-sw.js", "dist/common/code-repo.sw.js", "src/sw.js",
     ] };
     // The downloads API is only used to suggest a file name, behind a typeof check; exports use plain link downloads.
     m.permissions = (m.permissions || []).filter((p) => p !== "downloads");

@@ -135,6 +135,19 @@ const TARGETS = [
     args: ['src/common/claim-signals.js', '--bundle=false', '--minify', '--outfile=dist/common/claim-signals.js', '--log-level=warning'],
   },
   {
+    label: 'common/code-repo.js',
+    args: ['src/common/code-repo.js', '--bundle=false', '--minify', '--outfile=dist/common/code-repo.js', '--log-level=warning'],
+  },
+  {
+    // The same file as a global for the classic service worker, which makes the preview requests.
+    label: 'common/code-repo.sw.js',
+    args: ['src/common/code-repo.js', '--bundle=true', '--format=iife', '--global-name=SUCodeRepo', '--minify', '--outfile=dist/common/code-repo.sw.js', '--log-level=warning'],
+  },
+  {
+    label: 'content/code-card.js',
+    args: ['src/content/code-card.js', '--bundle=false', '--minify', '--outfile=dist/content/code-card.js', '--log-level=warning'],
+  },
+  {
     label: 'common/repro-signals.js',
     args: ['src/common/repro-signals.js', '--bundle=false', '--minify', '--outfile=dist/common/repro-signals.js', '--log-level=warning'],
   },

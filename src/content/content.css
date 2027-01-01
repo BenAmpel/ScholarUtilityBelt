@@ -6732,6 +6732,12 @@ body[data-su-theme="dark"] .gs_r .su-quality button.su-venue-lookup-btn {
   line-height: inherit;
   vertical-align: baseline;
 }
+.gs_fl .su-row-links > a.su-artifact-badge {
+  color: #1a0dab;
+}
+body[data-su-theme="dark"] .gs_fl .su-row-links > a.su-artifact-badge {
+  color: #8ab4f8;
+}
 .gs_fl .su-row-links > span.su-row-link {
   margin-right: 12px;
   color: #5f6368;
@@ -6740,6 +6746,69 @@ body[data-su-theme="dark"] .gs_r .su-quality button.su-venue-lookup-btn {
 body[data-su-theme="dark"] .gs_fl .su-row-links > span.su-row-link {
   color: #bdc1c6;
 }
+
+/* Preview card of the Code link (src/content/code-card.js). It grows away from the link, so it never moves while filling. */
+.su-code-card {
+  position: fixed;
+  z-index: 10005;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  padding: 10px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  color: #202124;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  text-align: start;
+  overflow-wrap: anywhere;
+  transform-origin: top left;
+}
+.su-code-card[hidden] { display: none; }
+.su-code-card:not([hidden]) { animation: su-popover-in 140ms ease-out; }
+.su-code-card.su-code-card-up { transform-origin: bottom left; }
+.su-code-card > * + * { margin-top: 6px; }
+.su-code-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.su-code-card-name { font-size: 13px; color: #1a56c4; cursor: pointer; }
+.su-code-card-name:hover { text-decoration: underline; }
+.su-code-card-name strong { font-weight: 600; }
+.su-code-card-host, .su-code-card-facts, .su-code-card-source, .su-code-card-status { color: #5f6368; }
+.su-code-card-host { flex: none; }
+.su-code-card-flags { font-weight: 600; color: #8a4b00; }
+.su-code-card-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.su-code-card-files {
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+}
+.su-code-card-files li { display: flex; align-items: center; gap: 7px; margin: 0; padding: 3px 8px; }
+.su-code-card-files li + li { border-top: 1px solid #e8eaed; }
+.su-code-card-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-code-card-files svg { flex: none; width: 13px; height: 13px; fill: none; stroke: #5f6368; stroke-width: 1.2; stroke-linejoin: round; }
+.su-code-card-files .su-code-card-dir svg { fill: #8ab4f8; stroke: #5a8fdc; }
+.su-code-card-files .su-code-card-more { color: #5f6368; }
+body[data-su-theme="dark"] .su-code-card {
+  background: #292a2d;
+  color: #e8eaed;
+  border-color: #5f6368;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+body[data-su-theme="dark"] .su-code-card-name { color: #8ab4f8; }
+body[data-su-theme="dark"] .su-code-card :is(.su-code-card-host, .su-code-card-facts, .su-code-card-source, .su-code-card-status, .su-code-card-more) { color: #bdc1c6; }
+body[data-su-theme="dark"] .su-code-card-flags { color: #fdd663; }
+body[data-su-theme="dark"] .su-code-card-files { border-color: #5f6368; }
+body[data-su-theme="dark"] .su-code-card-files li + li { border-top-color: #3c4043; }
+body[data-su-theme="dark"] .su-code-card-files svg { stroke: #bdc1c6; }
 
 /* Toolbar: Filter and Review workspace lead; the occasional tools share one menu. */
 .su-tools {
@@ -6848,6 +6917,7 @@ body[data-su-theme="dark"] .gs_ctu {
   .gs_r > .su-search-action-grid .su-abstract-toggle,
   .gs_r .su-quality button.su-badge-more,
   .su-rankings-popover:not([hidden]),
+  .su-code-card:not([hidden]),
   .su-tools-menu:not([hidden]) {
     transition: none;
     animation: none;

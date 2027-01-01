@@ -111,6 +111,10 @@
   let signalsUi = null;
   let reproSignalsMod = null;
   let signalsAllowed = {};
+  // The "Code" link: dist/common/code-repo.js (which links are repositories) and dist/content/code-card.js (its preview
+  // card). null if they failed to load; the link then works as a plain link.
+  let codeRepoMod = null;
+  let codeCardMod = null;
   let triageMod = null; // dist/common/triage-verify.js, loaded on first use
   let newSinceMod = null; // dist/content/new-since.js: "New since your last visit" markers
   let seenMod = null; // dist/common/seen-markers.js, loaded with the other shared modules
@@ -291,7 +295,7 @@
     ({ getEntitlementStatus, canUseFeature } = entitlement);
     if (Number.isFinite(entitlement.TRIAL_DAYS)) trialDays = entitlement.TRIAL_DAYS;
     // Independent of each other, so run together instead of one after the other.
-    await Promise.all([refreshEntitlementCache(), loadSignalsModules(), loadBadgePrefs()]);
+    await Promise.all([refreshEntitlementCache(), loadSignalsModules(), loadBadgePrefs(), loadCodeCard()]);
     modulesLoaded = true;
     // Count today as a day of use for the rating card on the extension's own pages. Local only, once a day.
     importModuleWithRetry("dist/common/rating-prompt.js").then((m) => m.recordActiveDay()).catch(() => {});
@@ -319,6 +323,16 @@
     } catch (e) {
       console.warn("[SU] badge preferences unavailable", e);
       badgePrefsMod = null;
+    }
+  }
+  async function loadCodeCard() {
+    try {
+      [codeRepoMod, codeCardMod] = await Promise.all([
+        importModuleWithRetry("dist/common/code-repo.js"),
+        importModuleWithRetry("dist/content/code-card.js")
+      ]);
+    } catch (e) {
+      console.warn("[SU] code preview unavailable", e);
     }
   }
   async function refreshSignalsAllowed() {
@@ -967,6 +981,12 @@
     }
     return out;
   }
+  // What Scholar wrote on a row (search results, then author profiles), and the links in it.
+  const SCHOLAR_TEXT = ".gs_rt, .gs_a, .gs_rs, .gs_fma, .gsc_a_at, .gsc_a_t > .gs_gray";
+  const OUR_UI = ".su-quality, .su-row-links, .su-artifact-badge, .su-external, .su-claim-chips, .su-repro-signals, .su-search-action-grid";
+  function scholarLinks(container) {
+    return [...container.querySelectorAll(".gs_rt a[href], .gs_rs a[href], .gs_fma a[href], .gs_ggs a[href], .gs_or_ggsm a[href]")].filter((a) => !a.closest(OUR_UI));
+  }
   /**
    * Detect code/data artifact mentions in snippet and links (GitHub, Zenodo, OSF, etc.).
    * Returns { code: boolean, data: boolean }.
@@ -987,14 +1007,11 @@
       // Shared host list from src/common/repro-signals.js (adds Dryad, Dataverse, Kaggle).
       ...(reproSignalsMod ? reproSignalsMod.DATA_HOST_REGEXES : [])
     ];
+    // Scholar's own title, byline and snippet, never the whole row: our badges carry a "Report it on GitHub" link, and
+    // reading it gave every ranked result a "Code" link to our own issue form.
     const haystack = [];
-    const snippetEl = container.querySelector(".gs_rs");
-    if (snippetEl) haystack.push(text(snippetEl));
-    for (const a of container.querySelectorAll("a[href]")) {
-      haystack.push(a.getAttribute("href") || "");
-      haystack.push(text(a));
-    }
-    haystack.push(text(container));
+    for (const el of container.querySelectorAll(SCHOLAR_TEXT)) haystack.push(text(el));
+    for (const a of scholarLinks(container)) haystack.push(a.getAttribute("href") || "");
     const joined = haystack.join(" ");
     const code = codePatterns.some((p) => p.test(joined));
     const data = dataPatterns.some((p) => p.test(joined));
@@ -1023,7 +1040,8 @@
   // 429 or a dropped connection hid a paper's open-access, funder and DataCite badges for months.
   const EXTERNAL_SIGNAL_ERROR_TTL_MS = 10 * 60 * 1000;
   // Cached answers older than this shape are fetched again. Crossref 2: hasUpdate reads updated-by, not update-to.
-  const EXTERNAL_SIGNAL_MIN_VERSION = { crossref: 2 };
+  // arXiv 2: carries the repositories named in the abstract and comments.
+  const EXTERNAL_SIGNAL_MIN_VERSION = { crossref: 2, arxiv: 2 };
   let externalFetchFailures = 0;
   function noteExternalFetchFailure(error) {
     if (/\bHTTP (404|410)\b/.test(String(error || ""))) return; // a definite "not found"
@@ -1224,7 +1242,11 @@
     const categories = Array.from(entry.querySelectorAll("category"))
       .map((c) => c.getAttribute("term"))
       .filter(Boolean);
-    return { id, version, primaryCategory, categories, published, updated };
+    const code = codeRepoMod?.reposInArxivRecord({
+      summary: entry.querySelector("summary")?.textContent || "",
+      comment: entry.getElementsByTagName("arxiv:comment")?.[0]?.textContent || ""
+    }) || [];
+    return { v: 2, id, version, primaryCategory, categories, published, updated, code };
   }
   async function fetchEpmcSignal(lookup) {
     let doi = null;
@@ -1813,6 +1835,7 @@
       } finally {
         externalSignalActive -= 1;
         externalSignalInFlight.delete(job.inflightKey);
+        if (job.provider === "arxiv") showArxivCode(job.key);
         scheduleExternalSignalReapply();
         setTimeout(pumpExternalSignalQueue, EXTERNAL_SIGNAL_DELAY_MS);
         pumpExternalSignalQueue();
@@ -2268,6 +2291,8 @@
           code = !!artifacts.code;
           r.dataset.suArtifactCode = code ? "1" : "0";
         }
+        // Read each time: the arXiv record can arrive after the row was first checked.
+        if (!code) code = arxivCodeFor(r, state).length > 0;
         if (hasCode && !code) {
           r.classList.add("su-filtered-out");
           continue;
@@ -5670,36 +5695,78 @@
       links.remove();
     }
   }
-  /** The first link in the row that points at a code host (GitHub, GitLab, ...), or "". */
+  /** The first link in the row that points at a repository, else the first to a code host at all, or "". */
   function findCodeUrl(container) {
     const hosts = [/github\.com/i, /gitlab\.com/i, /bitbucket\.org/i, ...(reproSignalsMod ? reproSignalsMod.CODE_HOST_REGEXES : [])];
-    for (const a of container.querySelectorAll(".gs_ri a[href], .gs_rs a[href]")) {
+    let other = "";
+    for (const a of scholarLinks(container)) {
       const href = a.href || "";
-      if (isHttpUrl(href) && hosts.some((h) => h.test(href))) return href;
+      if (!isHttpUrl(href) || !hosts.some((h) => h.test(href))) continue;
+      if (codeRepoMod?.parseRepoUrl(href)) return href;
+      other ||= href;
     }
-    return "";
+    return other;
+  }
+  /** Repositories the row's arXiv record names ([] until it has been looked up). Nothing is requested here. */
+  function arxivCodeFor(container, state) {
+    if (state?.settings?.externalSignalLookups === false) return [];
+    const id = extractArxivIdFromResult(container);
+    const code = id ? getExternalSignalEntry(makeExternalKey("arxiv", id), "arxiv")?.data?.code : null;
+    return Array.isArray(code) ? code : [];
+  }
+  /**
+   * Where the row's "Code" link goes and how we know: a link in the row, then a repository named in the snippet, then one
+   * named in the paper's arXiv record. Null when there is none.
+   */
+  function findCodeSource(container, state) {
+    const linked = findCodeUrl(container);
+    if (linked) return { url: linked, source: "Linked in this result", others: [] };
+    const named = codeRepoMod?.findReposInText(text(container.querySelector(".gs_rs"))) || [];
+    const list = named.length ? named : arxivCodeFor(container, state);
+    if (!list.length) return null;
+    const source = named.length ? "Named in the snippet" : `Linked in the arXiv ${list[0].where === "comments" ? "comments" : "abstract"}`;
+    return { url: list[0].url, source, others: list.slice(1, 4).map((r) => r.name) };
+  }
+  /** An arXiv record arrived: add the "Code" link to its row now, not at the next redraw. */
+  function showArxivCode(key) {
+    const state = window.suState;
+    if (!state?.settings || state.settings.viewMode === "minimal" || !getExternalSignalEntry(key, "arxiv")?.data?.code?.length) return;
+    for (const row of document.querySelectorAll(".gs_r")) {
+      const id = row.querySelector(".gs_ri") && !row.querySelector(".su-retraction-neutral") ? extractArxivIdFromResult(row) : null;
+      if (id && makeExternalKey("arxiv", id) === key) renderArtifactBadges(row, state);
+    }
   }
   function renderArtifactBadges(container, state) {
-    container.querySelectorAll(".su-artifact-badge").forEach((el) => el.remove());
-    if (!state.settings.showArtifactBadge) return;
+    const shown = container.querySelector(".su-row-links > .su-artifact-badge");
     const isSearchRow = !!container.querySelector(".gs_ri");
     const titleEl = container.querySelector(".gs_rt") || container.querySelector(".gsc_a_at");
-    if (!titleEl) return;
-    const { code } = detectArtifacts(container);
-    if (!code) return;
+    const found = isSearchRow && state.settings.showArtifactBadge && titleEl ? findCodeSource(container, state) : null;
+    // The same link as before: leave it, so a redraw does not close the card under the pointer.
+    const sameKey = found ? `${found.url} ${found.source} ${state.settings.externalSignalLookups !== false}` : "";
+    if (shown && found && shown.dataset.suCode === sameKey) return;
+    container.querySelectorAll(".su-artifact-badge").forEach((el) => el.remove());
+    if (!state.settings.showArtifactBadge || !titleEl) return;
+    if (!found && !detectArtifacts(container).code) return;
     if (isSearchRow) {
       // A small link in the footer line rather than a pill on the title, which made titles wrap.
       const links = getOrCreateRowLinks(container);
       if (links) {
-        const url = findCodeUrl(container);
-        const el = document.createElement(url ? "a" : "span");
+        const el = document.createElement(found ? "a" : "span");
         el.className = "su-row-link su-artifact-badge";
         el.textContent = "Code";
-        if (url) {
-          el.href = url;
+        if (found) {
+          el.href = found.url;
           el.target = "_blank";
           el.rel = "noopener";
-          el.title = `Code for this paper: ${url}`;
+          el.dataset.suCode = sameKey;
+          const repo = codeRepoMod?.parseRepoUrl(found.url);
+          if (repo && codeCardMod) {
+            codeCardMod.attachCodeCard(el, {
+              repo, source: found.source, others: found.others, lookups: state.settings.externalSignalLookups !== false
+            }, { sendMessage: (m) => chrome.runtime.sendMessage(m) });
+          } else {
+            el.title = `Code for this paper: ${found.url}`;
+          }
         } else {
           el.title = "This result mentions code or a repository; no link to it is on this page.";
         }

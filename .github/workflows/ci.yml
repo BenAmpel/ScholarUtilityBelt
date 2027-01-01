@@ -38,6 +38,11 @@ jobs:
           EDGE="$(command -v microsoft-edge || command -v microsoft-edge-stable || true)"
           if [ -z "$EDGE" ]; then echo "Microsoft Edge not on this runner; skipping theme check"; exit 0; fi
           EDGE_PATH="$EDGE" npm run theme
+      - name: The Code link and its preview card
+        run: |
+          EDGE="$(command -v microsoft-edge || command -v microsoft-edge-stable || true)"
+          if [ -z "$EDGE" ]; then echo "Microsoft Edge not on this runner; skipping code preview check"; exit 0; fi
+          EDGE_PATH="$EDGE" npm run code
       - name: Keyboard focus is visible on every extension control
         run: |
           EDGE="$(command -v microsoft-edge || command -v microsoft-edge-stable || true)"
