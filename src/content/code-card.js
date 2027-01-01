@@ -195,6 +195,7 @@ export function attachCodeCard(trigger, info, { sendMessage }) {
   trigger.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") openSoon(); });
   trigger.addEventListener("pointerleave", () => { if (!trigger.matches(":focus-visible")) scheduleClose(); });
   trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) openSoon(); });
-  trigger.addEventListener("blur", scheduleClose);
+  // A press inside the card takes focus from the link; the card stays while the pointer is on it.
+  trigger.addEventListener("blur", () => { if (!(current?.trigger === trigger && current.card.matches(":hover"))) scheduleClose(); });
   trigger.addEventListener("click", closeCodeCard);
 }
