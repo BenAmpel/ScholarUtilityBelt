@@ -163,6 +163,14 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 
 ---
 
+## Release notes for 1.9.0 (paste into the dashboard's "What's new")
+
+Updated list: SJR quartiles now come from the 2025 edition of the SCImago Journal Rank. About 7,000 journals have a different quartile than in the 2024 edition, and about 1,500 names are new. A journal that SCImago lists as discontinued has no 2025 quartile, so it shows no SJR badge. Point at a badge to see its year.
+
+If you imported your own SJR file in Options, it stays in use.
+
+No permission changed.
+
 ## Release notes for 1.8.0 (paste into the dashboard's "What's new")
 
 New: TSSCI and THCI badges for Taiwan's core journals in the social sciences and humanities, with their tier. The list is published by the Research Institute for the Humanities and Social Sciences and used with its permission. The badges are on by default when your browser is set to Chinese (Taiwan), on scholar.google.com.tw or with Scholar in Traditional Chinese, and available to everyone in Options.
