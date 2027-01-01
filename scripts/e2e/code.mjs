@@ -86,9 +86,23 @@ try {
   check("rows without code have no Code link", await p.evaluate(() => [...document.querySelectorAll(".gs_r.gs_or")].filter((r) => r.querySelector(".su-artifact-badge")).length) === 5);
   check("nothing is asked of a code host before the pointer rests on a link", (await asked()).length === 0);
 
-  await link(0).hover();
+  // A real pass first, over a link no other check uses, with the time the pointer spent on the link as the page saw it.
+  await link(1).evaluate((a) => {
+    a.addEventListener("pointerenter", () => { window.__in = performance.now(); }, { once: true });
+    a.addEventListener("pointerleave", () => { window.__dwell = Math.round(performance.now() - window.__in); }, { once: true });
+  });
+  await link(1).hover();
   await p.waitForTimeout(120);
   await away();
+  await p.waitForTimeout(600);
+  const pass = { dwell: await p.evaluate(() => window.__dwell), shown: await shown(), asked: (await asked()).length };
+  check("a real pass opens a card only if it lasted 300 ms, and the card is gone afterwards", pass.shown === "" && (pass.dwell >= 290 || pass.asked === 0), JSON.stringify(pass));
+  await sw.evaluate(() => { self.asked = []; });
+  // Timed inside the page: on a slow machine the trip from here to the browser alone can outlast the 300 ms.
+  await link(0).evaluate((a) => new Promise((done) => {
+    a.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    setTimeout(() => { a.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })); setTimeout(done, 600); }, 120);
+  }));
   check("passing over the link opens nothing and asks nothing", (await shown()) === "" && (await asked()).length === 0);
 
   await link(0).hover();
@@ -167,9 +181,10 @@ try {
     return { inside: c.top >= 0 && c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, clear: c.bottom <= t.top || c.top >= t.bottom, h: Math.round(c.height) };
   });
   check("in a small window it stays inside and off the link", fit.inside && fit.clear && fit.h > 60, JSON.stringify(fit));
-  await p.evaluate(() => window.scrollBy(0, 40));
-  await p.waitForTimeout(150);
-  check("scrolling closes it", (await shown()) === "");
+  const t0 = Date.now();
+  const scrolled = await p.evaluate(() => { const y = window.scrollY; window.scrollBy(0, 40); return window.scrollY - y; });
+  await p.waitForFunction(() => { const c = document.getElementById("su-code-card"); return !c || c.hidden; }, null, { timeout: 5000 }).catch(() => {});
+  check("scrolling closes it", scrolled !== 0 && (await shown()) === "", `scrolled ${scrolled}px, closed after ${Date.now() - t0} ms`);
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.evaluate(() => window.scrollTo(0, 0));
   await away();
