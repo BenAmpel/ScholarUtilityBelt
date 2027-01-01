@@ -88,7 +88,7 @@ loadScripts(
   chrome.runtime.getURL("dist/common/entitlement.sw.js"),
   chrome.runtime.getURL("dist/common/url-policy.sw.js")
 );
-for (const optional of ["apppass.sw.js", "install-pages.sw.js", "ask-sw.js"]) {
+for (const optional of ["apppass.sw.js", "install-pages.sw.js", "ask-sw.js", "code-repo.sw.js"]) {
   try {
     loadScripts(chrome.runtime.getURL(`dist/common/${optional}`));
   } catch (e) {
@@ -197,7 +197,93 @@ if (typeof chrome.downloads !== "undefined" && chrome.downloads.onDeterminingFil
 
 // Messages that make the worker fetch or open something for the caller. Anything that is not from this
 // extension (its pages, or its content script on a Scholar page) is refused.
-const CALLER_CHECKED_ACTIONS = new Set(["openTabs", "fetchBib", "fetchSnippet", "fetchExternal"]);
+const CALLER_CHECKED_ACTIONS = new Set(["openTabs", "fetchBib", "fetchSnippet", "fetchExternal", "codePreview"]);
+
+// ——— Repository preview for the "Code" link ———
+// Asked only when the pointer rests on a Code link or the keyboard reaches it. Answers are kept here, for every tab: seven
+// days fresh, and up to thirty to fall back on while a host's request limit is used up. The addresses come from
+// SUCodeRepo.previewRequests(), never from the page, and go out with no cookies and no sign-in.
+const CODE_PREVIEW_KEY = "codePreviewCacheV1";
+const CODE_PREVIEW_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+const CODE_PREVIEW_MISSING_MS = 24 * 60 * 60 * 1000;
+const CODE_PREVIEW_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const CODE_PREVIEW_MAX = 200;
+const codePreviewInFlight = new Map();
+let codePreviewWrite = Promise.resolve();
+
+async function readCodePreviews() {
+  const { [CODE_PREVIEW_KEY]: data } = await chrome.storage.local.get({ [CODE_PREVIEW_KEY]: {} });
+  return { repos: data?.repos || {}, limits: data?.limits || {} };
+}
+
+// One write at a time, each from what is stored now, so two previews that finish together both stay.
+function updateCodePreviews(change) {
+  const next = codePreviewWrite.then(async () => {
+    const data = await readCodePreviews();
+    change(data);
+    const now = Date.now();
+    const keep = Object.entries(data.repos).filter(([, e]) => now - e.ts < CODE_PREVIEW_KEEP_MS).sort((a, b) => b[1].ts - a[1].ts).slice(0, CODE_PREVIEW_MAX);
+    const limits = Object.entries(data.limits).filter(([, until]) => until > now);
+    await chrome.storage.local.set({ [CODE_PREVIEW_KEY]: { repos: Object.fromEntries(keep), limits: Object.fromEntries(limits) } });
+  });
+  codePreviewWrite = next.catch(() => {});
+  return codePreviewWrite;
+}
+
+// One request to a code host. { body }, { missing: true } for 404, { limited: true }, or { failed: true }.
+async function fetchCodeHost(host, url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctrl.signal });
+    const until = SUCodeRepo.limitedUntil({ status: r.status, header: (n) => r.headers.get(n), now: Date.now() });
+    if (until) await updateCodePreviews((data) => { data.limits[host] = until; });
+    if (r.ok) return { body: await r.json() };
+    if (until) return { limited: true };
+    // Hugging Face answers 401 for a repository that does not exist.
+    return r.status === 404 || r.status === 410 || r.status === 451 || (host === "huggingface" && r.status === 401) ? { missing: true } : { failed: true };
+  } catch {
+    return { failed: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** part "facts" or "files". Answers { status: "ok" | "missing" | "limited" | "failed" | "none", facts?, files?, staleFrom? }. */
+async function codePreview(url, part) {
+  const repo = SUCodeRepo.parseRepoUrl(url);
+  const wanted = repo?.preview ? SUCodeRepo.previewRequests(repo) : null;
+  if (!wanted?.facts) return { status: "none" };
+  const { repos, limits } = await readCodePreviews();
+  const now = Date.now();
+  const have = repos[repo.key];
+  if (have?.missing && now - have.ts < CODE_PREVIEW_MISSING_MS) return { status: "missing" };
+  const known = have && !have.missing ? have : null;
+  const answer = (e, extra) => ({ status: "ok", facts: e.facts, files: e.files || null, ...extra });
+  const filesDone = part !== "files" || !wanted.files || known?.files;
+  if (known && filesDone && now - known.ts < CODE_PREVIEW_FRESH_MS) return answer(known);
+  const fallback = (status) => (known ? answer(known, now - known.ts < CODE_PREVIEW_FRESH_MS ? {} : { staleFrom: known.ts }) : { status });
+  if (limits[repo.host] > now) return fallback("limited");
+
+  if (part === "files") {
+    // The card asks for the files only once it has the facts.
+    if (!known) return { status: "failed" };
+    const res = await fetchCodeHost(repo.host, wanted.files);
+    const files = res.body ? SUCodeRepo.readFiles(repo, res.body) : null;
+    if (files) await updateCodePreviews((data) => { if (data.repos[repo.key]) data.repos[repo.key].files = files; });
+    return answer({ ...known, files });
+  }
+  const res = await fetchCodeHost(repo.host, wanted.facts);
+  if (res.missing) {
+    await updateCodePreviews((data) => { data.repos[repo.key] = { ts: now, missing: true }; });
+    return { status: "missing" };
+  }
+  if (!res.body) return fallback(res.limited ? "limited" : "failed");
+  const entry = { ts: now, facts: SUCodeRepo.readFacts(repo, res.body) };
+  if (!wanted.files) entry.files = SUCodeRepo.readFiles(repo, res.body);
+  await updateCodePreviews((data) => { data.repos[repo.key] = entry; });
+  return answer(entry);
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (CALLER_CHECKED_ACTIONS.has(msg?.action) && !fromOwnContext(sender)) {
@@ -254,6 +340,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     fetchBodyWithTimeout(msg.url, { credentials: "omit", headers }, timeout, responseType)
       .then((body) => sendResponse({ ok: true, body }))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
+    return true;
+  }
+  if (msg?.action === "codePreview" && typeof msg.url === "string") {
+    const part = msg.part === "files" ? "files" : "facts";
+    // Two tabs, or a quick second hover, share one request.
+    const job = `${part} ${msg.url}`;
+    if (!codePreviewInFlight.has(job)) {
+      codePreviewInFlight.set(job, codePreview(msg.url, part).catch(() => ({ status: "failed" })).finally(() => codePreviewInFlight.delete(job)));
+    }
+    codePreviewInFlight.get(job).then(sendResponse);
     return true;
   }
   if (msg?.action === "graphMonitorCheck") {

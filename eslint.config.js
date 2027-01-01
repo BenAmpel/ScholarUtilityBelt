@@ -77,6 +77,7 @@ module.exports = [
         SUAsk: "readonly",
         SUInstallPages: "readonly",
         SUUrlPolicy: "readonly",
+        SUCodeRepo: "readonly",
         // Browser globals missing from the list above.
         prompt: "readonly",
         DecompressionStream: "readonly",
@@ -126,6 +127,8 @@ module.exports = [
       "src/common/repro-signals.js",
       "src/common/reading-order.js",
       "src/content/signals-ui.js",
+      "src/common/code-repo.js",
+      "src/content/code-card.js",
       "src/common/biblio-check.js",
       "src/common/integrity-check.js",
       "src/common/docx-writer.js",

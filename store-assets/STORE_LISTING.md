@@ -35,7 +35,7 @@ RETRACTION ALERTS
 Results whose DOI matches a list built from the Retraction Watch database, bundled with the extension, get a "Potential update/retraction" badge. Check the publisher's page before relying on it.
 
 QUICK ACTIONS
-One-click Save to library, BibTeX export, abstract preview, DOI lookup, and code/dataset link detection (from the result's own links and DataCite) — all inline on search results.
+One-click Save to library, BibTeX export, abstract preview, DOI lookup, and code/dataset link detection (from the result's own links, arXiv and DataCite) — all inline on search results. Point at a "Code" link to preview its repository: description, language, stars, license, last push and the top-level files.
 
 YOUR OWN JOURNAL LIST
 Upload a CSV of journals and conferences with your own tier labels, such as a department's A, B and C list. Matching venues get a badge with your label next to the built-in ones. The file is read in your browser and stays there.
@@ -62,7 +62,7 @@ DARK MODE
 Full dark theme that matches Scholar's interface, with all badges and panels adapting automatically.
 
 PRIVACY-FIRST
-All ranking data is bundled locally — no API calls needed for quality badges. In the detailed view, which is the default, each result's DOI, arXiv or PubMed id is looked up at Crossref, OpenCitations, DataCite, Unpaywall, Semantic Scholar, arXiv, Europe PMC and NCBI, and author pages ask OpenAlex and DBLP. These requests carry the identifier or author name, never personal data, and one switch in Options turns the per-result lookups off. No tracking, no analytics, and no account for any free feature. The extension itself sends nothing to its developer: it opens a getting-started page on purplelink.llc once, when you first install it, and Chrome opens a short page there if you uninstall it, and those two visits are counted like any web page, without cookies or accounts. If you choose Pro, ExtensionPay handles the trial or payment and asks for your email. If you turn on the optional bring-your-own-key feature, the paper text you select and your question go to the AI provider you picked, using your own key, and to no one else. App Pass is off by default and contacts joinapppass.com only after you turn it on.
+All ranking data is bundled locally — no API calls needed for quality badges. In the detailed view, which is the default, each result's DOI, arXiv or PubMed id is looked up at Crossref, OpenCitations, DataCite, Unpaywall, Semantic Scholar, arXiv, Europe PMC and NCBI, and author pages ask OpenAlex and DBLP. When you point at a "Code" link, the repository's name is sent to GitHub, GitLab or Hugging Face, whichever hosts it, for its preview. These requests carry the identifier, author name or repository name, never personal data, and one switch in Options turns the per-result lookups and the previews off. No tracking, no analytics, and no account for any free feature. The extension itself sends nothing to its developer: it opens a getting-started page on purplelink.llc once, when you first install it, and Chrome opens a short page there if you uninstall it, and those two visits are counted like any web page, without cookies or accounts. If you choose Pro, ExtensionPay handles the trial or payment and asks for your email. If you turn on the optional bring-your-own-key feature, the paper text you select and your question go to the AI provider you picked, using your own key, and to no one else. App Pass is off by default and contacts joinapppass.com only after you turn it on.
 
 PAID EXTRAS (OPTIONAL)
 
@@ -154,6 +154,7 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 - **Certifications.** None of this data is sold, used for purposes unrelated to the extension's single purpose, or used for creditworthiness or lending.
 - **Single purpose / permissions.** No manifest permission or host permission changed from 0.7.0 to 1.0.0. 1.0.0 narrows `web_accessible_resources` from a wildcard over `dist/common/` to the files the content script imports, so extension internals such as the payment client are no longer exposed to Scholar's pages. Two optional permissions are requested at runtime and only on a user action: all sites (publisher PDF page counts, hover summaries, Copy BibTeX) and one AI provider's API host (Ask my shortlist).
 - **Remote hosts (1.0.0).** The README's host table lists every host contacted, what is sent and when. CatalyzeX was removed in 1.0.0: the extension no longer sends result titles or URLs to catalyzex.com, and the "Code" badge it drew is gone (the local Data and Code badge, which reads the result's own links, stays). The per-result lookups in the detailed view (Crossref, OpenCitations, DataCite, Unpaywall, Semantic Scholar, arXiv, Europe PMC, NCBI) have an Options switch, "Look up extra signals", on by default.
+- **Code previews (1.10.0).** Pointing at a result's "Code" link, or reaching it with the keyboard, sends that repository's name to api.github.com, gitlab.com or huggingface.co, without cookies, and keeps the answer on the device for 7 days. These hosts allow requests from any page, so no permission or host permission changed. "Look up extra signals" turns it off. In the Privacy practices tab nothing new is collected.
 - **Promo card (0.7.2).** The settings page and the library page show a dismissible card, on macOS only, that links to purplelink.llc/moderntex/ (a plain link with utm tags; the extension makes no request and sends nothing). The only thing stored is one flag in chrome.storage.local that the card was dismissed. It never appears on Google Scholar pages. No manifest permission or host permission changed. In the Privacy practices tab nothing new is collected; no change is needed.
 - **Vitae card (1.8.0).** The popup shows a dismissible card, on macOS only, that links to purplelink.llc/vitae/ (a plain link with utm tags; the extension makes no request and sends nothing). It names Vitae as our own app. The only thing stored is one flag in chrome.storage.local that the card was dismissed. It never appears on Google Scholar pages. No manifest permission or host permission changed. In the Privacy practices tab nothing new is collected; no change is needed.
 - **Install and uninstall pages (0.7.1).** The extension opens one getting-started page on purplelink.llc once, on a fresh install, and sets Chrome's uninstall page to a short page there. The extension sends no data and the data-collection answers do not change; the two page visits are counted by the site's first-party, cookieless analytics (docs/install-pages.md). The site's privacy page and the listing text must say the same.
@@ -162,6 +163,16 @@ Version 0.7.0 adds two optional flows that touch user data, and 0.7.1 adds the i
 - **Privacy policy URL.** It must describe the flows above, including the AI provider flow; the README's "A note on the Pro tier" section has the wording.
 
 ---
+
+## Release notes for 1.10.0 (paste into the dashboard's "What's new")
+
+New: point at the "Code" link under a result to preview its repository: description, language, stars, license, last push and the top-level files. Click to open it in a new tab. Works with GitHub, GitLab and Hugging Face.
+
+More papers get a "Code" link: the extension now reads repository links in a paper's arXiv abstract and comments.
+
+Fixed: "Code" links appeared on results that have no code.
+
+No permission changed.
 
 ## Release notes for 1.9.0 (paste into the dashboard's "What's new")
 

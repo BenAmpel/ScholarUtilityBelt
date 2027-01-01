@@ -170,8 +170,10 @@ try {
   check("rows show PDF, Copy Bib, Abstract and More, in that order", rowShape.every((r) => r.buttons === "openpdf,copybib,abstract,more"), rowShape[0].buttons);
   check("rows show at most two ranking badges inline, with source and year on hover, and +N for the rest", rowShape.every((r) => r.inline <= 2 && r.titles) && rowShape.some((r) => /^\+\d+$/.test(r.more)), JSON.stringify(rowShape.map((r) => `${r.inline}${r.more}`)));
   check("citations a year are plain text, not boxes", rowShape.every((r) => r.metricBoxes === 0), JSON.stringify(rowShape.map((r) => r.metricBoxes)));
-  const footerLinks = await p.evaluate(() => ({ code: document.querySelectorAll(".gs_fl .su-row-links .su-artifact-badge").length, quick: document.querySelectorAll(".gs_fl .su-row-links .su-quickread-link").length, scholarChipShown: [...document.querySelectorAll(".gs_or_aia")].some((a) => a.offsetParent) }));
-  check("Code and Quick read are footer links, never title pills or a floating chip", rowShape.every((r) => !r.codeInTitle) && footerLinks.code > 0 && footerLinks.quick > 0 && !footerLinks.scholarChipShown, JSON.stringify(footerLinks));
+  const footerLinks = await p.evaluate(() => ({ code: [...document.querySelectorAll(".gs_fl .su-row-links .su-artifact-badge")].map((a) => a.href), quick: document.querySelectorAll(".gs_fl .su-row-links .su-quickread-link").length, scholarChipShown: [...document.querySelectorAll(".gs_or_aia")].some((a) => a.offsetParent) }));
+  check("Code and Quick read are footer links, never title pills or a floating chip", rowShape.every((r) => !r.codeInTitle) && footerLinks.quick > 0 && !footerLinks.scholarChipShown, JSON.stringify(footerLinks));
+  // One fixture row links to a repository. The badges' own "Report it on GitHub" links once gave every row a Code link.
+  check("only the row that has code shows a Code link, and it goes to that repository", footerLinks.code.length === 1 && footerLinks.code[0] === "https://github.com/example/fixture-repo", JSON.stringify(footerLinks.code));
   const more = p.locator(".gs_r .su-badge-more").first();
   await more.focus();
   await p.keyboard.press("Enter");
