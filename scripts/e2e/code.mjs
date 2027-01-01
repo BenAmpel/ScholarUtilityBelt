@@ -30,7 +30,7 @@ page = page.replace('"https://example.org/paper0"', '"https://github.com/hugging
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "sub-code-"));
 const ctx = await chromium.launchPersistentContext(profileDir, {
   executablePath: EDGE, headless: false, colorScheme: "light",
-  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, "--headless=new", "--no-first-run"],
+  slowMo: Number(process.env.SLOWMO || 0), args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, "--headless=new", "--no-first-run"],
   viewport: { width: 1280, height: 800 },
 });
 const opened = [];
@@ -48,7 +48,7 @@ try {
   await sw.evaluate((live) => {
     const real = self.fetch.bind(self);
     self.asked = [];
-    self.hostDelay = {};
+    self.held = {}; // part of a URL: a promise its answer waits for
     self.fetch = async (input, init) => {
       const url = String(input?.url || input);
       if (url.startsWith("chrome-extension:")) return real(input, init);
@@ -56,7 +56,7 @@ try {
       if (codeHost) self.asked.push(url);
       if (codeHost && live) return real(input, init);
       const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-      for (const [part, ms] of Object.entries(self.hostDelay)) if (url.includes(part)) await new Promise((r) => setTimeout(r, ms));
+      for (const [part, released] of Object.entries(self.held)) if (url.includes(part)) await released;
       if (url.startsWith("https://export.arxiv.org/")) {
         return new Response('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom"><entry><id>http://arxiv.org/abs/2106.09685v2</id><summary>We release a package at \\url{https://github.com/microsoft/LoRA}. Baselines: https://github.com/base/line.</summary></entry></feed>');
       }
@@ -77,7 +77,11 @@ try {
   await link(0).waitFor({ timeout: 20000 });
   await link(2).waitFor({ timeout: 20000 }).catch(() => {});
   const shown = () => p.evaluate(() => { const c = document.getElementById("su-code-card"); return c && !c.hidden ? c.innerText : ""; });
-  const away = async () => { await p.mouse.move(1270, 790); await p.waitForTimeout(350); };
+  // Waits end when the thing happens, not after a fixed time: GitHub's runner can take a second over a mouse move.
+  const until = async (test) => { for (let i = 0; i < 100; i++) { const t = await shown(); if (test(t)) return t; await p.waitForTimeout(100); } return shown(); };
+  const showing = (re) => until((t) => re.test(t));
+  const gone = () => until((t) => t === "");
+  const away = async () => { await p.mouse.move(1270, 790); await p.waitForTimeout(350); await gone(); };
   const shot = async (name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`), clip: { x: 150, y: 60, width: 900, height: 720 } }); };
 
   const hrefs = await Promise.all([0, 1, 2, 3].map((n) => link(n).getAttribute("href").catch(() => null)));
@@ -87,11 +91,11 @@ try {
   check("nothing is asked of a code host before the pointer rests on a link", (await asked()).length === 0);
 
   // A real pass first, over a link no other check uses, with the time the pointer spent on the link as the page saw it.
-  await link(1).evaluate((a) => {
+  await link(7).evaluate((a) => {
     a.addEventListener("pointerenter", () => { window.__in = performance.now(); }, { once: true });
     a.addEventListener("pointerleave", () => { window.__dwell = Math.round(performance.now() - window.__in); }, { once: true });
   });
-  await link(1).hover();
+  await link(7).hover();
   await p.waitForTimeout(120);
   await away();
   await p.waitForTimeout(600);
@@ -124,19 +128,20 @@ try {
   await away();
 
   await link(0).hover();
-  await p.waitForTimeout(450);
+  await showing(/stars/);
   check("a second look is answered from the device", /stars/.test(await shown()) && (await asked()).length === 2);
   await away();
   check("leaving closes it", (await shown()) === "");
 
   if (!LIVE) {
     // The first repository answers late, after the pointer has moved to another link.
-    await sw.evaluate(() => { self.hostDelay = { "ODM": 900 }; });
+    await sw.evaluate(() => { self.held = { ODM: new Promise((r) => { self.release = r; }) }; });
     await link(1).hover();
-    await p.waitForTimeout(450);
-    const loading = await shown();
+    const loading = await showing(/Loading/);
     await link(2).hover();
-    await p.waitForTimeout(1300);
+    await showing(/LoRA[\s\S]*more/);
+    await sw.evaluate(() => self.release());
+    await p.waitForTimeout(1000);
     text = await shown();
     check("a late answer never lands on another link's card", /Loading/.test(loading) && /microsoft\/\s*LoRA/.test(text) && /About LoRA/.test(text) && !/ODM/.test(text), JSON.stringify(text));
     check("an arXiv find says so, flags an archived repository, and names the others", /Linked in the arXiv abstract/.test(text) && /Archived/.test(text) && /Also named: base\/line/.test(text));
@@ -154,7 +159,7 @@ try {
   }
 
   await link(3).hover();
-  await p.waitForTimeout(LIVE ? 2000 : 600);
+  await showing(/was not found/);
   check("a repository that is gone is called that", /was not found/.test(await shown()));
   await shot("missing");
   await away();
@@ -162,10 +167,10 @@ try {
   // Keyboard: Tab to the link, read the card, Tab on. The card takes no focus.
   await p.evaluate(() => { const l = document.querySelectorAll(".gs_r.gs_or")[0].querySelectorAll(".gs_fl.gs_flb a"); [...l].filter((a) => !a.closest(".su-row-links")).pop().focus(); });
   await p.keyboard.press("Tab");
-  await p.waitForTimeout(500);
+  await showing(/stars/);
   const kb = await p.evaluate(() => ({ on: document.activeElement.className, open: !document.getElementById("su-code-card").hidden }));
   await p.keyboard.press("Tab");
-  await p.waitForTimeout(350);
+  await gone();
   const after = await p.evaluate(() => ({ inCard: !!document.activeElement.closest("#su-code-card"), open: !document.getElementById("su-code-card").hidden }));
   check("the keyboard opens it on focus and closes it on leaving, without entering it", /su-artifact-badge/.test(kb.on) && kb.open && !after.inCard && !after.open, JSON.stringify({ kb, after }));
 
@@ -174,7 +179,7 @@ try {
   await p.evaluate(() => document.querySelectorAll(".gs_r.gs_or")[0].scrollIntoView({ block: "end" }));
   await p.waitForTimeout(200);
   await link(0).hover();
-  await p.waitForTimeout(600);
+  await showing(/more/);
   const fit = await p.evaluate(() => {
     const c = document.getElementById("su-code-card").getBoundingClientRect();
     const t = document.querySelector("[aria-describedby=su-code-card]").getBoundingClientRect();
@@ -205,15 +210,16 @@ try {
   }
 
   await link(0).hover();
-  await p.waitForTimeout(450);
+  await showing(/more/);
   const [tab] = await Promise.all([ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null), link(0).click()]);
   await tab?.waitForLoadState().catch(() => {});
+  await gone();
   check("a click opens the repository in a new tab, at the page the row linked to, and closes the card", opened.at(-1) === "https://github.com/huggingface/transformers/tree/main/src" && !!tab && (await shown()) === "");
   await tab?.close();
   await p.bringToFront();
   await away();
   await link(0).hover();
-  await p.waitForTimeout(450);
+  await showing(/more/);
   const tabs = ctx.pages().length;
   await p.locator("#su-code-card .su-code-card-files li").first().click();
   await p.waitForTimeout(400);
@@ -230,7 +236,7 @@ try {
   await link(0).waitFor({ timeout: 20000 });
   await p.waitForTimeout(600);
   await link(0).hover();
-  await p.waitForTimeout(500);
+  await showing(/transformers/);
   check("with lookups off the card shows only the name, and asks nothing", /transformers/.test(await shown()) && !/stars|Loading/.test(await shown()) && (await asked()).length === before);
   check("no errors on the page", errors.length === 0, errors.join("; "));
 } catch (e) {
