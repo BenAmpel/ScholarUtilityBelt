@@ -459,7 +459,7 @@ async function renderScimagoMeta() {
     let comparison = null;
     if (Object.keys(index).length && !isBundledQuartiles(meta)) {
       try {
-        bundledQuartiles ||= await fetchDataJson("src/data/scimago_2024_quartiles.json.gz");
+        bundledQuartiles ||= await fetchDataJson("src/data/scimago_2025_quartiles.json.gz");
         comparison = compareQuartileLists(index, bundledQuartiles);
       } catch {
         // The summary then states no count.

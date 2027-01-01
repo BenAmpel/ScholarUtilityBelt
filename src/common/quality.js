@@ -1220,7 +1220,7 @@ export function qualityBadgesForVenue(venue, qIndex) {
 // says "Edition not recorded" instead of guessing a year. Facts come from the data files, src/data/quality_sources.json
 // and the build scripts in scripts/. It lives in this module (not a new file) so no new web-accessible resource is needed.
 export const LIST_EDITIONS = {
-  quartile: { label: "SCImago Journal Rank", edition: "2024", source: "SCImago Journal Rank CSV export (scripts/build_scimago_quartiles.py)", sourceUrl: "https://www.scimagojr.com/journalrank.php" },
+  quartile: { label: "SCImago Journal Rank", edition: "2025", source: "SCImago Journal Rank CSV export (scripts/build_scimago_quartiles.py)", sourceUrl: "https://www.scimagojr.com/journalrank.php" },
   abdc: { label: "ABDC Journal Quality List", edition: "2025", source: "ABDC Journal Quality List 2025 workbook (abdc.edu.au)", sourceUrl: "https://abdc.edu.au/abdc-journal-quality-list/" },
   abs: { label: "Chartered ABS Academic Journal Guide", edition: "2024", source: "Chartered ABS Academic Journal Guide 2024 (journalranking.org)", sourceUrl: "https://journalranking.org/" },
   vhb: { label: "VHB JOURQUAL", edition: "2024", source: "VHB JOURQUAL 2024, official VHB area-rating PDFs", sourceUrl: "https://www.vhbonline.org/en/services/vhb-rating-2024/rating-structure" },
@@ -1257,7 +1257,7 @@ export function listWithEdition(kind) {
 }
 
 const BADGE_SOURCE_ROWS = [
-  { kind: "quartile", badge: "Q1–Q4", name: "SCImago Journal Rank", list: "SCImago Journal Rank (SJR)", file: "src/data/scimago_2024_quartiles.json.gz", url: "https://www.scimagojr.com/journalrank.php" },
+  { kind: "quartile", badge: "Q1–Q4", name: "SCImago Journal Rank", list: "SCImago Journal Rank (SJR)", file: "src/data/scimago_2025_quartiles.json.gz", url: "https://www.scimagojr.com/journalrank.php" },
   { kind: "abdc", badge: "ABDC", name: listWithEdition("abdc"), list: "ABDC Journal Quality List", file: "src/data/abdc2025.csv", key: "abdc2025" },
   { kind: "abs", badge: "ABS", name: "Chartered ABS Academic Journal Guide 2024", list: "Chartered ABS Academic Journal Guide", file: "src/data/abs2024.csv", key: "abs2024" },
   { kind: "vhb", badge: "VHB", name: listWithEdition("vhb"), list: "VHB JOURQUAL (VHB Rating)", file: "src/data/vhb2024.csv", key: "vhb2024" },

@@ -74,7 +74,7 @@ describe("the shipped TSSCI file", () => {
     for (const name of ["經濟研究", "经济研究", "地理學報", "管理學報", "管理評論", "法制史研究", "Management Review", "Educational Review", "Journal of Special Education", "Chinese Political Science Review", "Language and Linguistics", "Nature", "Management Science"]) assert.equal(text(name), null, name);
   });
   it("shares no English name with an international list except the reviewed ones", () => {
-    const listed = new Set(Object.keys(JSON.parse(gunzipSync(data("scimago_2024_quartiles.json.gz"))).index));
+    const listed = new Set(Object.keys(JSON.parse(gunzipSync(data("scimago_2025_quartiles.json.gz"))).index));
     for (const file of ["abdc2025.csv", "abs2024.csv"]) {
       for (const line of data(file).toString("utf8").split(/\r?\n/).slice(1)) {
         for (const name of line.slice(0, line.lastIndexOf(",")).replace(/^"|"$/g, "").split("|")) listed.add(normalizeVenueName(name));

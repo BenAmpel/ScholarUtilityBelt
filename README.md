@@ -105,7 +105,7 @@ To check, point at a ranking badge on a search result or author profile (or focu
 What you can do depends on the badge:
 
 - **Newer SJR data.** In Options, under Quality Badges, use "Import SJR Export". The file replaces the built-in list, and Options shows the year in use ("year not recorded" if neither the file's header nor its name gives one) and how many journals have a different quartile from the built-in 2024 list. After "Clear Imported Quartiles", the built-in list returns at the next extension or browser update.
-- **Your own SJR quartile.** In the note on an SJR badge, pick Q1 to Q4 for that journal. The badge then shows "(yours)" after the rank, the note shows both values ("Your correction: Q2. SJR 2024 lists Q3. Saved in this browser only."), and "Undo: use SJR's Q3" removes it. It is saved as a `journal,Q2` row in the "Quartiles CSV" box, takes priority over an imported file, and is not in the library backup. Library badges, the bibliography check and the CSV exports that list badges add "(your correction)". The control is not offered when the venue cannot be tied to one SJR journal.
+- **Your own SJR quartile.** In the note on an SJR badge, pick Q1 to Q4 for that journal. The badge then shows "(yours)" after the rank, the note shows both values ("Your correction: Q2. SJR 2025 lists Q3. Saved in this browser only."), and "Undo: use SJR's Q3" removes it. It is saved as a `journal,Q2` row in the "Quartiles CSV" box, takes priority over an imported file, and is not in the library backup. Library badges, the bibliography check and the CSV exports that list badges add "(your correction)". The control is not offered when the venue cannot be tied to one SJR journal.
 - **FT50, UTD24, ABDC, VHB, FNEGE, CORE and CCF.** The bundled FT50 list is the April 2026 one, and the bundled CCF list is the 7th edition (March 2026, with the April 9 correction). Edit that list's box under Quality Badges and press "Save changes". An edited box no longer updates with the extension. To return to the bundled list, empty the box, press "Load Built-In Lists" and save again. The bundled VHB list is also read directly, so deleting a row from the VHB box does not remove that rank.
 - **ABS, ERA, Norwegian register, KCI, TSSCI and THCI, venue h5 and impact factor.** These have no box, so the badge follows the bundled edition. [Your own journal list](#use-your-institutions-jcr-export-as-a-custom-list) can add your label beside it.
 - **Imported JCR data or your own list.** Load a newer JCR export with "Import JCR CSVs", or a newer list of your own under "Your own journal list".
@@ -239,11 +239,11 @@ The repository includes local snapshots under [`src/data/`](src/data):
 - `fnege2025.csv`
 - `core_icore2026.csv`
 - `core_portal_ranks.csv`
-- `scimago_2024_quartiles.json.gz`
+- `scimago_2025_quartiles.json.gz`
 - `journal_impact_2024.csv.gz`
 - `quality_sources.json`
 
-The five largest lists (`scimago_2024_quartiles`, `journal_impact_2024`, `era2023`, `norwegian_compact`, `venue_h5_index`) ship gzipped (`gzip -n -9`) and are read with `src/common/gzip-fetch.js`. The Edge package stores them uncompressed (`scripts/variant-data.mjs`).
+The five largest lists (`scimago_2025_quartiles`, `journal_impact_2024`, `era2023`, `norwegian_compact`, `venue_h5_index`) ship gzipped (`gzip -n -9`) and are read with `src/common/gzip-fetch.js`. The Edge package stores them uncompressed (`scripts/variant-data.mjs`).
 
 The new packaged `fnege2025.csv` is derived from the latest Harzing Journal Quality List title PDF (72nd edition, 27 March 2026). It reflects the JQL-covered journal set rather than the full FNEGE master list.
 

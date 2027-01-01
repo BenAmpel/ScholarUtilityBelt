@@ -33,7 +33,7 @@ function corpus() {
   for (const n of ["abdc2025.csv", "abs2024.csv", "ccf_ranks.csv", "core_icore2026.csv", "fnege2025.csv", "vhb2024.csv", "ft50.txt", "utd24.txt", "era2023.txt.gz", "predatory_venues.txt"]) {
     for (const line of read(n).split(/\r?\n/)) if (line.trim()) names.push(line.split(",")[0]);
   }
-  names.push(...Object.keys(JSON.parse(read("scimago_2024_quartiles.json.gz"))).slice(0, 20000));
+  names.push(...Object.keys(JSON.parse(read("scimago_2025_quartiles.json.gz"))).slice(0, 20000));
   const pre = ["", "Proceedings of the ", "The ", "30th ", "2019 ", "Fortieth Annual ", "proceedings of "];
   const post = ["", " 41 (1), 236-265", " 7 (9), 9128 - 9143", ", e12345", ", 1-10", " (TOIS)", " misq", " 59 516 525", " 12", " 2024", " e123", " &  co"];
   const out = names.slice();

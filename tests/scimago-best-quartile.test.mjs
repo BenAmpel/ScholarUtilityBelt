@@ -4,22 +4,29 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
 const root = new URL("..", import.meta.url);
-const bundled = JSON.parse(gunzipSync(readFileSync(new URL("src/data/scimago_2024_quartiles.json.gz", root))).toString("utf8"));
+const bundled = JSON.parse(gunzipSync(readFileSync(new URL("src/data/scimago_2025_quartiles.json.gz", root))).toString("utf8"));
 const buildScript = readFileSync(new URL("scripts/build_scimago_quartiles.py", root), "utf8");
 
 // Issue 142: a user expected Q2 for Services Marketing Quarterly. The bundled value is SCImago's "SJR Best Quartile"
-// column from the 2024 export (scimagojr 2024.csv). A different quartile elsewhere is another edition or a single
+// column: Q3 in the 2024 export, Q2 in the 2025 one (scimagojr 2025.csv). A different quartile elsewhere is another edition or a single
 // subject category, not a different rule here.
-describe("bundled SJR 2024 quartiles", () => {
-  it("pins Services Marketing Quarterly to the 2024 source value", () => {
-    assert.equal(bundled.meta.year, 2024);
-    assert.equal(bundled.index["services marketing quarterly"], "Q3");
+describe("bundled SJR 2025 quartiles", () => {
+  it("pins Services Marketing Quarterly to the 2025 source value", () => {
+    assert.equal(bundled.meta.year, 2025);
+    assert.equal(bundled.index["services marketing quarterly"], "Q2");
   });
 
   it("is built from SCImago's best-quartile column, keeping the best when titles collide", () => {
     assert.match(buildScript, /"SJR Best Quartile"/);
     assert.match(buildScript, /idx\[k\] = best_quartile\(idx\.get\(k, ""\), q\)/);
     assert.match(buildScript, /int\(qa\[1\]\) <= int\(qb\[1\]\)/);
+  });
+
+  it("lists a journal SCImago renamed under the short name Scholar shows too", () => {
+    assert.equal(bundled.index["endocrinology"], bundled.index["endocrinology united states"]);
+    assert.equal(bundled.index["quaternary research"], "Q1");
+    assert.equal(bundled.index["international small business journal"], "Q1");
+    assert.equal(bundled.index["theranostics"], undefined); // SCImago marks it discontinued, without a quartile
   });
 
   it("holds only Q1 to Q4 values", () => {
@@ -82,10 +89,10 @@ describe("an imported SJR list against the built-in one", () => {
   const meta = { source: "SCImago (SJR export)", importedAt: "2026-12-24T10:00:00Z", year: imported.year };
 
   it("counts changed, new and absent journals", () => {
-    assert.deepEqual(counts, { year: "2024", changed: 2, added: 1, absent: 1 });
+    assert.deepEqual(counts, { year: "2025", changed: 2, added: 1, absent: 1 });
     assert.equal(
       q.quartileListSummary(imported.index, meta, counts),
-      "Quartiles in use: your imported SCImago file, 2023. Compared with the built-in 2024 list, 2 journals have a different quartile, 1 is new and 1 built-in journal is not in this list. Imported 2026-12-24. Rows in the Quartiles CSV box override it."
+      "Quartiles in use: your imported SCImago file, 2023. Compared with the built-in 2025 list, 2 journals have a different quartile, 1 is new and 1 built-in journal is not in this list. Imported 2026-12-24. Rows in the Quartiles CSV box override it."
     );
   });
 
@@ -93,18 +100,18 @@ describe("an imported SJR list against the built-in one", () => {
     assert.throws(() => q.compareQuartileLists(imported.index, {}), /empty/);
     const text = q.quartileListSummary(imported.index, { ...meta, year: null }, null);
     assert.match(text, /^Quartiles in use: your imported SCImago file, year not recorded\. It could not be compared with the built-in list\./);
-    assert.doesNotMatch(text, /different quartile|2024 list/);
+    assert.doesNotMatch(text, /different quartile|2025 list/);
   });
 
   it("tells the built-in list and no list from an imported one", () => {
-    assert.equal(q.quartileListSummary(BUILT_IN.index, bundled.meta, null), "Quartiles in use: the built-in SCImago Journal Rank list, 2024.");
+    assert.equal(q.quartileListSummary(BUILT_IN.index, bundled.meta, null), "Quartiles in use: the built-in SCImago Journal Rank list, 2025.");
     assert.match(q.quartileListSummary({}, null, null), /^No SJR list is loaded\./);
   });
 
   it("finds nothing different in the built-in list written out and imported again", () => {
     const text = ["Title;SJR Best Quartile", ...Object.entries(bundled.index).map(([t, v]) => `"${t}";${v}`)].join("\n");
     const again = q.parseScimagoCsv(text);
-    assert.deepEqual(q.compareQuartileLists(again.index, bundled), { year: "2024", changed: 0, added: 0, absent: 0 });
+    assert.deepEqual(q.compareQuartileLists(again.index, bundled), { year: "2025", changed: 0, added: 0, absent: 0 });
   });
 });
 
@@ -136,13 +143,13 @@ describe("an imported list with no recorded year", () => {
       const text = shown(settings);
       assert.match(text, /year not recorded/);
       assert.match(text, /Edition not recorded/);
-      assert.doesNotMatch(text, /2024/);
+      assert.doesNotMatch(text, /2024|2025/);
     }
   });
 
-  it("the built-in list still says 2024", () => {
-    assert.equal(q.quartileListYear(bundled.meta), "2024");
-    assert.equal(q.quartileListYear(null), "2024");
+  it("the built-in list says 2025", () => {
+    assert.equal(q.quartileListYear(bundled.meta), "2025");
+    assert.equal(q.quartileListYear(null), "2025");
     assert.equal(q.quartileListYear({ source: "SCImago (download)", year: 2022 }), "2022");
   });
 });

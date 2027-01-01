@@ -15,7 +15,7 @@ const D = (f) => {
   const p = path.join(ROOT, "src/data", f);
   return fs.existsSync(p + ".gz") ? zlib.gunzipSync(fs.readFileSync(p + ".gz")).toString("utf8") : fs.readFileSync(p, "utf8");
 };
-const sjr = JSON.parse(D("scimago_2024_quartiles.json")).index;
+const sjr = JSON.parse(D("scimago_2025_quartiles.json")).index;
 const h5Index = JSON.parse(D("venue_h5_index.json"));
 const absIndex = new Map(D("abs2024.csv").split(/\r?\n/).map((l) => {
   const i = l.lastIndexOf(",");

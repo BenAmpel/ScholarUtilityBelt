@@ -1,0 +1,18 @@
+# SCImago titles that gained a country or a subtitle in the 2025 export. Scholar still shows the short name, so
+# build_scimago_quartiles.py lists the journal under both. Only journals that the 2024 export had under the short name,
+# with one live journal of that name in the 2025 export. Read by eye on 31 December 2026 against the coverage years.
+Acta Clinica Belgica: International Journal of Clinical and Laboratory Medicine
+Cardiology (Switzerland)
+Changing English: Studies in Culture and Education
+Comics Grid: Journal of Comics Scholarship
+Endocrinology (United States)
+Folia Morphologica (Poland)
+International Small Business Journal: Researching Entrepreneurship
+Investigacion Clinica (Venezuela)
+Journal of Medical Ultrasonics (Singapore)
+Landscapes (United Kingdom)
+Medizintechnik (Cologne)
+Monografias de Traduccion e Interpretacion (MonTI)
+Pain Medicine (United States)
+Quaternary Research (United States)
+Textiles (Switzerland)

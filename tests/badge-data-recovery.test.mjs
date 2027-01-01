@@ -64,7 +64,7 @@ describe("cold load re-render of rows the observer has not reported", () => {
     const { compileQualityIndex, qualityBadgesForVenue } = await import("../src/common/quality.js");
     const read = (f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL(`../src/data/${f}`, import.meta.url))));
     const nor = read("norwegian_compact.json.gz");
-    const q = read("scimago_2024_quartiles.json.gz");
+    const q = read("scimago_2025_quartiles.json.gz");
     const norwegianMap = new Map(Object.entries(nor).filter(([, l]) => l === "1" || l === "2"));
     const venue = "2017 International conference …";
     const texts = (quartilesIndex) =>

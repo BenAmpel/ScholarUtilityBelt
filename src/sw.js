@@ -574,7 +574,7 @@ async function fetchBundledDataset(files) {
   return merged ? merged + "\n" : "";
 }
 
-const BUNDLED_QUARTILES_FILE = "src/data/scimago_2024_quartiles.json.gz";
+const BUNDLED_QUARTILES_FILE = "src/data/scimago_2025_quartiles.json.gz";
 // The same rule as src/common/gzip-fetch.js, which this classic worker cannot import: only a .gz path is gunzipped,
 // because the Edge package stores the file uncompressed under the name without .gz (scripts/variant-data.mjs).
 async function fetchBundledJson(path) {
